@@ -10,6 +10,7 @@ description = "Materializer for intent-based agentic guidance"
 
 [dependencies]
 cmx-core = { path = "../cmx-core" }
+intent-atlas = { path = "../intent-atlas" }
 clap = { version = "4", features = ["derive"] }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
