@@ -1,0 +1,22 @@
+# This codebase, and the people and tools that work on it.
+#
+# Written by intent-graph. It can be edited by hand. The comment lines at
+# the top are kept when the file is written again. Everything below them is
+# written in a fixed order.
+
+@prefix i: <https://vetzal.com/ns/intent#> .
+@prefix codebase: <https://vetzal.com/id/codebase/> .
+@prefix agent: <https://vetzal.com/id/agent/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+codebase:context-mixer2 a i:Codebase ;
+    dcterms:title "Context Mixer" ;
+    dcterms:description "A package manager for curated agentic context (agents and skills), with the cmx, cmf and cmv command-line tools." .
+
+agent:cmv a prov:SoftwareAgent ;
+    rdfs:label "cmv 3.4.0" .
+
+agent:stacey-vetzal a prov:Agent ;
+    rdfs:label "Stacey Vetzal" .
