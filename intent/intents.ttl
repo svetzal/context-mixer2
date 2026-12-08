@@ -19,7 +19,7 @@ intent:local.context-mixer2.craftsperson.rust.centralize-curated-lint-policy a i
     i:stance i:adopted ;
     dcterms:date "2026-12-08"^^xsd:date ;
     prov:wasAttributedTo agent:stacey-vetzal ;
-    prov:wasDerivedFrom observation:context-mixer2.64217124d6a3.craftsperson.rust.centralize-curated-lint-policy .
+    prov:wasDerivedFrom observation:context-mixer2.craftsperson.rust.centralize-curated-lint-policy .
 
 intent:local.context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a i:Intent ;
     i:appliesIn codebase:context-mixer2 ;
@@ -27,7 +27,7 @@ intent:local.context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a i:Int
     i:stance i:adopted ;
     dcterms:date "2026-12-08"^^xsd:date ;
     prov:wasAttributedTo agent:stacey-vetzal ;
-    prov:wasDerivedFrom observation:context-mixer2.64217124d6a3.craftsperson.rust.prefer-fakes-at-boundaries .
+    prov:wasDerivedFrom observation:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries .
 
 intent:local.context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries a i:Intent ;
     i:appliesIn codebase:context-mixer2 ;
@@ -35,7 +35,7 @@ intent:local.context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries 
     i:stance i:adopted ;
     dcterms:date "2026-12-08"^^xsd:date ;
     prov:wasAttributedTo agent:stacey-vetzal ;
-    prov:wasDerivedFrom observation:context-mixer2.64217124d6a3.craftsperson.rust.put-gateways-at-effect-boundaries .
+    prov:wasDerivedFrom observation:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries .
 
 intent:local.context-mixer2.craftsperson.rust.use-purpose-specific-test-layers a i:Intent ;
     i:appliesIn codebase:context-mixer2 ;
@@ -43,4 +43,4 @@ intent:local.context-mixer2.craftsperson.rust.use-purpose-specific-test-layers a
     i:stance i:adopted ;
     dcterms:date "2026-12-08"^^xsd:date ;
     prov:wasAttributedTo agent:stacey-vetzal ;
-    prov:wasDerivedFrom observation:context-mixer2.64217124d6a3.craftsperson.rust.use-purpose-specific-test-layers .
+    prov:wasDerivedFrom observation:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers .
