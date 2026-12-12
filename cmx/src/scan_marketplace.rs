@@ -1,6 +1,7 @@
 //! Scans marketplace-structured plugin repos.
 
-use crate::error::{CliError, Result};
+use crate::error::Result;
+use cmx_core::error::CmxError;
 use std::path::Path;
 
 use crate::gateway::Filesystem;
@@ -9,15 +10,26 @@ use crate::scan::{ScanWarning, try_parse_artifact, walk_dir_with};
 use crate::types::Artifact;
 use crate::types::ArtifactKind;
 
+/// Read and parse a marketplace manifest. A malformed one is reported with its
+/// path: a scan covers every registered source, so the JSON error alone would
+/// not say which source to fix.
+fn read_marketplace(marketplace_path: &Path, fs: &dyn Filesystem) -> Result<Marketplace> {
+    let content = fs.read_to_string(marketplace_path)?;
+    let manifest = serde_json::from_str(&content).map_err(|source| CmxError::Json {
+        context: format!("Failed to parse {}", marketplace_path.display()),
+        path: marketplace_path.to_path_buf(),
+        source,
+    })?;
+    Ok(manifest)
+}
+
 pub(crate) fn scan_marketplace_with(
     root: &Path,
     marketplace_path: &Path,
     fs: &dyn Filesystem,
     warnings: &mut Vec<ScanWarning>,
 ) -> Result<Vec<Artifact>> {
-    let content = fs.read_to_string(marketplace_path)?;
-    let manifest: Marketplace =
-        serde_json::from_str(&content).map_err(|e| CliError::Message(e.to_string()))?;
+    let manifest = read_marketplace(marketplace_path, fs)?;
 
     let mut artifacts = Vec::new();
 
@@ -102,9 +114,7 @@ pub(crate) fn scan_marketplace_plugin(
     fs: &dyn Filesystem,
     warnings: &mut Vec<ScanWarning>,
 ) -> Result<PluginScan> {
-    let content = fs.read_to_string(marketplace_path)?;
-    let manifest: Marketplace =
-        serde_json::from_str(&content).map_err(|e| CliError::Message(e.to_string()))?;
+    let manifest = read_marketplace(marketplace_path, fs)?;
 
     let Some(plugin) = manifest.plugins.iter().find(|p| p.name == plugin_name) else {
         return Ok(PluginScan::NotFound);
