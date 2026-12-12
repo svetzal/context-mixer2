@@ -40,7 +40,7 @@ Declare lint policy in Cargo.toml through lints and workspace.lints and curate g
 - What it gives: All workspace members apply one visible, intentional static-analysis standard.
 - What it costs: A curated policy requires ongoing maintenance as Clippy adds or changes lints.
 - How it is judged: Workspace lint configuration is centralized and every enabled restriction lint has an intentional rationale.
-- How it is judged: Cargo.toml declares [lints] or [workspace.lints], with every workspace member inheriting the shared policy.
+- How it is judged: Cargo.toml declares [lints] or [workspace.lints], with every workspace member inheriting the shared policy. A crate that the workspace does not list declares its own [lints].
 - In the catalogue: `craftsperson/rust/centralize-curated-lint-policy`
 
 ## Testing
