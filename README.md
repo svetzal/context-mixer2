@@ -1,8 +1,12 @@
 # Context Mixer
 
-Three command-line tools that manage the lifecycle of curated agentic context
-— agents, skills, and the engineering intents behind them — across AI coding
-assistants.
+A package manager for curated agentic context — agents and skills — across AI
+coding assistants.
+
+`cmx` is the product. `cmf` and `cmv` also ship from here for now. They work
+with engineering intents, which now belong to
+[Alloy](https://github.com/svetzal/alloy), and they leave this repository when
+Alloy does their work. Until then they get fixes but no new features.
 
 | Tool | Role |
 | --- | --- |
