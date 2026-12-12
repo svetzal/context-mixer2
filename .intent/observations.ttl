@@ -17,16 +17,16 @@
 observation:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths a o:Observation ;
     o:of intent:craftsperson.cover-edge-cases-and-failure-paths ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:fab79248ae4de8cf68ca0ff662ebd9d2fad1ffa235e2439a7c9509f7725fc77e" ;
     o:answers evidence:craftsperson.cover-edge-cases-and-failure-paths.2 ;
     o:required true ;
     o:found o:notBorneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
-    o:note "40 assertion(s) accept any failure: the test does not say which failure it expects." ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
+    o:note "10 assertion(s) accept any failure: the test does not say which failure it expects." ;
     o:hasMeasure measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.1 ,
         measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.2 ;
     o:hasFinding finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.1 ,
@@ -38,298 +38,88 @@ observation:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths a o:O
         finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.7 ,
         finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.8 ,
         finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.9 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.10 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.11 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.12 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.13 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.14 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.15 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.16 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.17 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.18 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.19 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.20 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.21 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.22 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.23 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.24 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.25 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.26 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.27 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.28 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.29 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.30 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.31 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.32 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.33 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.34 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.35 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.36 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.37 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.38 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.39 ,
-        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.40 .
+        finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.10 .
 
 measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.1 a o:Measure ;
     o:name "failures not named" ;
-    o:value 40 .
+    o:value 10 .
 
 measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.2 a o:Measure ;
     o:name "tests" ;
-    o:value 1597 .
+    o:value 1598 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.1 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "Cli::try_parse_from([\"cmf\",command])" ;
     o:path "cmf/tests/cli_integration.rs" ;
     o:line 81 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.2 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "parse(r#\"{\"followed\":true}\"#)" ;
     o:path "cmv/src/verdict.rs" ;
     o:line 306 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.3 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "parse(r#\"{\"applicable\":true}\"#)" ;
     o:path "cmv/src/verdict.rs" ;
     o:line 307 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.4 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "parse(\"notjson\")" ;
     o:path "cmv/src/verdict.rs" ;
     o:line 308 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.5 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "parse(\"\")" ;
     o:path "cmv/src/verdict.rs" ;
     o:line 309 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.6 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "Cli::try_parse_from([\"cmv\",\"status\",\"--strict\"])" ;
     o:path "cmv/tests/cli_integration.rs" ;
     o:line 89 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.7 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "Cli::try_parse_from([\"cmv\"])" ;
     o:path "cmv/tests/cli_integration.rs" ;
     o:line 94 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.8 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "Cli::try_parse_from([\"cmv\",\"--json\"])" ;
     o:path "cmv/tests/cli_integration.rs" ;
     o:line 95 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.9 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "Cli::try_parse_from([\"cmv\",\"explain\"])" ;
     o:path "cmv/tests/cli_integration.rs" ;
     o:line 130 .
 
 finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.10 a o:Finding ;
-    o:kind "failures not named" ;
+    o:kind "failure not named" ;
     o:value "Cli::try_parse_from([\"cmv\",\"explain\",\"some/key\",\"--strict\"])" ;
     o:path "cmv/tests/cli_integration.rs" ;
     o:line 131 .
 
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.11 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/adopt.rs" ;
-    o:line 647 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.12 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "Cli::try_parse_from([\"cmx\",\"notacommand\"])" ;
-    o:path "cmx/src/cli/mod.rs" ;
-    o:line 416 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.13 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/copy.rs" ;
-    o:line 185 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.14 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/diff/mod.rs" ;
-    o:line 528 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.15 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/diff/structural.rs" ;
-    o:line 328 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.16 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "handle_info(\"nonexistent\",None,false,&ctx)" ;
-    o:path "cmx/src/dispatch/info.rs" ;
-    o:line 112 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.17 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 635 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.18 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 656 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.19 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 683 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.20 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 787 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.21 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "run(cli,&ctx,&paths)" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 372 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.22 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/sets/mod.rs" ;
-    o:line 414 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.23 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/sets/mod.rs" ;
-    o:line 596 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.24 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/sets/mod.rs" ;
-    o:line 735 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.25 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/source/mod.rs" ;
-    o:line 524 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.26 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/source_iter.rs" ;
-    o:line 232 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.27 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 325 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.28 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 381 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.29 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/tests/lockfile_integration.rs" ;
-    o:line 80 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.30 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/tests/real_gateway_integration.rs" ;
-    o:line 143 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.31 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx/tests/real_gateway_integration.rs" ;
-    o:line 171 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.32 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "newer.apply(&changed,&first,&t.ctx())" ;
-    o:path "cmx-core/src/artifact_install.rs" ;
-    o:line 550 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.33 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "older.apply(&bundle,&blocked,&t.ctx())" ;
-    o:path "cmx-core/src/artifact_install.rs" ;
-    o:line 569 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.34 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx-core/src/config/mod.rs" ;
-    o:line 216 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.35 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx-core/src/config/mod.rs" ;
-    o:line 254 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.36 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx-core/src/config/mod.rs" ;
-    o:line 319 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.37 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx-core/src/json_file.rs" ;
-    o:line 134 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.38 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx-core/src/json_file.rs" ;
-    o:line 160 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.39 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "load_from(&path,&fs)" ;
-    o:path "cmx-core/src/lockfile.rs" ;
-    o:line 136 .
-
-finding:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.40 a o:Finding ;
-    o:kind "failures not named" ;
-    o:value "result" ;
-    o:path "cmx-core/src/skill_install/apply.rs" ;
-    o:line 296 .
-
 observation:context-mixer2.craftsperson.rust.centralize-curated-lint-policy a o:Observation ;
     o:of intent:craftsperson.rust.centralize-curated-lint-policy ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:a7e9fae6a8adfbd08a9fa1b3ea75cc51fd77933fc89820d452fd3dd19a9f38d8" ;
     o:answers evidence:craftsperson.rust.centralize-curated-lint-policy.2 ;
     o:required true ;
     o:found o:borneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.1 ,
         measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.2 ,
         measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.3 ,
@@ -354,15 +144,15 @@ measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.4 a o:Me
 observation:context-mixer2.craftsperson.rust.compile-public-documentation a o:Observation ;
     o:of intent:craftsperson.rust.compile-public-documentation ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:68bfec96d7b6b7cc0f26ee69f16b64cbb1448e367564b9573107ae269198c7b9" ;
     o:answers evidence:craftsperson.rust.compile-public-documentation.2 ;
     o:required true ;
     o:found o:borneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.compile-public-documentation.1 ,
         measure:context-mixer2.craftsperson.rust.compile-public-documentation.2 ,
         measure:context-mixer2.craftsperson.rust.compile-public-documentation.3 ,
@@ -378,7 +168,7 @@ measure:context-mixer2.craftsperson.rust.compile-public-documentation.2 a o:Meas
 
 measure:context-mixer2.craftsperson.rust.compile-public-documentation.3 a o:Measure ;
     o:name "public items" ;
-    o:value 678 .
+    o:value 679 .
 
 measure:context-mixer2.craftsperson.rust.compile-public-documentation.4 a o:Measure ;
     o:name "undocumented public items" ;
@@ -387,22 +177,22 @@ measure:context-mixer2.craftsperson.rust.compile-public-documentation.4 a o:Meas
 observation:context-mixer2.craftsperson.rust.isolate-functional-core-from-effects a o:Observation ;
     o:of intent:craftsperson.rust.isolate-functional-core-from-effects ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:c4d3147a1ea1c1be568e27152d50c0602ee7872eef5cd9ba545474298e3c7bac" ;
     o:answers evidence:craftsperson.rust.isolate-functional-core-from-effects.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
     o:note "This check needs to know which values in the code are business rules: set business_rule_pattern to a regular expression that matches them, such as the rates and limits the project works with." .
 
 observation:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a o:Observation ;
     o:of intent:craftsperson.rust.prefer-fakes-at-boundaries ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:57f82a6acbd08c3be4d776e3419c979b5b78c974c6aab24b056e63833ae172a0" ;
     o:answers evidence:craftsperson.rust.prefer-fakes-at-boundaries.2 ;
     o:required true ;
@@ -410,7 +200,7 @@ observation:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a o:Obse
     o:heldBefore true ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
     o:note "5 of 5 owned trait(s) have a fake. A check cannot tell whether the tests use the fakes well, or whether a trait without one needs it." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.1 ,
         measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.2 .
@@ -426,15 +216,15 @@ measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.2 a o:Measur
 observation:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries a o:Observation ;
     o:of intent:craftsperson.rust.put-gateways-at-effect-boundaries ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:c660e8ce0f0c68d21cd2dcd1d891304b86dfdfee4b98abe1f7425ff000010e8b" ;
     o:answers evidence:craftsperson.rust.put-gateways-at-effect-boundaries.2 ;
     o:required true ;
     o:found o:borneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.1 ,
         measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.2 ,
         measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.3 ,
@@ -459,16 +249,16 @@ measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.4 a o
 observation:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers a o:Observation ;
     o:of intent:craftsperson.rust.use-purpose-specific-test-layers ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:3d297368748e46ec3b6d0b2724e756cb8763b5a1899989d97f4e64d25db83f70" ;
     o:answers evidence:craftsperson.rust.use-purpose-specific-test-layers.2 ;
     o:required true ;
     o:found o:notBorneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
-    o:note "6 call(s) in the tests under src reach other processes. 1 call(s) in the tests under src reach sleep. 36 call(s) in the tests under src reach the clock. 39 call(s) in the tests under src reach the file system. 3 call(s) in the tests under src reach the process environment." ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
+    o:note "1 call(s) in the tests under src reach sleep. 3 call(s) in the tests under src reach the clock. 19 call(s) in the tests under src reach the file system." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 ,
         measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 ,
         measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 ,
@@ -495,69 +285,7 @@ observation:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers a 
         finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.20 ,
         finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.21 ,
         finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.22 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.23 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.24 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.25 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.26 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.27 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.28 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.29 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.30 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.31 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.32 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.33 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.34 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.35 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.36 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.37 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.38 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.39 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.40 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.41 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.42 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.43 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.44 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.45 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.46 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.47 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.48 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.49 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.50 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.51 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.52 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.53 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.54 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.55 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.56 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.57 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.58 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.59 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.60 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.61 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.62 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.63 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.64 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.65 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.66 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.67 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.68 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.69 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.70 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.71 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.72 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.73 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.74 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.75 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.76 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.77 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.78 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.79 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.80 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.81 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.82 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.83 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.84 ,
-        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.85 .
+        finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.23 .
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 a o:Measure ;
     o:name "documented examples" ;
@@ -565,7 +293,7 @@ measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 a o:
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 a o:Measure ;
     o:name "fast layer reaches" ;
-    o:value 85 .
+    o:value 23 .
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:Measure ;
     o:name "inline unit modules" ;
@@ -573,1550 +301,277 @@ measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.4 a o:Measure ;
     o:name "integration test files" ;
-    o:value 24 .
+    o:value 26 .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "tempfile::tempdir" ;
     o:path "cmv/src/process.rs" ;
     o:line 300 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "Instant::now" ;
     o:path "cmv/src/process.rs" ;
     o:line 302 ;
     o:detail "implementation does too: true; reaches: the clock" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "std::fs::read_to_string" ;
     o:path "cmv/src/process.rs" ;
     o:line 320 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.4 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "Instant::now" ;
     o:path "cmv/src/process.rs" ;
     o:line 326 ;
     o:detail "implementation does too: true; reaches: the clock" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.5 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "Instant::now" ;
     o:path "cmv/src/process.rs" ;
     o:line 328 ;
     o:detail "implementation does too: true; reaches: the clock" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.6 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "thread::sleep" ;
     o:path "cmv/src/process.rs" ;
     o:line 329 ;
     o:detail "implementation does too: true; reaches: sleep" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.7 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "std::fs::read_to_string" ;
     o:path "cmv/src/process.rs" ;
     o:line 355 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
 finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.8 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/diff/analyze.rs" ;
-    o:line 62 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.9 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/diff/analyze.rs" ;
-    o:line 103 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.10 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/diff/analyze.rs" ;
-    o:line 134 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.11 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/diff/mod.rs" ;
-    o:line 589 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.12 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/diff/mod.rs" ;
-    o:line 632 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.13 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/dispatch/test_support.rs" ;
-    o:line 37 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.14 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/info/summary.rs" ;
-    o:line 110 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.15 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/info/summary.rs" ;
-    o:line 138 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.16 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/info/summary.rs" ;
-    o:line 157 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.17 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/info/summary.rs" ;
-    o:line 186 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.18 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 245 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.19 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 288 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.20 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx/src/scope_alias.rs" ;
-    o:line 75 ;
-    o:detail "implementation does too: false; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.21 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "std::fs::create_dir_all" ;
-    o:path "cmx/src/scope_alias.rs" ;
-    o:line 77 ;
-    o:detail "implementation does too: false; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.22 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "env::current_dir" ;
-    o:path "cmx/src/scope_alias.rs" ;
-    o:line 78 ;
-    o:detail "implementation does too: false; reaches: the process environment" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.23 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "env::set_current_dir" ;
-    o:path "cmx/src/scope_alias.rs" ;
-    o:line 79 ;
-    o:detail "implementation does too: false; reaches: the process environment" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.24 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "env::set_current_dir" ;
-    o:path "cmx/src/scope_alias.rs" ;
-    o:line 88 ;
-    o:detail "implementation does too: false; reaches: the process environment" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.25 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/source/mod.rs" ;
-    o:line 517 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.26 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 183 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.27 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 188 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.28 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 195 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.29 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 204 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.30 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 237 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.31 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 253 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.32 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 307 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.33 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 344 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.34 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx/src/source_update.rs" ;
-    o:line 348 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.35 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/uninstall.rs" ;
-    o:line 351 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.36 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx/src/uninstall.rs" ;
-    o:line 401 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.37 a o:Finding ;
-    o:kind "fast layer reache" ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 118 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.38 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.9 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::remove_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 152 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.39 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.10 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 155 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.40 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.11 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 161 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.41 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.12 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::write" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 169 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.42 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.13 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 344 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.43 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.14 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 352 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.44 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.15 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 479 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.45 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.16 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 564 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.46 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.17 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 871 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.47 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.18 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 923 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.48 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.19 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 1027 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.49 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.20 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::create_dir_all" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 1352 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.50 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.21 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::read_dir" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 1710 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.51 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.22 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "fs::read" ;
     o:path "cmx-core/src/conformance.rs" ;
     o:line 1721 ;
     o:detail "implementation does too: false; reaches: the file system" .
 
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.52 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "fs::read" ;
-    o:path "cmx-core/src/conformance.rs" ;
-    o:line 1780 ;
-    o:detail "implementation does too: false; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.53 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "fs::read" ;
-    o:path "cmx-core/src/conformance.rs" ;
-    o:line 1797 ;
-    o:detail "implementation does too: false; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.54 a o:Finding ;
-    o:kind "fast layer reache" ;
+finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.23 a o:Finding ;
+    o:kind "fast layer reach" ;
     o:value "tempfile::tempdir" ;
     o:path "cmx-core/src/conformance.rs" ;
-    o:line 1867 ;
+    o:line 1866 ;
     o:detail "implementation does too: false; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.55 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/context.rs" ;
-    o:line 128 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.56 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/context.rs" ;
-    o:line 142 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.57 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/context.rs" ;
-    o:line 165 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.58 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 328 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.59 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 337 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.60 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 347 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.61 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 356 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.62 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 369 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.63 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 381 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.64 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 392 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.65 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 404 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.66 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 422 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.67 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 433 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.68 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 452 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.69 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 463 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.70 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 478 ;
-    o:detail "implementation does too: true; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.71 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Timestamp::now" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 481 ;
-    o:detail "implementation does too: true; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.72 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Command::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 491 ;
-    o:detail "implementation does too: true; reaches: other processes" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.73 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 501 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.74 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Command::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 503 ;
-    o:detail "implementation does too: true; reaches: other processes" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.75 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Command::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 508 ;
-    o:detail "implementation does too: true; reaches: other processes" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.76 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Command::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 513 ;
-    o:detail "implementation does too: true; reaches: other processes" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.77 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "std::fs::write" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 518 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.78 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Command::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 519 ;
-    o:detail "implementation does too: true; reaches: other processes" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.79 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "Command::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 524 ;
-    o:detail "implementation does too: true; reaches: other processes" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.80 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 530 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.81 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "TempDir::new" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 547 ;
-    o:detail "implementation does too: true; reaches: the file system" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.82 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 169 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.83 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 197 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.84 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 416 ;
-    o:detail "implementation does too: false; reaches: the clock" .
-
-finding:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.85 a o:Finding ;
-    o:kind "fast layer reache" ;
-    o:value "jiff::Timestamp::now" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 423 ;
-    o:detail "implementation does too: false; reaches: the clock" .
 
 observation:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors a o:Observation ;
     o:of intent:craftsperson.rust.use-results-for-recoverable-library-errors ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
-    o:intentFingerprint "sha256:eaaa908cdfe690c21981e9ab61c24e83356b3cc32bae9951e416e9e15e4faf36" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
+    o:intentFingerprint "sha256:202e2224b12c40cee4e435056c94de4911c6655a0bd10bb1455282ce184843ca" ;
     o:answers evidence:craftsperson.rust.use-results-for-recoverable-library-errors.2 ;
     o:required true ;
-    o:found o:notBorneOut ;
+    o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
-    o:note "19 unwrap/expect outside test code. 1 panicking macro(s) outside test code." ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
+    o:note "199 public function(s) return a Result, and no unwrap, expect or panicking macro outside test code lacks a stated reason. 17 place(s) rest on a stated reason why the code cannot fail. A check cannot tell whether a stated reason is true, or whether a failure the caller should hear about is dropped or replaced by a default." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 ,
         measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 ,
-        measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 ;
-    o:hasFinding finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.4 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.5 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.6 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.7 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.8 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.9 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.10 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.11 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.12 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.13 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.14 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.15 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.16 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.17 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.18 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.19 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.20 .
+        measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 ,
+        measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.4 .
 
 measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 a o:Measure ;
     o:name "panicking macros in production" ;
-    o:value 1 .
+    o:value 0 .
 
 measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 a o:Measure ;
     o:name "public fallible functions" ;
     o:value 199 .
 
 measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 a o:Measure ;
+    o:name "stated invariants" ;
+    o:value 17 .
+
+measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.4 a o:Measure ;
     o:name "unwrap or expect in production" ;
-    o:value 19 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(DoctorJson{scope:ifreport.included_local{\"global+local\"}else{\"global\"},platforms_surveyed:report.surveyed_platforms,showing:ifreport.show_all{\"all\"}else{\"needs_attention\"},summary:report.counts(),artifacts,set_inconsistencies:&report.set_inconsistencies,}).expect" ;
-    o:path "cmx/src/display/doctor/json.rs" ;
-    o:line 118 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(InitInstalledJson{tool:&report.tool.name,version:&report.tool.version,scope:scope_label(report.scope),source_registered:report.source_registered,targets,}).expect" ;
-    o:path "cmx/src/display/init.rs" ;
-    o:line 297 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(InitRemovedJson{tool:report.tool_name.clone(),scope:scope_label(report.scope),removed_dirs:report.removed_dirs.iter().map(|d|d.display().to_string()).collect(),platforms_cleared:report.platforms_cleared.iter().map(ToString::to_string).collect(),source_unregistered:report.source_unregistered,was_on_disk:report.was_on_disk,was_tracked:report.was_tracked,}).expect" ;
-    o:path "cmx/src/display/init.rs" ;
-    o:line 308 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.4 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(InitBlockedJson{tool:&plan.tool.name,version:&plan.tool.version,scope:scope_label(plan.scope),status:\"blocked\",targets,reasons,}).expect" ;
-    o:path "cmx/src/display/init.rs" ;
-    o:line 323 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.5 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(ListRowJson{kind,scope,row}).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 34 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.6 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(OutdatedJson{artifacts:&report.0,}).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 83 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.7 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(output).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 92 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.8 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(info).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 102 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.9 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(result).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 114 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.10 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(result).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 122 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.11 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(SetListJson{scope,entries:&result.entries,}).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 144 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.12 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(SetShowJson{scope,result}).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 158 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.13 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_value(ConfigShowJson{platforms_inferred:result.platforms.is_empty(),result,}).expect" ;
-    o:path "cmx/src/display/json.rs" ;
-    o:line 181 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.14 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "candidates.into_iter().next().expect" ;
-    o:path "cmx/src/sets/members.rs" ;
-    o:line 124 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.15 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "file_path.file_name().expect" ;
-    o:path "cmx-core/src/gateway/fakes.rs" ;
-    o:line 254 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.16 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "dir_path.file_name().expect" ;
-    o:path "cmx-core/src/gateway/fakes.rs" ;
-    o:line 275 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.17 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "self.calls.lock().unwrap" ;
-    o:path "cmx-core/src/gateway/fakes.rs" ;
-    o:line 400 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.18 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "self.calls.lock().unwrap" ;
-    o:path "cmx-core/src/gateway/fakes.rs" ;
-    o:line 405 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.19 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "self.calls.lock().unwrap" ;
-    o:path "cmx-core/src/gateway/fakes.rs" ;
-    o:line 417 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.20 a o:Finding ;
-    o:kind "panicking macro in production" ;
-    o:value "unreachable" ;
-    o:path "cmx/src/diff/structural.rs" ;
-    o:line 207 ;
-    o:detail "arguments: \"name came from the union of both sides\"" .
+    o:value 0 .
 
 observation:context-mixer2.craftsperson.rust.use-structured-tracing a o:Observation ;
     o:of intent:craftsperson.rust.use-structured-tracing ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
-    o:intentFingerprint "sha256:2e5c3e79bf1655591eff3f24719d054911af949b8ce8f89c03a4b6879eadf8a6" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
+    o:intentFingerprint "sha256:d0d0ceb42d837b8e1971b160b68b715e610c545f5d67fcff06250b3187004e17" ;
     o:answers evidence:craftsperson.rust.use-structured-tracing.2 ;
     o:required true ;
-    o:found o:notBorneOut ;
+    o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
-    o:note "the tracing ecosystem is not used. 88 print macro(s) in production code." ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
+    o:note "no diagnostic messages were found, traced or printed. A check cannot tell whether the code has operations that are worth tracing." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-structured-tracing.1 ,
         measure:context-mixer2.craftsperson.rust.use-structured-tracing.2 ,
         measure:context-mixer2.craftsperson.rust.use-structured-tracing.3 ,
         measure:context-mixer2.craftsperson.rust.use-structured-tracing.4 ,
-        measure:context-mixer2.craftsperson.rust.use-structured-tracing.5 ;
-    o:hasFinding finding:context-mixer2.craftsperson.rust.use-structured-tracing.1 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.2 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.3 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.4 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.5 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.6 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.7 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.8 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.9 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.10 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.11 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.12 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.13 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.14 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.15 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.16 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.17 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.18 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.19 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.20 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.21 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.22 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.23 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.24 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.25 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.26 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.27 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.28 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.29 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.30 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.31 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.32 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.33 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.34 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.35 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.36 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.37 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.38 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.39 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.40 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.41 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.42 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.43 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.44 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.45 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.46 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.47 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.48 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.49 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.50 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.51 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.52 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.53 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.54 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.55 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.56 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.57 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.58 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.59 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.60 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.61 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.62 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.63 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.64 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.65 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.66 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.67 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.68 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.69 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.70 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.71 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.72 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.73 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.74 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.75 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.76 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.77 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.78 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.79 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.80 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.81 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.82 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.83 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.84 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.85 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.86 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.87 ,
-        finding:context-mixer2.craftsperson.rust.use-structured-tracing.88 .
+        measure:context-mixer2.craftsperson.rust.use-structured-tracing.5 ,
+        measure:context-mixer2.craftsperson.rust.use-structured-tracing.6 ,
+        measure:context-mixer2.craftsperson.rust.use-structured-tracing.7 ,
+        measure:context-mixer2.craftsperson.rust.use-structured-tracing.8 .
 
 measure:context-mixer2.craftsperson.rust.use-structured-tracing.1 a o:Measure ;
-    o:name "instrumented functions" ;
+    o:name "diagnostic prints" ;
     o:value 0 .
 
 measure:context-mixer2.craftsperson.rust.use-structured-tracing.2 a o:Measure ;
-    o:name "print macros" ;
-    o:value 88 .
+    o:name "instrumented functions" ;
+    o:value 0 .
 
 measure:context-mixer2.craftsperson.rust.use-structured-tracing.3 a o:Measure ;
-    o:name "structured emissions" ;
+    o:name "library prints" ;
     o:value 0 .
 
 measure:context-mixer2.craftsperson.rust.use-structured-tracing.4 a o:Measure ;
+    o:name "log crate messages" ;
+    o:value 0 .
+
+measure:context-mixer2.craftsperson.rust.use-structured-tracing.5 a o:Measure ;
+    o:name "packages of programs" ;
+    o:value 5 .
+
+measure:context-mixer2.craftsperson.rust.use-structured-tracing.6 a o:Measure ;
+    o:name "structured emissions" ;
+    o:value 0 .
+
+measure:context-mixer2.craftsperson.rust.use-structured-tracing.7 a o:Measure ;
     o:name "tracing declared" ;
     o:value false .
 
-measure:context-mixer2.craftsperson.rust.use-structured-tracing.5 a o:Measure ;
+measure:context-mixer2.craftsperson.rust.use-structured-tracing.8 a o:Measure ;
     o:name "tracing emissions" ;
     o:value 0 .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.1 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 63 ;
-    o:detail "arguments: \"manifest: {}\" , manifest_path . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.2 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 65 ;
-    o:detail "arguments: \"{}\" , assembly . content" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.3 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 94 ;
-    o:detail "arguments: \"Profile: {}\" , profile_path . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.4 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 98 ;
-    o:detail "arguments: \"{plan}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.5 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 101 ;
-    o:detail "arguments: \"{report}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.6 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 118 ;
-    o:detail "arguments: \"Manifest written to {}\" , manifest_path . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.7 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 122 ;
-    o:detail "arguments: \"Manifest will be written to {}\" , manifest_path . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.8 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 124 ;
-    o:detail "arguments: \"Re-run with --apply to make these changes.\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.9 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 137 ;
-    o:detail "arguments: \"Atlas: {}\" , root . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.10 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 138 ;
-    o:detail "arguments: \"Structured intents: {}\" , intents . len ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.11 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 139 ;
-    o:detail "arguments: \"Materialization profiles: {profiles}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.12 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 140 ;
-    o:detail "arguments: \"Sensors: {}\" , describe_sensors (sensors . as_ref ())" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.13 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 142 ;
-    o:detail "arguments: \"No profiles found; add TOML profiles under profiles/ to assemble guidance.\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.14 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 150 ;
-    o:detail "arguments: \"{}\" , serde_json :: to_string_pretty (& report) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.15 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 152 ;
-    o:detail "arguments: \"{report}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.16 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 184 ;
-    o:detail "arguments: \"warning: {warning}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.17 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 212 ;
-    o:detail "arguments: \"profile: {}\" , profile_path . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.18 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 215 ;
-    o:detail "arguments: \"ecosystems: (none declared; no filter applied)\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.19 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 217 ;
-    o:detail "arguments: \"ecosystems: {}\" , ecosystems . join (\", \")" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.20 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 218 ;
-    o:detail "arguments: \"excluded by ecosystem from category/tag matching: {}\" , assembly . excluded_by_ecosystem" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.21 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 223 ;
-    o:detail "arguments: \"specialized downward: {}\" , assembly . specialized_downward" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.22 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 226 ;
-    o:detail "arguments: \"selected intents ({}):\" , assembly . selected . len ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.23 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 228 ;
-    o:detail "arguments: \"  {key}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.24 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 231 ;
-    o:detail "arguments: \"graph traversal:\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.25 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 233 ;
-    o:detail "arguments: \"  {edge}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.26 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmf/src/main.rs" ;
-    o:line 236 ;
-    o:detail "arguments: \"estimated tokens: {}\" , assembly . estimated_tokens" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.27 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 62 ;
-    o:detail "arguments: \"error: {error:#}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.28 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 95 ;
-    o:detail "arguments: \"warning: {error:#}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.29 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 115 ;
-    o:detail "arguments: \"{}\" , reports [0] . render (format) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.30 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 118 ;
-    o:detail "arguments: \"{}\" , serde_json :: to_string_pretty (& MultiStatusReport { schema : 2 , artifacts : reports }) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.31 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 127 ;
-    o:detail "arguments: \"{}\" , report . render (format) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.32 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 164 ;
-    o:detail "arguments: \"{}\" , report . render (format) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.33 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 202 ;
-    o:detail "arguments: \"{}\" , report . render (format) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.34 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 213 ;
-    o:detail "arguments: \"{}\" , serde_json :: to_string_pretty (& report) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.35 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 217 ;
-    o:detail "arguments: \"{} ({:?})\" , entry . artifact . name , entry . artifact . surface" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.36 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 218 ;
-    o:detail "arguments: \"{}\" , entry . check . render (format) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.37 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmv/src/main.rs" ;
-    o:line 273 ;
-    o:detail "arguments: \"warning: {warning}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.38 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmx/src/cli/mod.rs" ;
-    o:line 44 ;
-    o:detail "arguments: \"{DRY_RUN_DEPRECATED_WARNING}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.39 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/adopt.rs" ;
-    o:line 27 ;
-    o:detail "arguments: \"{outcome}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.40 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/adopt.rs" ;
-    o:line 31 ;
-    o:detail "arguments: \"{r}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.41 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/adopt.rs" ;
-    o:line 57 ;
-    o:detail "arguments: \"{outcome}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.42 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 31 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.43 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 41 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.44 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 64 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.45 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 68 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.46 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 94 ;
-    o:detail "arguments: \"note: '{name}' is also installed on {sibling_list} and remains out of sync there; \\\n             'update' only targets {updated_platform}. Reconcile the other copies with \\\n             'cmx skill sync {name}'.\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.47 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 99 ;
-    o:detail "arguments: \"note: '{name}' is also installed on {sibling_list} and remains drifted there; \\\n             'update' only targets {updated_platform}. Re-run 'cmx agent update {name} \\\n             --platform <platform> --force' for each remaining platform.\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.48 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 124 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.49 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 160 ;
-    o:detail "arguments: \"{report}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.50 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 171 ;
-    o:detail "arguments: \"{output}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.51 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 192 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.52 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 198 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.53 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmx/src/dispatch/artifact.rs" ;
-    o:line 215 ;
-    o:detail "arguments: \"--from is deprecated; use --from-dir\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.54 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 15 ;
-    o:detail "arguments: \"Canonical home ready at {}\" , home . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.55 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 16 ;
-    o:detail "arguments: \"Registered as source '{}'.\" , crate :: home_provenance :: HOME_SOURCE" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.56 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 24 ;
-    o:detail "arguments: \"{}\" , home . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.57 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 39 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.58 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 45 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.59 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 50 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.60 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 61 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.61 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/config.rs" ;
-    o:line 74 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.62 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/info.rs" ;
-    o:line 98 ;
-    o:detail "arguments: \"{info}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.63 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmx/src/dispatch/mod.rs" ;
-    o:line 44 ;
-    o:detail "arguments: \"{}\" , serde_json :: to_string_pretty (value) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.64 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 25 ;
-    o:detail "arguments: \"--from is deprecated; use --from-plugin\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.65 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 87 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.66 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 108 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.67 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 121 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.68 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 136 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.69 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 154 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.70 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 171 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.71 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 183 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.72 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 200 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.73 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/set.rs" ;
-    o:line 215 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.74 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmx/src/dispatch/source.rs" ;
-    o:line 21 ;
-    o:detail "arguments: \"Cloning {path_or_url} to {}...\" , clone_dir . display ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.75 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/source.rs" ;
-    o:line 24 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.76 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/source.rs" ;
-    o:line 32 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.77 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/source.rs" ;
-    o:line 41 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.78 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/source.rs" ;
-    o:line 47 ;
-    o:detail "arguments: \"{output}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.79 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/dispatch/source.rs" ;
-    o:line 52 ;
-    o:detail "arguments: \"{result}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.80 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 102 ;
-    o:detail "arguments: \"{report}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.81 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "eprintln" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 116 ;
-    o:detail "arguments: \"{}\" , cmx :: display :: doctor :: adopt_all_deprecation_notice ()" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.82 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 123 ;
-    o:detail "arguments: \"{outcome}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.83 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 134 ;
-    o:detail "arguments: \"{report}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.84 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 150 ;
-    o:detail "arguments: \"{report}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.85 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 161 ;
-    o:detail "arguments: \"{results}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.86 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "println" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 173 ;
-    o:detail "arguments: \"{}\" , serde_json :: to_string_pretty (value) ?" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.87 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/main.rs" ;
-    o:line 202 ;
-    o:detail "arguments: \"{outcome}\"" .
-
-finding:context-mixer2.craftsperson.rust.use-structured-tracing.88 a o:Finding ;
-    o:kind "print macro" ;
-    o:value "print" ;
-    o:path "cmx/src/table.rs" ;
-    o:line 143 ;
-    o:detail "arguments: \"{}\" , self . render ()" .
 
 observation:context-mixer2.craftsperson.test-observable-behavior a o:Observation ;
     o:of intent:craftsperson.test-observable-behavior ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "30c712867cb5223146d0b69954999cdc8eda61fc" ;
-    o:atAtlasRevision "72e4dbefafdbd9a985f781c8c138c78d1e51886c" ;
+    o:atRevision "610f0bcdd62d072440bda3245ffc80c20d57c4ae" ;
+    o:atAtlasRevision "a84a0f941aa2bebb237295ce874c0d621f938051" ;
     o:intentFingerprint "sha256:51163e9ce428c0d0d4ec2b331bdaa54b13fa644f213c56dd74b70da794d5e423" ;
     o:answers evidence:craftsperson.test-observable-behavior.2 ;
     o:required true ;
-    o:found o:notBorneOut ;
+    o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-12T14:30:06Z"^^xsd:dateTime ;
-    o:note "2 of 1597 test(s) assert nothing." ;
+    o:observedAt "2026-12-12T14:58:01Z"^^xsd:dateTime ;
+    o:note "each of the 1598 test(s) can fail on an outcome. A check cannot tell whether a test asserts the behavior that matters, or only how the code is built." ;
     o:hasMeasure measure:context-mixer2.craftsperson.test-observable-behavior.1 ,
-        measure:context-mixer2.craftsperson.test-observable-behavior.2 ;
-    o:hasFinding finding:context-mixer2.craftsperson.test-observable-behavior.1 ,
-        finding:context-mixer2.craftsperson.test-observable-behavior.2 .
+        measure:context-mixer2.craftsperson.test-observable-behavior.2 .
 
 measure:context-mixer2.craftsperson.test-observable-behavior.1 a o:Measure ;
     o:name "tests" ;
-    o:value 1597 .
+    o:value 1598 .
 
 measure:context-mixer2.craftsperson.test-observable-behavior.2 a o:Measure ;
     o:name "tests that assert nothing" ;
-    o:value 2 .
-
-finding:context-mixer2.craftsperson.test-observable-behavior.1 a o:Finding ;
-    o:kind "tests that assert nothing" ;
-    o:value "tests::mojentic_llm_client_make_broker_openai_does_not_panic" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 582 .
-
-finding:context-mixer2.craftsperson.test-observable-behavior.2 a o:Finding ;
-    o:kind "tests that assert nothing" ;
-    o:value "tests::mojentic_llm_client_make_broker_ollama_does_not_panic" ;
-    o:path "cmx-core/src/gateway/real.rs" ;
-    o:line 593 .
+    o:value 0 .
