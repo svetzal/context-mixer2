@@ -30,6 +30,7 @@ Additional recommended checks:
 ```bash
 cargo audit          # security vulnerability scanning
 cargo tarpaulin      # code coverage (target >80%)
+assay check          # engineering intents; fails when an adopted one is not held
 ```
 
 - `--all-targets` is mandatory (ensures examples, tests, and benchmarks are checked)

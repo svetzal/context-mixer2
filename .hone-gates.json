@@ -24,6 +24,11 @@
       "name": "deny",
       "command": "cargo deny check",
       "required": true
+    },
+    {
+      "name": "intents",
+      "command": "assay check",
+      "required": true
     }
   ]
 }
