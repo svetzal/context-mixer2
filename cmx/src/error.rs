@@ -118,9 +118,9 @@ pub enum CliError {
         path: String,
     },
 
-    /// A skill install was rolled back because the required `SKILL.md` file
-    /// was missing from the copied files.
-    #[error("Skill '{name}' is missing SKILL.md. Partial install removed.")]
+    /// A skill install was abandoned because the required `SKILL.md` file was
+    /// missing from the copied files.
+    #[error("Skill '{name}' is missing SKILL.md. Nothing was installed or changed.")]
     MissingSkillMdOnInstall {
         /// The skill's name.
         name: String,

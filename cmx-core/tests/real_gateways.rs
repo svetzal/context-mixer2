@@ -3,7 +3,9 @@
 
 use cmx_core::error::{CmxError, GitOp};
 use cmx_core::gateway::{Clock, Filesystem, GitClient, RealFilesystem, RealGitClient, SystemClock};
+use cmx_core::replace::{Existing, Replacements};
 use jiff::Timestamp;
+use std::path::Path;
 use std::process::Command;
 use tempfile::TempDir;
 
@@ -246,4 +248,86 @@ fn real_git_client_clone_nonexistent_returns_err() {
             ..
         }
     ));
+}
+
+// -----------------------------------------------------------------------
+// Replacements on the real file system
+// -----------------------------------------------------------------------
+
+/// Replace the skill at `live` with a copy that has only `SKILL.md` ("new"),
+/// failing after the swap when `commit` is false.
+fn replace_skill(live: &Path, existing: Existing, commit: bool) {
+    let fs = RealFilesystem;
+    let mut copies = Replacements::new(&fs);
+    copies
+        .replace(live, existing, |staging| {
+            fs.create_dir_all(staging)?;
+            fs.write(&staging.join("SKILL.md"), "new")
+        })
+        .unwrap();
+    if commit {
+        copies.commit();
+    }
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = RealFilesystem
+        .read_dir(dir)
+        .unwrap()
+        .into_iter()
+        .map(|entry| entry.file_name)
+        .collect();
+    names.sort();
+    names
+}
+
+fn skill_on_disk(dir: &Path) {
+    RealFilesystem.create_dir_all(dir).unwrap();
+    RealFilesystem.write(&dir.join("SKILL.md"), "old").unwrap();
+    RealFilesystem.write(&dir.join("notes.md"), "mine").unwrap();
+}
+
+#[test]
+fn replacing_a_real_directory_swaps_it_and_rolls_back() {
+    let dir = TempDir::new().unwrap();
+    let live = dir.path().join("foo");
+    skill_on_disk(&live);
+
+    replace_skill(&live, Existing::Discard, false);
+    assert_eq!(names_in(&live), ["SKILL.md", "notes.md"], "rolled back");
+    assert_eq!(std::fs::read_to_string(live.join("SKILL.md")).unwrap(), "old");
+
+    replace_skill(&live, Existing::Keep, true);
+    assert_eq!(names_in(&live), ["SKILL.md", "notes.md"], "laid over");
+    assert_eq!(std::fs::read_to_string(live.join("SKILL.md")).unwrap(), "new");
+
+    replace_skill(&live, Existing::Discard, true);
+    assert_eq!(names_in(&live), ["SKILL.md"], "replaced whole");
+    assert_eq!(names_in(dir.path()), ["foo"], "no siblings left");
+}
+
+#[cfg(unix)]
+#[test]
+fn replacing_a_linked_skill_touches_the_link_or_its_target_but_never_both() {
+    let dir = TempDir::new().unwrap();
+    let checkout = dir.path().join("checkout/foo");
+    let live = dir.path().join("skills/foo");
+    skill_on_disk(&checkout);
+    RealFilesystem.create_dir_all(live.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&checkout, &live).unwrap();
+
+    replace_skill(&live, Existing::Discard, false);
+    assert!(live.is_symlink(), "a rollback puts the link back");
+
+    replace_skill(&live, Existing::Keep, true);
+    assert!(live.is_symlink(), "laying over follows the link");
+    assert_eq!(std::fs::read_to_string(checkout.join("SKILL.md")).unwrap(), "new");
+    assert_eq!(names_in(&checkout), ["SKILL.md", "notes.md"]);
+
+    replace_skill(&live, Existing::Discard, true);
+    assert!(!live.is_symlink(), "replacing whole takes the place of the link");
+    assert_eq!(names_in(&live), ["SKILL.md"]);
+    assert_eq!(names_in(&checkout), ["SKILL.md", "notes.md"], "the target is not touched");
+    assert_eq!(names_in(live.parent().unwrap()), ["foo"]);
+    assert_eq!(names_in(checkout.parent().unwrap()), ["foo"]);
 }

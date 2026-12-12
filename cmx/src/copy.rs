@@ -1,65 +1,56 @@
 //! File copy helpers used by install.
 
 use crate::error::{CliError, Result};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::context::AppContext;
 use crate::gateway::Filesystem;
 use crate::types::ArtifactKind;
 
-/// Copy an artifact from `source` into `dest_dir`, dispatching to the correct
-/// strategy (file copy for agents, recursive directory copy for skills).
-/// Returns the destination path.
-pub(crate) fn copy_artifact_to(
+/// Copy an artifact verbatim from `source` to exactly `dest`: one file for an
+/// agent, the directory tree for a skill.
+///
+/// Like [`copy_artifact`], this is the write step of a
+/// [`Replacements::replace`](crate::replace::Replacements::replace): `dest` is
+/// the staging path, never an installed copy.
+pub(crate) fn copy_verbatim(
     kind: ArtifactKind,
     source: &Path,
-    dest_dir: &Path,
+    dest: &Path,
     fs: &dyn Filesystem,
-) -> Result<PathBuf> {
-    let name = source.file_name().ok_or_else(|| CliError::InvalidSourcePath {
-        path: source.display().to_string(),
-    })?;
-    let dest = dest_dir.join(name);
+) -> Result<()> {
     match kind {
-        ArtifactKind::Agent => {
-            fs.copy_file(source, &dest)?;
-        }
-        ArtifactKind::Skill => {
-            copy_dir_recursive_with(source, &dest, fs)?;
-        }
+        ArtifactKind::Agent => Ok(fs.copy_file(source, dest)?),
+        ArtifactKind::Skill => copy_dir_recursive_with(source, dest, fs),
     }
-    Ok(dest)
 }
 
-/// Copy an artifact from source to destination, returning the destination path.
+/// Write an artifact to exactly `dest` in the form the active platform installs.
 ///
 /// Most artifacts are copied verbatim. Codex agents are the exception: the
 /// source markdown is transformed into a codex subagent TOML document (see
-/// [`crate::codex_agent`]) and written as `<name>.toml`.
+/// [`crate::codex_agent`]). A skill must end up with a `SKILL.md`.
 pub(crate) fn copy_artifact(
-    artifact_path: &Path,
-    dest_dir: &Path,
+    source: &Path,
+    dest: &Path,
     kind: ArtifactKind,
     artifact_name: &str,
     ctx: &AppContext<'_>,
-) -> Result<PathBuf> {
+) -> Result<()> {
     if kind == ArtifactKind::Agent && ctx.paths.platform.transforms_agent_to_toml() {
-        return transform_agent_to_codex_toml(artifact_path, dest_dir, artifact_name, ctx);
+        let markdown = ctx.fs.read_to_string(source)?;
+        let toml = crate::codex_agent::markdown_to_codex_toml(&markdown, artifact_name);
+        return Ok(ctx.fs.write(dest, &toml)?);
     }
 
-    let dest_path = copy_artifact_to(kind, artifact_path, dest_dir, ctx.fs)?;
+    copy_verbatim(kind, source, dest, ctx.fs)?;
 
-    if matches!(kind, ArtifactKind::Skill) {
-        let skill_md = dest_path.join("SKILL.md");
-        if !ctx.fs.exists(&skill_md) {
-            let _ = ctx.fs.remove_dir_all(&dest_path);
-            return Err(CliError::MissingSkillMdOnInstall {
-                name: artifact_name.to_string(),
-            });
-        }
+    if kind == ArtifactKind::Skill && !ctx.fs.exists(&dest.join("SKILL.md")) {
+        return Err(CliError::MissingSkillMdOnInstall {
+            name: artifact_name.to_string(),
+        });
     }
-
-    Ok(dest_path)
+    Ok(())
 }
 
 /// The checksum the installed copy will have once [`copy_artifact`] writes
@@ -79,23 +70,6 @@ pub(crate) fn installed_checksum_for(
         return Ok(crate::checksum::checksum_bytes(toml.as_bytes()));
     }
     Ok(source_checksum.to_string())
-}
-
-/// Read a markdown agent, transform it into codex subagent TOML, and write it to
-/// `<dest_dir>/<name>.toml`. Returns the written path.
-fn transform_agent_to_codex_toml(
-    source: &Path,
-    dest_dir: &Path,
-    name: &str,
-    ctx: &AppContext<'_>,
-) -> Result<PathBuf> {
-    let markdown = ctx.fs.read_to_string(source)?;
-    let toml = crate::codex_agent::markdown_to_codex_toml(&markdown, name);
-
-    ctx.fs.create_dir_all(dest_dir)?;
-    let dest = dest_dir.join(format!("{name}.toml"));
-    ctx.fs.write(&dest, &toml)?;
-    Ok(dest)
 }
 
 pub(crate) fn copy_dir_recursive_with(src: &Path, dest: &Path, fs: &dyn Filesystem) -> Result<()> {
@@ -203,22 +177,20 @@ mod tests {
         t.fs.add_file("/source/my-skill/tool.py", "code");
 
         let ctx = t.ctx();
-        let dest_dir = Path::new("/dest");
         let result = copy_artifact(
             Path::new("/source/my-skill"),
-            dest_dir,
+            Path::new("/dest/my-skill"),
             ArtifactKind::Skill,
             "my-skill",
             &ctx,
         );
 
         assert!(result.is_ok(), "expected ok, got: {:?}", result.err());
-        let dest_path = result.unwrap();
-        assert!(t.fs.file_exists(&dest_path.join("SKILL.md")));
+        assert!(t.fs.file_exists(Path::new("/dest/my-skill/SKILL.md")));
     }
 
     #[test]
-    fn copy_artifact_skill_missing_skill_md_returns_error_and_cleans_up() {
+    fn copy_artifact_rejects_a_skill_without_skill_md() {
         let t = TestContext::new();
 
         t.fs.add_file("/source/my-skill/tool.py", "code");
@@ -226,7 +198,7 @@ mod tests {
         let ctx = t.ctx();
         let result = copy_artifact(
             Path::new("/source/my-skill"),
-            Path::new("/dest"),
+            Path::new("/dest/my-skill"),
             ArtifactKind::Skill,
             "my-skill",
             &ctx,
@@ -235,10 +207,6 @@ mod tests {
         assert!(result.is_err());
         let msg = result.unwrap_err().to_string();
         assert!(msg.contains("missing SKILL.md"), "unexpected: {msg}");
-        assert!(
-            !t.fs.file_exists(Path::new("/dest/my-skill/tool.py")),
-            "partial install should be removed"
-        );
     }
 
     #[test]
@@ -253,7 +221,7 @@ mod tests {
         let ctx = t.ctx();
         let result = copy_artifact(
             Path::new("/source/agents/my-agent.md"),
-            Path::new("/dest/agents"),
+            Path::new("/dest/agents/my-agent.md"),
             ArtifactKind::Agent,
             "my-agent",
             &ctx,
@@ -269,8 +237,9 @@ mod tests {
         let ctx = t.ctx();
         let source_cs = crate::checksum::checksum_artifact(source, kind, &t.fs).unwrap();
         let predicted = installed_checksum_for(source, kind, "my-art", &source_cs, &ctx).unwrap();
-        let dest = copy_artifact(source, Path::new("/dest"), kind, "my-art", &ctx).unwrap();
-        let actual = crate::checksum::checksum_artifact(&dest, kind, &t.fs).unwrap();
+        let dest = Path::new("/dest/my-art");
+        copy_artifact(source, dest, kind, "my-art", &ctx).unwrap();
+        let actual = crate::checksum::checksum_artifact(dest, kind, &t.fs).unwrap();
         assert_eq!(predicted, actual);
     }
 

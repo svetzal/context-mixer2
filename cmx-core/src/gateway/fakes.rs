@@ -36,6 +36,7 @@ pub struct FakeFilesystem {
     aliases: RefCell<BTreeMap<PathBuf, PathBuf>>,
     fail_on_write: RefCell<Option<PathBuf>>,
     fail_on_rename: RefCell<Option<PathBuf>>,
+    fail_on_rename_once: RefCell<Option<PathBuf>>,
     fail_on_copy: RefCell<bool>,
 }
 
@@ -48,11 +49,12 @@ impl FakeFilesystem {
             aliases: RefCell::new(BTreeMap::new()),
             fail_on_write: RefCell::new(None),
             fail_on_rename: RefCell::new(None),
+            fail_on_rename_once: RefCell::new(None),
             fail_on_copy: RefCell::new(false),
         }
     }
 
-    /// Cause the next `write()` to the given path to return an error.
+    /// Cause every `write()` and `write_bytes()` to the given path to return an error.
     pub fn set_fail_on_write(&self, path: impl Into<PathBuf>) {
         *self.fail_on_write.borrow_mut() = Some(path.into());
     }
@@ -60,6 +62,12 @@ impl FakeFilesystem {
     /// Cause `rename()` targeting the given destination path to return an error.
     pub fn set_fail_on_rename(&self, path: impl Into<PathBuf>) {
         *self.fail_on_rename.borrow_mut() = Some(path.into());
+    }
+
+    /// Cause the next `rename()` targeting the given destination path to return an
+    /// error, and later ones to succeed.
+    pub fn set_fail_on_rename_once(&self, path: impl Into<PathBuf>) {
+        *self.fail_on_rename_once.borrow_mut() = Some(path.into());
     }
 
     /// Cause all `copy_file()` calls to return an error.
@@ -106,6 +114,43 @@ impl FakeFilesystem {
     /// Return true if the path has been added as a file.
     pub fn file_exists(&self, path: &Path) -> bool {
         self.files.borrow().contains_key(path)
+    }
+
+    /// Move a directory and everything below it, failing like the real file
+    /// system when `to` is a file or a directory that is not empty.
+    fn rename_dir(&self, from: &Path, to: &Path) -> Result<()> {
+        let blocked_by = if self.is_file(to) {
+            Some(ErrorKind::NotADirectory)
+        } else if self.is_dir(to) && !self.read_dir(to)?.is_empty() {
+            Some(ErrorKind::DirectoryNotEmpty)
+        } else {
+            None
+        };
+        if let Some(kind) = blocked_by {
+            return Err(CmxError::Io {
+                context: format!("Failed to rename {} to {}", from.display(), to.display()),
+                path: to.to_path_buf(),
+                source: kind.into(),
+            });
+        }
+
+        let moved = |path: &Path| match path.strip_prefix(from) {
+            // Joining an empty rest would add a trailing slash to the path.
+            Ok(rest) if rest == Path::new("") => Some(to.to_path_buf()),
+            Ok(rest) => Some(to.join(rest)),
+            Err(_) => None,
+        };
+        let mut files = self.files.borrow_mut();
+        *files = std::mem::take(&mut *files)
+            .into_iter()
+            .map(|(path, content)| (moved(&path).unwrap_or(path), content))
+            .collect();
+        let mut dirs = self.dirs.borrow_mut();
+        *dirs = std::mem::take(&mut *dirs)
+            .into_iter()
+            .map(|path| moved(&path).unwrap_or(path))
+            .collect();
+        Ok(())
     }
 
     /// Return a sorted snapshot of every file currently stored in the fake filesystem.
@@ -178,6 +223,9 @@ impl Filesystem for FakeFilesystem {
     }
 
     fn write_bytes(&self, path: &Path, contents: &[u8]) -> Result<()> {
+        if self.fail_on_write.borrow().as_deref() == Some(path) {
+            return Err(fake_write_failure(path));
+        }
         self.add_file(path.to_path_buf(), contents.to_vec());
         Ok(())
     }
@@ -214,12 +262,16 @@ impl Filesystem for FakeFilesystem {
     }
 
     fn rename(&self, from: &Path, to: &Path) -> Result<()> {
-        if self.fail_on_rename.borrow().as_deref() == Some(to) {
+        let fails_once = self.fail_on_rename_once.borrow_mut().take_if(|path| path == to).is_some();
+        if fails_once || self.fail_on_rename.borrow().as_deref() == Some(to) {
             return Err(CmxError::Io {
                 context: format!("FakeFilesystem: rename configured to fail for {}", to.display()),
                 path: to.to_path_buf(),
                 source: std::io::Error::new(ErrorKind::PermissionDenied, "injected rename failure"),
             });
+        }
+        if self.is_dir(from) {
+            return self.rename_dir(from, to);
         }
         let bytes = self.files.borrow().get(from).cloned().ok_or_else(|| {
             not_found(format!("Source file not found for rename: {}", from.display()), from)
@@ -673,6 +725,39 @@ mod tests {
         assert!(!fs.file_exists(&from), "source should be removed after rename");
         assert!(fs.file_exists(&to), "destination should exist after rename");
         assert_eq!(fs.read_to_string(&to).unwrap(), "content");
+    }
+
+    #[test]
+    fn fake_filesystem_rename_moves_a_directory_with_its_content() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/a/one.txt", "1");
+        fs.add_file("/a/sub/two.txt", "2");
+        fs.add_file("/ab/other.txt", "stays");
+
+        fs.rename(Path::new("/a"), Path::new("/b")).unwrap();
+
+        assert!(!fs.exists(Path::new("/a")) && !fs.exists(Path::new("/a/sub")));
+        assert_eq!(fs.read_to_string(Path::new("/b/one.txt")).unwrap(), "1");
+        assert_eq!(fs.read_to_string(Path::new("/b/sub/two.txt")).unwrap(), "2");
+        assert!(fs.is_dir(Path::new("/b/sub")));
+        assert!(fs.file_exists(Path::new("/ab/other.txt")));
+    }
+
+    #[test]
+    fn fake_filesystem_rename_refuses_to_replace_a_directory_that_has_content() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/a/one.txt", "1");
+        fs.add_file("/b/two.txt", "2");
+        let before = fs.snapshot_files();
+
+        let err = fs.rename(Path::new("/a"), Path::new("/b")).unwrap_err();
+
+        assert!(
+            matches!(&err, CmxError::Io { source, .. }
+                if source.kind() == ErrorKind::DirectoryNotEmpty),
+            "{err:?}"
+        );
+        assert_eq!(fs.snapshot_files(), before);
     }
 
     #[test]

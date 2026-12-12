@@ -16,8 +16,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `test-support` feature: `test_support::fixed_now()`, the instant the test
   helpers treat as "now", and `FakeFilesystem::add_dir_alias`, which makes
   `canonicalize` resolve one directory to another as a symlink does.
+- `replace::Replacements` (Rust) and `Replacements` (TypeScript): put one or more
+  agent files or skill directories in place through a hidden sibling, and restore
+  the previous copies unless the whole operation completes.
+  `lockfile::LockRollback` / `LockRollback` does the same for lock files.
+- TypeScript: two optional `Filesystem` methods, `canonicalize` and `copyFile`.
+  `NodeFilesystem` has both. A file system without them still works: an update of
+  an installed copy that is a symlink then replaces the link, and files kept from
+  the previous copy lose their mode.
+- `test-support` feature: `FakeFilesystem::set_fail_on_rename_once`.
+
+### Fixed
+
+- `apply` no longer loses the installed copy when it fails. With `force` it
+  deleted the installed skill before it wrote the new one, so a failed write left
+  no skill or half of one. A failure after the files were written left new files
+  with old lock entries. Now any failure leaves the installed copies and the lock
+  files of every platform as they were (SPEC §9.1). What a successful `apply`
+  leaves on disk is unchanged.
+- `remove` also deletes what an interrupted install left beside the artifact.
 
 ### Changed
+
+- TypeScript: `apply` now calls `Filesystem.removeDirAll` for single files as
+  well, as `NodeFilesystem` already supported. An implementation that rejects
+  files leaves a hidden `.<name>.cmx-old` beside an updated agent file.
+- `test-support` feature: `FakeFilesystem::rename` moves directories, and
+  `set_fail_on_write` also applies to `write_bytes`.
 
 - `test-support` feature: `TestContext::new` and `TestContext::for_platform` fix
   their clock at `fixed_now()` instead of the real time at construction, and

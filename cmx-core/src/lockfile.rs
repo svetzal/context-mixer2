@@ -7,10 +7,11 @@
 
 use crate::error::Result;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::gateway::filesystem::Filesystem;
 use crate::paths::ConfigPaths;
+use crate::platform::Platform;
 use crate::types::{InstallScope, LockEntry, LockFile};
 
 // ---------------------------------------------------------------------------
@@ -95,6 +96,70 @@ pub fn find_entry(
         }
     }
     Ok(None)
+}
+
+// ---------------------------------------------------------------------------
+// Undo
+// ---------------------------------------------------------------------------
+
+/// The lock files of some platforms as they were, put back on drop unless
+/// [`keep`](Self::keep) is called.
+///
+/// An operation that writes more than one lock file can fail between two of
+/// them. Together with [`crate::replace::Replacements`], which does the same
+/// for the installed copies, this keeps disk and lock files in step.
+#[must_use = "dropping the guard without `keep` puts the previous lock files back"]
+pub struct LockRollback<'a> {
+    fs: &'a dyn Filesystem,
+    before: BTreeMap<PathBuf, Option<String>>,
+}
+
+impl<'a> LockRollback<'a> {
+    /// Remember the lock file of every platform in `platforms` at `scope`.
+    ///
+    /// A lock file that exists but cannot be read is left out: nothing can
+    /// change it either, because [`mutate`] reads it first.
+    pub fn capture(
+        scope: InstallScope,
+        platforms: impl IntoIterator<Item = Platform>,
+        fs: &'a dyn Filesystem,
+        paths: &ConfigPaths,
+    ) -> Self {
+        let before = platforms
+            .into_iter()
+            .map(|platform| paths.with_platform(platform).lock_path(scope))
+            .filter_map(|path| {
+                if fs.exists(&path) {
+                    fs.read_to_string(&path).ok().map(|content| (path, Some(content)))
+                } else {
+                    Some((path, None))
+                }
+            })
+            .collect();
+        Self { fs, before }
+    }
+
+    /// Keep the lock files as they are now.
+    pub fn keep(mut self) {
+        self.before.clear();
+    }
+}
+
+impl Drop for LockRollback<'_> {
+    /// Runs while another error is on its way to the caller, so a lock file
+    /// that cannot be put back is not reported.
+    fn drop(&mut self) {
+        for (path, before) in &self.before {
+            let now = self.fs.read_to_string(path).ok();
+            let _ = match before {
+                Some(content) if now.as_ref() != Some(content) => {
+                    crate::json_file::write_atomically(path, content, self.fs)
+                }
+                None if now.is_some() => self.fs.remove_file(path),
+                _ => Ok(()),
+            };
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -265,5 +330,36 @@ mod tests {
 
         let msg = result.unwrap_err().to_string();
         assert!(msg.contains("Failed to write"), "expected 'Failed to write' in error: {msg}");
+    }
+
+    // --- LockRollback ---
+
+    #[test]
+    fn dropping_a_lock_rollback_restores_changed_and_removes_new_lock_files() {
+        let fs = FakeFilesystem::new();
+        let paths = test_paths();
+        let codex = paths.with_platform(Platform::Codex);
+        save(&sample_lock_file(), InstallScope::Global, &fs, &paths).unwrap();
+        let before = fs.snapshot_files();
+        let change = || {
+            for paths in [&paths, &codex] {
+                mutate(InstallScope::Global, &fs, paths, |lock| {
+                    lock.packages.insert("other".to_string(), sample_lock_entry());
+                })
+                .unwrap();
+            }
+        };
+        let both = [Platform::Claude, Platform::Codex];
+
+        let rollback = LockRollback::capture(InstallScope::Global, both, &fs, &paths);
+        change();
+        drop(rollback);
+        assert_eq!(fs.snapshot_files(), before);
+
+        let rollback = LockRollback::capture(InstallScope::Global, both, &fs, &paths);
+        change();
+        let changed = fs.snapshot_files();
+        rollback.keep();
+        assert_eq!(fs.snapshot_files(), changed);
     }
 }

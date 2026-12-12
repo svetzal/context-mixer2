@@ -251,9 +251,11 @@ impl Report {
     }
 }
 
-/// Internal helper: tracks which dirs need writing and which have been cleared.
+/// Internal helper: tracks which dirs need writing and which of them are
+/// replaced whole instead of written over.
 pub(in crate::skill_install) struct PreparedWrites {
     pub(in crate::skill_install) dirs_to_write: BTreeSet<PathBuf>,
+    pub(in crate::skill_install) dirs_to_replace: BTreeSet<PathBuf>,
     pub(in crate::skill_install) discarded_paths_by_dir: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
 

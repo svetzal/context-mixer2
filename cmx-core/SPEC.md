@@ -414,7 +414,7 @@ skill directory if present, and clear the tool's entry from that platform's
 lockfile. It **leaves `cmx-lock.json` (the Claude/shared lock file) on disk** even
 when emptied — that file is shared with other tools and cmx itself. It also
 unregisters the `bundled:<name>` source and removes the materialized home copy if
-present.
+present. Siblings left by an interrupted install (§9.1) go as well.
 
 ---
 
@@ -429,6 +429,30 @@ what `plan` previewed. Ports must implement this guard.
 differ between the on-disk skill and the bundle) before replacing an
 `Update`/`Downgrade` target directory, and reports them so a user sees what
 `--force` overwrote.
+
+### 9.1 A failed apply changes nothing
+
+When `apply` fails at any step, every installed copy, the materialized home copy
+and every lockfile are as they were before, and a fresh install leaves no files.
+
+- Each new copy is written completely to a hidden sibling of its destination,
+  `.<name>.cmx-new`. Then the previous copy is renamed to `.<name>.cmx-old` and
+  the new one is renamed into place. `<name>` is the full file or directory name,
+  so an agent's sibling is `.helper.md.cmx-new` and does not match `*.md`.
+- The previous copies are deleted only after the last lockfile and
+  `sources.json` are written. A failure before that renames them back and
+  restores the lockfiles that were already written.
+- `Update`/`Downgrade` under `force` replaces the directory whole. Every other
+  write lays the bundle over a copy of the previous directory, so files that the
+  bundle does not ship stay (hidden and generated files too).
+- If the destination is a symlink, a whole replacement replaces the link and does
+  not touch its target. A write that keeps files follows the link.
+- The siblings can outlive a crash. They are never artifacts. The next `apply`
+  for the same destination deletes them, but first renames `.<name>.cmx-old` back
+  if the destination is missing. `remove` deletes them.
+
+Fixtures pin the successful end state, which has no siblings in it. They cannot
+inject a failure, so each port proves the failure cases in its own tests.
 
 ---
 

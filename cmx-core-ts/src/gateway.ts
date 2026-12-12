@@ -1,4 +1,15 @@
-import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import {
+  access,
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 
 export interface DirEntry {
   fileName: string;
@@ -12,10 +23,18 @@ export interface Filesystem {
   write(path: string, content: string): Promise<void>;
   writeBytes(path: string, content: Uint8Array): Promise<void>;
   createDirAll(path: string): Promise<void>;
+  /** Removes a directory with its content, or a single file, like `rm -rf`. */
   removeDirAll(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   listDir(path: string): Promise<DirEntry[]>;
   isDirectory(path: string): Promise<boolean>;
+  /**
+   * Resolves every symlink in `path`. Without it, an update replaces an
+   * installed copy that is a symlink instead of writing to what it links to.
+   */
+  canonicalize?(path: string): Promise<string>;
+  /** Copies a file with its mode. Without it, only the content is copied. */
+  copyFile?(from: string, to: string): Promise<void>;
 }
 
 export interface Clock {
@@ -81,5 +100,13 @@ export class NodeFilesystem implements Filesystem {
     } catch {
       return false;
     }
+  }
+
+  public async canonicalize(targetPath: string): Promise<string> {
+    return await realpath(targetPath);
+  }
+
+  public async copyFile(from: string, to: string): Promise<void> {
+    await copyFile(from, to);
   }
 }

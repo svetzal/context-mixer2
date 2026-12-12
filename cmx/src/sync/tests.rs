@@ -402,3 +402,26 @@ fn sync_hint_for_a_copy_at_the_other_scope_says_add_local() {
         sync("voice", ArtifactKind::Skill, InstallScope::Local, None, RunMode::Plan, &t.ctx());
     assert!(rerun.is_ok(), "{rerun:?}");
 }
+
+#[test]
+fn sync_that_fails_on_a_later_copy_leaves_every_copy_as_it_was() {
+    let t = TestContext::new();
+    place_skill(&t, Platform::Claude, "s", "2.0.0");
+    place_skill(&t, Platform::Codex, "s", "1.0.0");
+    let hermes = place_skill(&t, Platform::Hermes, "s", "1.0.0");
+    let before = t.fs.snapshot_files();
+
+    t.fs.set_fail_on_rename_once(hermes);
+    let err = sync(
+        "s",
+        ArtifactKind::Skill,
+        InstallScope::Global,
+        Some(Platform::Claude),
+        RunMode::Apply,
+        &t.ctx(),
+    )
+    .unwrap_err();
+
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
+    assert_eq!(t.fs.snapshot_files(), before);
+}

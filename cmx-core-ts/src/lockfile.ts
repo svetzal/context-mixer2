@@ -1,6 +1,7 @@
 import type { Filesystem } from "./gateway.ts";
-import { loadJson, saveJson } from "./json-file.ts";
+import { loadJson, saveJson, writeAtomically } from "./json-file.ts";
 import type { ConfigPaths } from "./paths.ts";
+import type { Platform } from "./platform.ts";
 import { defaultLockFile, type InstallScope, type LockEntry, type LockFile } from "./types.ts";
 
 const normalizeLockEntry = (entry: LockEntry): LockEntry => ({
@@ -61,3 +62,50 @@ export const mutateLockFile = async <T>(
   await saveLockFile(lockFile, scope, fs, paths);
   return result;
 };
+
+/**
+ * The lock files of some platforms as they were, so that an operation that
+ * fails after it wrote one of them can put it back.
+ */
+export class LockRollback {
+  private readonly fs: Filesystem;
+  private readonly before: Map<string, string | undefined>;
+
+  private constructor(fs: Filesystem, before: Map<string, string | undefined>) {
+    this.fs = fs;
+    this.before = before;
+  }
+
+  public static async capture(
+    scope: InstallScope,
+    platforms: readonly Platform[],
+    fs: Filesystem,
+    paths: ConfigPaths,
+  ): Promise<LockRollback> {
+    const before = new Map<string, string | undefined>();
+    for (const platform of platforms) {
+      const lockPath = paths.withPlatform(platform).lockPath(scope);
+      before.set(lockPath, (await fs.exists(lockPath)) ? await fs.readText(lockPath) : undefined);
+    }
+    return new LockRollback(fs, before);
+  }
+
+  /** Never throws: it runs while handling another error. */
+  public async rollback(): Promise<void> {
+    for (const [lockPath, content] of this.before) {
+      try {
+        const now = (await this.fs.exists(lockPath)) ? await this.fs.readText(lockPath) : undefined;
+        if (now === content) {
+          continue;
+        }
+        if (content === undefined) {
+          await this.fs.removeDirAll(lockPath);
+        } else {
+          await writeAtomically(lockPath, content, this.fs);
+        }
+      } catch {
+        // The caller reports the error that caused the rollback.
+      }
+    }
+  }
+}

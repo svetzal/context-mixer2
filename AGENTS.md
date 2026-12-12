@@ -350,9 +350,10 @@ Paths and persistence:
 
 - `cmx-core/src/paths.rs` — ConfigPaths: global/local install dir resolution
 - `cmx-core/src/checksum.rs` — SHA-256 checksums for files and directories
-- `cmx-core/src/lockfile.rs` — lock file read/write
+- `cmx-core/src/lockfile.rs` — lock file read/write, and `LockRollback` to undo lock writes when a later step fails
 - `cmx-core/src/config/mod.rs` — config dir paths, sources.json read/write
 - `cmx-core/src/config/installed.rs` — installed-artifact config records
+- `cmx-core/src/replace.rs` — puts a new agent file or skill directory in place: `Replacements` stages it as a hidden sibling, swaps it in, and restores the previous copy unless committed. Every writer of installed or home copies in both crates goes through it
 - `cmx-core/src/json_file.rs` — generic JSON file load/save helpers
 - `cmx-core/src/fs_util.rs` — filesystem utility functions
 - `cmx-core/src/timestamp.rs` — `to_rfc3339`, the one on-disk timestamp format (`installed_at`, `last_updated`, `compiled_at`): UTC with a `+00:00` offset and 0/3/6/9 fractional digits, unchanged from the chrono-era output

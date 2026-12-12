@@ -264,13 +264,11 @@ pub(in crate::skill_install) fn prepare_writes(
     for dir in &dirs_to_replace {
         discarded_paths_by_dir
             .insert(dir.clone(), discarded_paths_against_bundle(dir, files, ctx)?);
-        if ctx.fs.exists(dir) {
-            ctx.fs.remove_dir_all(dir)?;
-        }
     }
 
     Ok(PreparedWrites {
         dirs_to_write,
+        dirs_to_replace,
         discarded_paths_by_dir,
     })
 }
@@ -866,7 +864,7 @@ mod tests {
     }
 
     #[test]
-    fn prepare_writes_force_update_reports_discarded_and_removes_dir() {
+    fn prepare_writes_force_update_reports_discarded_and_marks_dir_for_replacement() {
         let t = TestContext::new();
         let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
         t.fs.add_file(dest.join("SKILL.md"), "---\ndescription: modified\n---\n# modified\n");
@@ -906,7 +904,11 @@ mod tests {
             !discarded.contains(&dest.join("scripts/tool.py")),
             "byte-identical file must NOT appear in discarded"
         );
-        assert!(!ctx.fs.exists(&dest.join("SKILL.md")), "force Update must remove the dest dir");
+        assert!(result.dirs_to_replace.contains(&dest), "force Update must replace the dest dir");
+        assert!(
+            ctx.fs.exists(&dest.join("SKILL.md")),
+            "preparing must not touch the installed copy"
+        );
     }
 
     // -----------------------------------------------------------------------

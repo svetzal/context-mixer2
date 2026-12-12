@@ -10,6 +10,7 @@ use crate::error::{CmxError, Result};
 use crate::frontmatter;
 use crate::lockfile;
 use crate::platform::Platform;
+use crate::replace::{Existing, Replacements};
 use crate::skill_install::{BundledSkill, Scope, SkillInstaller, TargetAction, ToolIdentity};
 use crate::targets;
 use crate::types::{ArtifactKind, LockEntry, LockSource, SourceEntry, SourceType};
@@ -287,13 +288,20 @@ impl ArtifactInstaller {
         }
 
         let installed_at = crate::timestamp::to_rfc3339(ctx.clock.now());
+        // Both guards undo their part if any later step fails.
+        let locks = lockfile::LockRollback::capture(
+            plan.scope,
+            plan.targets.iter().map(|target| target.platform),
+            ctx.fs,
+            ctx.paths,
+        );
+        let mut copies = Replacements::new(ctx.fs);
         let mut outcomes = Vec::new();
         for target in &plan.targets {
             if target.action.will_write() {
-                if let Some(parent) = target.dest_path.parent() {
-                    ctx.fs.create_dir_all(parent)?;
-                }
-                ctx.fs.write_bytes(&target.dest_path, &target.installed_bytes)?;
+                copies.replace(&target.dest_path, Existing::Keep, |staging| {
+                    ctx.fs.write_bytes(staging, &target.installed_bytes)
+                })?;
                 let pv = ctx.paths.with_platform(target.platform);
                 lockfile::mutate(plan.scope, ctx.fs, &pv, |lock| {
                     lock.packages.insert(
@@ -323,10 +331,8 @@ impl ArtifactInstaller {
             let home =
                 config::resolve_artifact_home(&config::load_config(ctx.fs, ctx.paths)?, ctx.paths);
             let materialized = home.join("agents").join(format!("{}.md", self.artifact.name));
-            if let Some(parent) = materialized.parent() {
-                ctx.fs.create_dir_all(parent)?;
-            }
-            ctx.fs.write(&materialized, &source)?;
+            copies
+                .replace(&materialized, Existing::Keep, |staging| ctx.fs.write(staging, &source))?;
             let source_name = format!("bundled:{}", self.artifact.name);
             config::mutate_sources(ctx.fs, ctx.paths, |sources| -> Result<()> {
                 sources.sources.insert(
@@ -346,6 +352,8 @@ impl ArtifactInstaller {
         } else {
             false
         };
+        locks.keep();
+        copies.commit();
 
         Ok(AgentInstallReport {
             artifact: self.artifact.clone(),
@@ -595,5 +603,35 @@ mod tests {
             newer.apply(&bundle, &drifted, &t.ctx()).unwrap();
             assert_eq!(t.fs.read_to_string(&file).unwrap(), "edited locally");
         }
+    }
+
+    #[test]
+    fn failed_agent_apply_leaves_every_platform_as_it_was() {
+        let t = TestContext::new();
+        config::save_config(
+            &CmxConfig {
+                platforms: vec![Platform::Claude, Platform::Codex],
+                ..Default::default()
+            },
+            &t.fs,
+            &t.paths,
+        )
+        .unwrap();
+        let ctx = t.ctx();
+        let first = BundledArtifact::agent("---\nname: helper\ndescription: Helps\n---\nOne.\n");
+        let installer = ArtifactInstaller::new(ArtifactIdentity::new("helper", "1.0.0"));
+        let plan = installer.plan(&first, Scope::Global, false, &ctx).unwrap();
+        installer.apply(&first, &plan, &ctx).unwrap();
+        let before = t.fs.snapshot_files();
+
+        let second = BundledArtifact::agent("---\nname: helper\ndescription: Helps\n---\nTwo.\n");
+        let installer = ArtifactInstaller::new(ArtifactIdentity::new("helper", "2.0.0"));
+        let plan = installer.plan(&second, Scope::Global, false, &ctx).unwrap();
+        let codex_lock = t.paths.with_platform(Platform::Codex).lock_path(InstallScope::Global);
+        t.fs.set_fail_on_write(crate::json_file::tmp_path(&codex_lock));
+        let err = installer.apply(&second, &plan, &ctx).err().expect("the lock write fails");
+        assert!(err.to_string().contains("injected write failure"), "unexpected: {err}");
+
+        assert_eq!(t.fs.snapshot_files(), before);
     }
 }

@@ -26,8 +26,9 @@ use crate::copy;
 use crate::doctor::{self, ArtifactState, DoctorRow};
 use crate::flags::SurveyScope;
 use crate::home_provenance::{self, HOME_SOURCE};
-use crate::lockfile;
+use crate::lockfile::{self, LockRollback};
 use crate::platform::Platform;
+use crate::replace::{self, Existing, Replacements};
 use crate::types::{
     self, ArtifactKind, InstallScope, LockEntry, LockSource, SourceEntry, SourceType,
 };
@@ -98,9 +99,17 @@ fn adopt_row(row: &DoctorRow, home: &Path, ctx: &AppContext<'_>) -> Result<Adopt
 
     // Destination in the home: <home>/<agents|skills>/<name[.md]>, copied
     // verbatim (no platform transform — the home always holds markdown).
-    let dest_dir = home.join(row.kind.subdir_name());
-    ctx.fs.create_dir_all(&dest_dir)?;
-    let home_path = copy::copy_artifact_to(row.kind, &src, &dest_dir, ctx.fs)?;
+    let file_name = src.file_name().ok_or_else(|| CliError::InvalidSourcePath {
+        path: src.display().to_string(),
+    })?;
+    let home_path = home.join(row.kind.subdir_name()).join(file_name);
+
+    // Both guards undo their part if any later step fails.
+    let locks = LockRollback::capture(row.scope, row.platforms.iter().copied(), ctx.fs, ctx.paths);
+    let mut copies = Replacements::new(ctx.fs);
+    copies.replace(&home_path, Existing::Keep, |staging| {
+        copy::copy_verbatim(row.kind, &src, staging, ctx.fs)
+    })?;
 
     let cs = checksum::checksum_artifact(&home_path, row.kind, ctx.fs)?;
     let relative_path = types::relative_path_string(&home_path, home);
@@ -128,6 +137,8 @@ fn adopt_row(row: &DoctorRow, home: &Path, ctx: &AppContext<'_>) -> Result<Adopt
             );
         })?;
     }
+    locks.keep();
+    copies.commit();
 
     Ok(AdoptResult {
         kind: row.kind,
@@ -322,6 +333,7 @@ fn unadopt_one(
     if home_present {
         uninstall::remove_installed(kind, &home_path, ctx.fs)?;
     }
+    replace::discard_leftovers(&home_path, ctx.fs)?;
     untracked_from.sort_by_key(|p| p.slug());
     untracked_from.dedup();
     Ok(Some(UnadoptResult {
@@ -783,5 +795,23 @@ mod tests {
         // Second run finds no orphans (the original is now tracked).
         let second = adopt_all(None, None, SurveyScope::GlobalOnly, &t.ctx()).unwrap();
         assert!(second.adopted.is_empty(), "nothing left to adopt on the second run");
+    }
+
+    #[test]
+    fn failed_adopt_leaves_no_home_copy() {
+        let t = TestContext::new();
+        place_orphan_skill(&t, Platform::Claude, "my-skill", "1.0.0");
+        let home_copy = resolve_home(&t.ctx()).unwrap().join("skills/my-skill");
+
+        t.fs.set_fail_on_copy(true);
+        let err = adopt_all(None, None, SurveyScope::GlobalOnly, &t.ctx()).unwrap_err();
+        assert!(err.to_string().contains("injected copy failure"), "unexpected: {err}");
+        assert!(!t.fs.exists(&home_copy), "after a failed copy");
+
+        t.fs.set_fail_on_copy(false);
+        t.fs.set_fail_on_rename(t.paths.lock_path(InstallScope::Global));
+        let err = adopt_all(None, None, SurveyScope::GlobalOnly, &t.ctx()).unwrap_err();
+        assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
+        assert!(!t.fs.exists(&home_copy), "after a failed lock write");
     }
 }

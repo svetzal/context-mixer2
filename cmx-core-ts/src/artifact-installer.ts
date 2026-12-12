@@ -4,8 +4,9 @@ import { markdownToCodexToml } from "./agent.ts";
 import { checksumBytes } from "./checksum.ts";
 import { loadConfig, managedPlatforms, mutateSources, resolveArtifactHome } from "./config.ts";
 import { reconcileDocumentVersion } from "./frontmatter.ts";
-import { loadLockFile, mutateLockFile } from "./lockfile.ts";
+import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { Platform } from "./platform.ts";
+import { Replacements } from "./replace.ts";
 import {
   BundledSkill,
   decideVersionGuardAction,
@@ -171,6 +172,10 @@ export class ArtifactInstaller {
     };
   }
 
+  /**
+   * Write what the plan reported. A failure at any step leaves the installed
+   * copies and the lock files as they were.
+   */
   public async apply(
     bundle: BundledArtifact,
     installPlan: ArtifactInstallPlan,
@@ -205,11 +210,37 @@ export class ArtifactInstaller {
         `Parity check failed for '${this.artifact.name}': the BundledArtifact has changed since plan() was called.`,
       );
     }
+    const locks = await LockRollback.capture(
+      plan.scope,
+      plan.targets.map((target) => target.platform),
+      context.fs,
+      context.paths,
+    );
+    const copies = new Replacements(context.fs);
+    try {
+      const report = await this.writeAgent(plan, source, copies, context);
+      await copies.commit();
+      return report;
+    } catch (error) {
+      await copies.rollback();
+      await locks.rollback();
+      throw error;
+    }
+  }
+
+  /** Put the agent files in place, write their lock entries, register the source. */
+  private async writeAgent(
+    plan: AgentInstallPlan,
+    source: string,
+    copies: Replacements,
+    context: InstallerContext,
+  ): Promise<ArtifactInstallReport> {
     const installedAt = timestamp(context.clock.now());
     for (const target of plan.targets) {
       if (!willWrite(target.action)) continue;
-      await context.fs.createDirAll(path.dirname(target.dest_path));
-      await context.fs.writeBytes(target.dest_path, target.installed_bytes);
+      await copies.replace(target.dest_path, "keep", (staging) =>
+        context.fs.writeBytes(staging, target.installed_bytes),
+      );
       await mutateLockFile(
         plan.scope,
         context.fs,
@@ -238,8 +269,7 @@ export class ArtifactInstaller {
         "agents",
         `${this.artifact.name}.md`,
       );
-      await context.fs.createDirAll(path.dirname(materialized));
-      await context.fs.write(materialized, source);
+      await copies.replace(materialized, "keep", (staging) => context.fs.write(staging, source));
       await mutateSources(context.fs, context.paths, (sources) => {
         const entry: SourceEntry = { type: "local", path: materialized, last_updated: installedAt };
         sources.sources[`bundled:${this.artifact.name}`] = entry;

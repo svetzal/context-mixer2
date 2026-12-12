@@ -6,6 +6,7 @@ use crate::context::AppContext;
 use crate::error::CmxError;
 use crate::frontmatter;
 use crate::lockfile;
+use crate::replace::{Existing, Replacements};
 use crate::skill_fs;
 use crate::types::{SourceEntry, SourceType};
 
@@ -15,6 +16,9 @@ use super::{BundledSkill, InstallPlan, Report, SkillInstaller, TargetOutcome};
 
 impl SkillInstaller {
     /// Apply an install plan, writing files and updating lock entries.
+    ///
+    /// A failure at any step leaves the installed copies and the lock files as
+    /// they were.
     ///
     /// Fails if:
     /// - The plan is blocked (e.g. `RefuseNewer`).
@@ -45,11 +49,27 @@ impl SkillInstaller {
 
         let PreparedWrites {
             dirs_to_write,
+            dirs_to_replace,
             discarded_paths_by_dir,
         } = prepare_writes(plan, &files, ctx)?;
 
+        // Both guards undo their part if any later step fails.
+        let locks = lockfile::LockRollback::capture(
+            plan.scope,
+            plan.targets.iter().map(|target| target.platform),
+            ctx.fs,
+            ctx.paths,
+        );
+        let mut copies = Replacements::new(ctx.fs);
         for dir in &dirs_to_write {
-            skill_fs::write_skill_files(dir, &files, ctx.fs)?;
+            let existing = if dirs_to_replace.contains(dir) {
+                Existing::Discard
+            } else {
+                Existing::Keep
+            };
+            copies.replace(dir, existing, |staging| {
+                skill_fs::write_skill_files(staging, &files, ctx.fs)
+            })?;
         }
 
         let installed_checksum = plan.source_checksum.clone();
@@ -62,7 +82,9 @@ impl SkillInstaller {
             &installed_at,
             ctx,
         )?;
-        let source_registered = self.register_bundled_source(plan, &files, ctx)?;
+        let source_registered = self.register_bundled_source(plan, &files, &mut copies, ctx)?;
+        locks.keep();
+        copies.commit();
 
         Ok(Report {
             tool: self.tool.clone(),
@@ -126,6 +148,7 @@ impl SkillInstaller {
         &self,
         plan: &InstallPlan,
         files: &[skill_fs::SkillFile],
+        copies: &mut Replacements<'_>,
         ctx: &AppContext<'_>,
     ) -> anyhow::Result<bool> {
         use crate::error::Result;
@@ -134,7 +157,9 @@ impl SkillInstaller {
             let home =
                 config::resolve_artifact_home(&config::load_config(ctx.fs, ctx.paths)?, ctx.paths);
             let materialized = home.join("skills").join(&self.tool.name);
-            skill_fs::write_skill_files(&materialized, files, ctx.fs)?;
+            copies.replace(&materialized, Existing::Keep, |staging| {
+                skill_fs::write_skill_files(staging, files, ctx.fs)
+            })?;
 
             config::mutate_sources(ctx.fs, ctx.paths, |sources| -> Result<()> {
                 sources.sources.entry(source_name.clone()).or_insert_with(|| SourceEntry {
@@ -164,7 +189,7 @@ mod tests {
     use crate::lockfile;
     use crate::platform::Platform;
     use crate::skill_fs;
-    use crate::skill_install::{BundledSkill, Scope, TargetAction};
+    use crate::skill_install::{BundledSkill, InstallPlan, Scope, TargetAction};
     use crate::test_support::TestContext;
     use crate::types::{ArtifactKind, CmxConfig, InstallScope, LockEntry, LockSource};
     use crate::{checksum, config};
@@ -500,5 +525,53 @@ mod tests {
         );
         assert!(!t.fs.exists(&local_only));
         assert_eq!(checksum::checksum_dir(&skill_dir, &t.fs).unwrap(), checksum);
+    }
+
+    /// Version 1.0.0 installed for two managed platforms with separate
+    /// directories, with the paths of the second one's skill and lock file.
+    fn two_platforms_installed() -> (TestContext, std::path::PathBuf, std::path::PathBuf) {
+        let t = TestContext::new();
+        let cfg = CmxConfig {
+            platforms: vec![Platform::Claude, Platform::Codex],
+            ..Default::default()
+        };
+        config::save_config(&cfg, &t.fs, &t.paths).unwrap();
+        let skill = sample_skill("1.0.0");
+        let plan = installer("1.0.0").plan(&skill, Scope::Global, false, &t.ctx()).unwrap();
+        installer("1.0.0").apply(&skill, &plan, &t.ctx()).unwrap();
+
+        let codex = t.paths.with_platform(Platform::Codex);
+        let dir = codex.install_dir(ArtifactKind::Skill, InstallScope::Global).unwrap();
+        let lock = codex.lock_path(InstallScope::Global);
+        (t, dir.join("sample"), lock)
+    }
+
+    fn failed_apply(t: &TestContext, skill: &BundledSkill, plan: &InstallPlan) {
+        let err = installer("2.0.0").apply(skill, plan, &t.ctx()).unwrap_err();
+        assert!(err.to_string().contains("injected write failure"), "unexpected: {err}");
+    }
+
+    #[test]
+    fn failed_apply_leaves_every_platform_as_it_was() {
+        let (t, skill_dir, lock) = two_platforms_installed();
+        let before = t.fs.snapshot_files();
+        let skill = sample_skill("2.0.0");
+        let staged_tool = skill_dir.with_file_name(".sample.cmx-new").join("scripts/tool.py");
+
+        for force in [false, true] {
+            t.fs.set_fail_on_write(&staged_tool);
+            let plan = installer("2.0.0").plan(&skill, Scope::Global, force, &t.ctx()).unwrap();
+            failed_apply(&t, &skill, &plan);
+            assert_eq!(t.fs.snapshot_files(), before, "failed file write, force {force}");
+
+            t.fs.set_fail_on_write(crate::json_file::tmp_path(&lock));
+            failed_apply(&t, &skill, &plan);
+            assert_eq!(t.fs.snapshot_files(), before, "failed lock write, force {force}");
+
+            let sources = t.paths.sources_path();
+            t.fs.set_fail_on_write(crate::json_file::tmp_path(&sources));
+            failed_apply(&t, &skill, &plan);
+            assert_eq!(t.fs.snapshot_files(), before, "failed source entry, force {force}");
+        }
     }
 }

@@ -29,7 +29,9 @@ use crate::copy;
 use crate::diff::{FileChange, file_changes_between};
 use crate::flags::RunMode;
 use crate::home_provenance;
+use crate::lockfile::LockRollback;
 use crate::platform::Platform;
+use crate::replace::{Existing, Replacements};
 use crate::scan;
 use crate::types::{ArtifactKind, InstallScope};
 
@@ -98,8 +100,8 @@ pub fn promote(
     // Where the canonical copy lives (and its current bytes, if any), resolved up
     // front so drift-aware selection can compare candidates against it.
     let home = resolve_home(ctx)?;
-    let dest_dir = home.join(kind.subdir_name());
-    let home_path = kind.installed_path(name, &dest_dir, ArtifactKind::HOME_AGENT_EXT);
+    let home_path =
+        kind.installed_path(name, &home.join(kind.subdir_name()), ArtifactKind::HOME_AGENT_EXT);
     let home_cs = ctx
         .fs
         .exists(&home_path)
@@ -140,8 +142,15 @@ pub fn promote(
         });
     }
 
+    // Both guards undo their part if any later step fails.
+    let locks = LockRollback::capture(scope, home_tracked.iter().copied(), ctx.fs, ctx.paths);
+    let mut copies = Replacements::new(ctx.fs);
     if mode.is_apply() {
-        write_home_copy(kind, &home, &home_path, &dest_dir, &installed_path, ctx)?;
+        ensure_home_source(&home, ctx)?;
+        // Discarding the old copy drops files the installed one no longer has.
+        copies.replace(&home_path, Existing::Discard, |staging| {
+            copy::copy_verbatim(kind, &installed_path, staging, ctx.fs)
+        })?;
     }
 
     let still_divergent =
@@ -149,6 +158,8 @@ pub fn promote(
     if mode.is_apply() {
         refresh_home_baselines(name, scope, &home_tracked, &installed_cs, version.as_deref(), ctx)?;
     }
+    locks.keep();
+    copies.commit();
 
     Ok(PromoteResult {
         name: name.to_string(),
@@ -366,25 +377,6 @@ fn drifted_labels(drifted: &[&HomeCopy], active: Platform) -> String {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Replace the home copy with the installed one (remove first so files deleted
-/// from the installed copy don't linger in the home).
-fn write_home_copy(
-    kind: ArtifactKind,
-    home: &std::path::Path,
-    home_path: &std::path::Path,
-    dest_dir: &std::path::Path,
-    installed_path: &std::path::Path,
-    ctx: &AppContext<'_>,
-) -> Result<()> {
-    ensure_home_source(home, ctx)?;
-    if ctx.fs.exists(home_path) {
-        crate::uninstall::remove_installed(kind, home_path, ctx.fs)?;
-    }
-    ctx.fs.create_dir_all(dest_dir)?;
-    copy::copy_artifact_to(kind, installed_path, dest_dir, ctx.fs)?;
-    Ok(())
-}
 
 /// Platforms that would still differ from the promoted content after the home
 /// baselines are refreshed.
