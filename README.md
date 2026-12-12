@@ -31,6 +31,8 @@ intents. That work now belongs to [Alloy](https://github.com/svetzal/alloy):
 - [`assay`](https://github.com/svetzal/alloy/tree/main/apps/assay) checks code
   against intents. It takes the place of `cmv`.
 
+Alloy is proprietary and has no public release yet.
+
 The last release with `cmf` and `cmv` is
 [3.4.1](https://github.com/svetzal/context-mixer2/releases/tag/v3.4.1). The
 book's [installation page](https://vetzal.ca/context-mixer2/getting-started/installation.html#upgrading-from-a-release-with-cmf-and-cmv)

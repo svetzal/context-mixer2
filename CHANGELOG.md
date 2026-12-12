@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-12
+
 ### Removed
 
 - **Breaking:** `cmf` and `cmv` are gone. Context Mixer is a package manager
   only, and `cmx` is its one command. [Alloy](https://github.com/svetzal/alloy)
   has the replacements: `smelt` writes guidance for coding agents from intents,
-  and `assay` checks code against intents. If you still need the old commands,
-  release 3.4.1 is the last one that has them, and it stays available.
+  and `assay` checks code against intents. Alloy is proprietary and has no
+  public release yet. If you still need the old commands, release 3.4.1 is the
+  last one that has them, and it stays available.
   - With Homebrew, `brew upgrade cmx` removes the two commands.
   - If you used `install.sh` or `cargo install`, run `cargo uninstall cmf cmv`.
   - If you unpacked a release archive, delete the two files.

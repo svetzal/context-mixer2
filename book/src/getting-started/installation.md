@@ -71,6 +71,8 @@ Releases up to 3.4.1 also installed `cmf` and `cmv`. Their work moved to
 | Write guidance for coding agents from intents | `cmf` | [`smelt`](https://github.com/svetzal/alloy/tree/main/apps/smelt) |
 | Check code against intents | `cmv` | [`assay`](https://github.com/svetzal/alloy/tree/main/apps/assay) |
 
+Alloy is proprietary and has no public release yet.
+
 `smelt` writes a section in the project's `AGENTS.md`. It does not install an
 agent or a skill, as `cmf` did.
 
