@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A source whose `marketplace.json` is malformed is now reported with the
+  file's path. `cmx` scans every registered source, and the bare JSON error
+  (`expected ident at line 1 column 2`) did not say which one to fix.
+
 ## [3.4.0] - 2026-11-20
 
 ### Added
