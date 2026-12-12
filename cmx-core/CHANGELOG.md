@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
 ### Added
 
 - `test-support` feature: `test_support::fixed_now()`, the instant the test
@@ -43,7 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files leaves a hidden `.<name>.cmx-old` beside an updated agent file.
 - `test-support` feature: `FakeFilesystem::rename` moves directories, and
   `set_fail_on_write` also applies to `write_bytes`.
-
 - `test-support` feature: `TestContext::new` and `TestContext::for_platform` fix
   their clock at `fixed_now()` instead of the real time at construction, and
   `setup_source`/`setup_sources` stamp `last_updated` with it, so tests no
