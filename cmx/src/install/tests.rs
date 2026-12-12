@@ -631,8 +631,9 @@ fn install_agent_does_not_update_lock_when_copy_fails() {
     t.fs.set_fail_on_copy(true);
 
     let ctx = t.ctx();
-    let result = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::No, &ctx);
-    assert!(result.is_err(), "expected Err when copy fails");
+    let err = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::No, &ctx)
+        .expect_err("a failed copy must fail the install");
+    assert!(err.to_string().contains("injected copy failure"), "unexpected: {err}");
 
     // Lock file should have no entry for the agent
     let lock = lockfile::load(InstallScope::Global, &t.fs, &t.paths).unwrap();
@@ -652,8 +653,9 @@ fn install_agent_lock_save_failure_rolls_back_copy() {
     t.fs.set_fail_on_rename(t.paths.lock_path(InstallScope::Global));
 
     let ctx = t.ctx();
-    let result = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::No, &ctx);
-    assert!(result.is_err(), "expected Err when lock save fails");
+    let err = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::No, &ctx)
+        .expect_err("a failed lock save must fail the install");
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
 
     // Because this was a fresh install, the copied agent file should be rolled back
     let expected_dest = t
@@ -679,8 +681,9 @@ fn install_skill_lock_save_failure_rolls_back_directory() {
     t.fs.set_fail_on_rename(t.paths.lock_path(InstallScope::Global));
 
     let ctx = t.ctx();
-    let result = install("my-skill", ArtifactKind::Skill, InstallScope::Global, Force::No, &ctx);
-    assert!(result.is_err(), "expected Err when lock save fails");
+    let err = install("my-skill", ArtifactKind::Skill, InstallScope::Global, Force::No, &ctx)
+        .expect_err("a failed lock save must fail the install");
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
 
     // Because this was a fresh install, the copied skill directory should be rolled back
     let expected_dest = t
@@ -783,8 +786,9 @@ fn install_force_reinstall_lock_save_failure_keeps_existing_artifact() {
     // Now force-reinstall with a failing lock save
     t.fs.set_fail_on_rename(t.paths.lock_path(InstallScope::Global));
 
-    let result = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::Yes, &ctx);
-    assert!(result.is_err(), "expected Err when lock save fails on reinstall");
+    let err = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::Yes, &ctx)
+        .expect_err("a failed lock save must fail the reinstall");
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
 
     // Because the artifact already existed before reinstall, it should NOT be removed
     assert!(

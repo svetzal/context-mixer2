@@ -50,7 +50,10 @@ impl Fixture {
             .args(args)
             .current_dir(&self.project)
             .env("HOME", &self.home)
-            .env("OPENAI_API_KEY", "");
+            .env("OPENAI_API_KEY", "")
+            // Nothing listens on the discard port, so an `llm` build fails fast
+            // here instead of calling the real provider.
+            .env("OPENAI_API_ENDPOINT", "http://127.0.0.1:9");
         command
     }
 

@@ -4,6 +4,7 @@ use cmx::gateway::clock::Clock;
 use cmx::gateway::filesystem::Filesystem;
 use cmx::gateway::git::GitClient;
 use cmx::gateway::real::{RealFilesystem, RealGitClient, SystemClock};
+use cmx_core::error::{CmxError, GitOp};
 use std::fs;
 use tempfile::TempDir;
 
@@ -139,8 +140,15 @@ fn canonicalize_resolves_real_path_without_error() {
 fn read_to_string_on_missing_file_returns_error() {
     let dir = TempDir::new().unwrap();
     let missing = dir.path().join("does_not_exist.txt");
-    let result = fs().read_to_string(&missing);
-    assert!(result.is_err());
+    let err = fs().read_to_string(&missing).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            CmxError::Io { path, source, .. }
+                if *path == missing && source.kind() == std::io::ErrorKind::NotFound
+        ),
+        "expected a not-found error naming the file, got {err:?}"
+    );
 }
 
 #[test]
@@ -167,8 +175,14 @@ fn system_clock_now_is_between_before_and_after() {
 #[test]
 fn real_git_client_pull_on_non_git_directory_errors() {
     let dir = TempDir::new().unwrap();
-    let result = RealGitClient.pull(dir.path());
-    assert!(result.is_err());
+    let err = RealGitClient.pull(dir.path()).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            CmxError::Git { operation: GitOp::Pull, stderr } if !stderr.trim().is_empty()
+        ),
+        "expected git's own explanation of the failed pull, got {err:?}"
+    );
 }
 
 #[test]

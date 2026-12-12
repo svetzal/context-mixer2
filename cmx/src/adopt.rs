@@ -638,13 +638,20 @@ mod tests {
         place_orphan_skill(&t, Platform::Claude, "good", "1.0.0");
 
         // One valid orphan, one nonexistent → whole call fails, nothing adopted.
-        let result = adopt_named(
+        let err = adopt_named(
             ArtifactKind::Skill,
             &["good".to_string(), "nope".to_string()],
             SurveyScope::GlobalOnly,
             &t.ctx(),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(
+                &err,
+                CliError::AdoptNotFoundOnDisk { kind: ArtifactKind::Skill, name } if name == "nope"
+            ),
+            "the invalid name should abort the batch and be named, got {err:?}"
         );
-        assert!(result.is_err(), "invalid name should abort the batch");
 
         let report = doctor::survey(SurveyScope::GlobalOnly, &t.ctx()).unwrap();
         assert_eq!(

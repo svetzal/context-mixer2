@@ -4,6 +4,17 @@
 //! - Within `cmx-core` itself: via `#[cfg(test)]`
 //! - In downstream crates (e.g. `cmx`): via the `test-support` feature flag
 
+/// The instant every test helper treats as "now".
+///
+/// [`TestContext::new`] fixes its clock here and [`setup_source`] stamps its
+/// sources with it, so a source registered by a helper is always fresh under a
+/// default test clock, whatever the real time is.
+pub fn fixed_now() -> jiff::Timestamp {
+    "2026-07-05T12:00:00Z"
+        .parse()
+        .expect("the literal is a valid RFC 3339 timestamp")
+}
+
 /// Build minimal agent markdown content with a `name`/`description` frontmatter.
 pub fn agent_content(name: &str, desc: &str) -> String {
     format!("---\nname: {name}\ndescription: {desc}\n---\n# {name}\n")
@@ -164,10 +175,7 @@ pub fn setup_source(
             let mut m = BTreeMap::new();
             m.insert(
                 source_name.to_string(),
-                make_local_entry(
-                    source_path,
-                    Some(crate::timestamp::to_rfc3339(jiff::Timestamp::now())),
-                ),
+                make_local_entry(source_path, Some(crate::timestamp::to_rfc3339(fixed_now()))),
             );
             m
         },
@@ -192,10 +200,7 @@ pub fn setup_sources(
             for &(name, path) in entries {
                 m.insert(
                     name.to_string(),
-                    make_local_entry(
-                        path,
-                        Some(crate::timestamp::to_rfc3339(jiff::Timestamp::now())),
-                    ),
+                    make_local_entry(path, Some(crate::timestamp::to_rfc3339(fixed_now()))),
                 );
             }
             m
@@ -411,17 +416,15 @@ pub struct TestContext {
 
 impl TestContext {
     /// Build a `TestContext` bound to [`crate::platform::Platform::Claude`], with
-    /// the clock fixed at the current real time.
+    /// the clock fixed at [`fixed_now`].
     pub fn new() -> Self {
-        Self::build(test_paths(), crate::gateway::fakes::FakeClock::at(jiff::Timestamp::now()))
+        Self::build(test_paths(), crate::gateway::fakes::FakeClock::at(fixed_now()))
     }
 
-    /// Build a `TestContext` bound to an explicit `platform`.
+    /// Build a `TestContext` bound to an explicit `platform`, with the clock
+    /// fixed at [`fixed_now`].
     pub fn for_platform(platform: crate::platform::Platform) -> Self {
-        Self::build(
-            test_paths_for(platform),
-            crate::gateway::fakes::FakeClock::at(jiff::Timestamp::now()),
-        )
+        Self::build(test_paths_for(platform), crate::gateway::fakes::FakeClock::at(fixed_now()))
     }
 
     /// Build a `TestContext` with the clock fixed at an explicit `time`.

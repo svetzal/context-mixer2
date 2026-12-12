@@ -413,6 +413,10 @@ mod tests {
 
     #[test]
     fn parse_invalid_command_errors() {
-        assert!(Cli::try_parse_from(["cmx", "notacommand"]).is_err());
+        let err = Cli::try_parse_from(["cmx", "notacommand"])
+            .err()
+            .expect("an unknown subcommand must be rejected");
+        assert_eq!(err.kind(), clap::error::ErrorKind::InvalidSubcommand);
+        assert!(err.to_string().contains("notacommand"), "must name the bad command: {err}");
     }
 }

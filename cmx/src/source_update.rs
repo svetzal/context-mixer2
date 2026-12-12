@@ -168,9 +168,10 @@ mod tests {
     use super::*;
     use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use crate::test_support::{
-        TestContext, make_ctx, make_git_entry, make_local_entry, setup_source_git,
+        TestContext, fixed_now, make_ctx, make_git_entry, make_local_entry, setup_source_git,
         setup_sources_from_entries, test_paths,
     };
+    use cmx_core::error::{CmxError, GitOp};
     use jiff::SignedDuration;
     use std::cell::RefCell;
     use std::path::PathBuf;
@@ -180,19 +181,19 @@ mod tests {
     #[test]
     fn is_stale_never_updated() {
         let entry = make_local_entry("/some/path", None);
-        assert!(is_stale_at(&entry, Timestamp::now()));
+        assert!(is_stale_at(&entry, fixed_now()));
     }
 
     #[test]
     fn is_stale_recent_update_is_fresh() {
-        let now = Timestamp::now();
+        let now = fixed_now();
         let entry = make_local_entry("/some/path", Some(crate::timestamp::to_rfc3339(now)));
         assert!(!is_stale_at(&entry, now));
     }
 
     #[test]
     fn is_stale_old_update_is_stale() {
-        let now = Timestamp::now();
+        let now = fixed_now();
         let old = crate::timestamp::to_rfc3339(now - SignedDuration::from_hours(2));
         let entry = make_local_entry("/some/path", Some(old));
         assert!(is_stale_at(&entry, now));
@@ -201,7 +202,7 @@ mod tests {
     #[test]
     fn is_stale_invalid_timestamp_is_stale() {
         let entry = make_local_entry("/some/path", Some("not-a-timestamp".to_string()));
-        assert!(is_stale_at(&entry, Timestamp::now()));
+        assert!(is_stale_at(&entry, fixed_now()));
     }
 
     // --- auto_update tests ---
@@ -234,7 +235,7 @@ mod tests {
             "https://github.com/example/repo.git",
             clone_path.clone(),
             "main",
-            Some(crate::timestamp::to_rfc3339(Timestamp::now())),
+            Some(crate::timestamp::to_rfc3339(fixed_now())),
         );
         t.fs.add_dir(clone_path);
 
@@ -249,8 +250,7 @@ mod tests {
         let t = TestContext::new();
 
         let clone_path = PathBuf::from("/clones/git-source");
-        let old_time =
-            crate::timestamp::to_rfc3339(Timestamp::now() - SignedDuration::from_hours(2));
+        let old_time = crate::timestamp::to_rfc3339(fixed_now() - SignedDuration::from_hours(2));
         setup_source_git(
             &t.fs,
             &t.paths,
@@ -293,7 +293,11 @@ mod tests {
 
         let updated_sources = crate::config::load_sources(&t.fs, &t.paths).unwrap();
         let entry = updated_sources.sources.get("git-source").unwrap();
-        assert!(entry.last_updated.is_some(), "timestamp should be updated after pull");
+        assert_eq!(
+            entry.last_updated,
+            Some(crate::timestamp::to_rfc3339(fixed_now())),
+            "the pull should stamp the source with the clock's time"
+        );
     }
 
     #[test]
@@ -304,7 +308,7 @@ mod tests {
             pulled: RefCell::new(Vec::new()),
             should_fail: true,
         };
-        let clock = FakeClock::at(Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths();
 
         let clone_path = PathBuf::from("/clones/git-source");
@@ -321,8 +325,18 @@ mod tests {
         fs.add_dir(clone_path);
 
         let ctx = make_ctx(&fs, &git, &clock, &paths);
-        let result = perform_pull_with("git-source", &ctx);
-        assert!(result.is_err(), "expected Err when pull fails");
+        let err =
+            perform_pull_with("git-source", &ctx).expect_err("a failed pull must fail the update");
+        assert!(
+            matches!(
+                err,
+                CliError::Core(CmxError::Git {
+                    operation: GitOp::Pull,
+                    ..
+                })
+            ),
+            "expected a git pull failure, got {err:?}"
+        );
 
         let updated_sources = crate::config::load_sources(&fs, &paths).unwrap();
         let entry = updated_sources.sources.get("git-source").unwrap();
@@ -341,11 +355,10 @@ mod tests {
             pulled: RefCell::new(Vec::new()),
             should_fail: true,
         };
-        let clock = FakeClock::at(Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths();
 
-        let old_time =
-            crate::timestamp::to_rfc3339(Timestamp::now() - SignedDuration::from_hours(2));
+        let old_time = crate::timestamp::to_rfc3339(fixed_now() - SignedDuration::from_hours(2));
         let clone_a = PathBuf::from("/clones/source-a");
         let clone_b = PathBuf::from("/clones/source-b");
 
@@ -377,8 +390,17 @@ mod tests {
         fs.add_dir(clone_b);
 
         let ctx = make_ctx(&fs, &git, &clock, &paths);
-        let result = auto_update_all(&ctx);
-        assert!(result.is_err(), "expected Err when any pull fails");
+        let err = auto_update_all(&ctx).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                CliError::Core(CmxError::Git {
+                    operation: GitOp::Pull,
+                    ..
+                })
+            ),
+            "expected a git pull failure, got {err:?}"
+        );
 
         let pulled = git.pulled.borrow();
         assert!(

@@ -127,6 +127,7 @@ mod tests {
     use super::*;
     use crate::gateway::fakes::FakeFilesystem;
     use crate::test_support::{TestContext, add_skill, skill_content};
+    use cmx_core::error::CmxError;
 
     #[test]
     fn copy_dir_recursive_with_copies_flat_directory() {
@@ -181,8 +182,17 @@ mod tests {
     #[test]
     fn copy_dir_recursive_with_fails_on_unreadable_source() {
         let fs = FakeFilesystem::new();
-        let result = copy_dir_recursive_with(Path::new("/nonexistent"), Path::new("/dest"), &fs);
-        assert!(result.is_err());
+        let err = copy_dir_recursive_with(Path::new("/nonexistent"), Path::new("/dest"), &fs)
+            .unwrap_err();
+        assert!(
+            matches!(
+                &err,
+                CliError::Core(CmxError::Io { path, source, .. })
+                    if path == Path::new("/nonexistent")
+                        && source.kind() == std::io::ErrorKind::NotFound
+            ),
+            "expected the missing source directory to be named, got {err:?}"
+        );
     }
 
     #[test]

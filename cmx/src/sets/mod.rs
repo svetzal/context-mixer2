@@ -296,6 +296,7 @@ mod tests {
     use crate::flags::{Force, Purge, RunMode};
     use crate::lockfile;
     use crate::test_support::{TestContext, make_lock_entry_builder, save_lock_with_entry};
+    use cmx_core::error::CmxError;
     use std::collections::HashSet;
 
     // --- create ---
@@ -409,9 +410,16 @@ mod tests {
     fn create_from_unknown_source_errors_and_creates_nothing() {
         let t = TestContext::new();
         let ctx = t.ctx();
-        let result =
-            create("rust-work", None, Some("ghost-source:my-plugin"), InstallScope::Global, &ctx);
-        assert!(result.is_err());
+        let err =
+            create("rust-work", None, Some("ghost-source:my-plugin"), InstallScope::Global, &ctx)
+                .expect_err("an unregistered source cannot seed a set");
+        assert!(
+            matches!(
+                &err,
+                CliError::Core(CmxError::SourceNotFound { name }) if name == "ghost-source"
+            ),
+            "expected SourceNotFound for ghost-source, got {err:?}"
+        );
         let sets = config::load_sets(InstallScope::Global, &t.fs, &t.paths).unwrap();
         assert!(!sets.sets.contains_key("rust-work"));
     }
@@ -587,13 +595,17 @@ mod tests {
         );
         let ctx = t.ctx();
         create("rust-work", None, None, InstallScope::Global, &ctx).unwrap();
-        let result = add(
+        let err = add(
             "rust-work",
             &["known".to_string(), "ghost".to_string()],
             InstallScope::Global,
             &ctx,
+        )
+        .expect_err("an uninstalled artifact cannot join a set");
+        assert!(
+            matches!(&err, CliError::ArtifactNotInLockfile { name, .. } if name == "ghost"),
+            "expected ArtifactNotInLockfile for ghost, got {err:?}"
         );
-        assert!(result.is_err());
 
         let sets = config::load_sets(InstallScope::Global, &t.fs, &t.paths).unwrap();
         assert!(
@@ -730,9 +742,12 @@ mod tests {
     fn delete_errors_when_missing() {
         let t = TestContext::new();
         let ctx = t.ctx();
-        let result =
-            delete("nope", Purge::No, Force::No, RunMode::Plan, InstallScope::Global, &ctx);
-        assert!(result.is_err());
+        let err = delete("nope", Purge::No, Force::No, RunMode::Plan, InstallScope::Global, &ctx)
+            .expect_err("an undefined set cannot be deleted");
+        assert!(
+            matches!(&err, CliError::SetNotFound { name } if name == "nope"),
+            "expected SetNotFound for nope, got {err:?}"
+        );
     }
 
     // --- rename ---

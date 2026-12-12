@@ -1774,10 +1774,9 @@ mod tests {
 
     #[test]
     fn agent_transform_cases_replay_against_the_committed_manifest() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("conformance/agent-transform/manifest.json");
         let manifest: AgentTransformManifest =
-            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            serde_json::from_str(include_str!("../conformance/agent-transform/manifest.json"))
+                .unwrap();
         assert_eq!(manifest.schema_version, 1);
         assert_eq!(manifest.cases.len(), 2, "both fixture inputs are pinned");
         for case in &manifest.cases {
@@ -1792,9 +1791,9 @@ mod tests {
 
     #[test]
     fn explicit_and_implicit_installer_targets_replay_shared_fixtures() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("conformance/target-resolve/manifest.json");
-        let manifest: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        let manifest: Value =
+            serde_json::from_str(include_str!("../conformance/target-resolve/manifest.json"))
+                .unwrap();
         for case in manifest["cases"].as_array().unwrap() {
             let name = case["name"].as_str().unwrap();
             if !name.starts_with("explicit-codex-") && !name.starts_with("implicit-") {

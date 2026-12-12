@@ -547,7 +547,11 @@ mod tests {
             } else {
                 BundledArtifact::skill_md("---\nname: helper\ndescription: Helps\n---\n# Changed\n")
             };
-            assert!(newer.apply(&changed, &first, &t.ctx()).is_err());
+            let err = newer.apply(&changed, &first, &t.ctx()).err().unwrap();
+            assert!(
+                matches!(err.downcast_ref(), Some(CmxError::Drift { tool }) if tool == "helper"),
+                "expected Drift for a {kind} changed since plan(), got {err:?}"
+            );
             assert!(!t.fs.exists(&dest));
             newer.apply(&bundle, &first, &t.ctx()).unwrap();
             let current = newer
@@ -566,7 +570,11 @@ mod tests {
                 .plan_for_platform(&bundle, Scope::Global, false, Some(Platform::Codex), &t.ctx())
                 .unwrap();
             assert!(blocked.is_blocked());
-            assert!(older.apply(&bundle, &blocked, &t.ctx()).is_err());
+            let err = older.apply(&bundle, &blocked, &t.ctx()).err().unwrap();
+            assert!(
+                matches!(err.downcast_ref(), Some(CmxError::VersionGuard { tool }) if tool == "helper"),
+                "expected VersionGuard for a {kind} downgrade, got {err:?}"
+            );
             let file = if kind == ArtifactKind::Agent {
                 dest
             } else {

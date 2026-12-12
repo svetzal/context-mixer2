@@ -130,8 +130,8 @@ mod tests {
             value: "new".to_string(),
             count: 2,
         };
-        let result = save_json(&new_data, &path, &fs);
-        assert!(result.is_err(), "expected Err when temp write fails");
+        let err = save_json(&new_data, &path, &fs).unwrap_err();
+        assert!(err.to_string().contains("injected write failure"), "unexpected: {err}");
 
         // The existing file should be unmodified
         let loaded: TestData = load_json(&path, &fs).unwrap();
@@ -156,8 +156,8 @@ mod tests {
             value: "new".to_string(),
             count: 2,
         };
-        let result = save_json(&new_data, &path, &fs);
-        assert!(result.is_err(), "expected Err when rename fails");
+        let err = save_json(&new_data, &path, &fs).unwrap_err();
+        assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
 
         // The existing file should be unmodified
         let loaded: TestData = load_json(&path, &fs).unwrap();

@@ -104,11 +104,19 @@ pub fn handle_info(
 mod tests {
     use super::*;
     use crate::dispatch::test_support::{fake_trio, make_test_ctx};
+    use crate::error::CliError;
 
     #[test]
     fn handle_info_unknown_errors() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        assert!(handle_info("nonexistent", None, false, &ctx).is_err());
+        let err = handle_info("nonexistent", None, false, &ctx).unwrap_err();
+        assert!(
+            matches!(
+                err.downcast_ref::<CliError>(),
+                Some(CliError::ArtifactNotFound { name, .. }) if name == "nonexistent"
+            ),
+            "expected ArtifactNotFound for 'nonexistent', got {err:?}"
+        );
     }
 }
