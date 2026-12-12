@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A failed install, update, `sync`, `promote` or `adopt` no longer damages what
+  was there. `cmx` deleted the installed copy before it wrote the new one, so a
+  full disk or a source file it could not copy was enough to lose a working
+  skill, and a failed first install left half a skill that assistants would load. The new copy is now
+  written completely beside the old one and swapped in, and the old copy is kept
+  until the lock files are written. Any failure restores both. If `cmx` is killed
+  in the middle, the next install of the same artifact repairs it; until then the
+  hidden `.<name>.cmx-new` and `.<name>.cmx-old` are ignored by every command.
+- When the lock file cannot be written after an update, the previous copy is
+  restored. Before, the new files stayed with the old lock entry and then read as
+  locally modified.
 - A source whose `marketplace.json` is malformed is now reported with the
   file's path. `cmx` scans every registered source, and the bare JSON error
   (`expected ident at line 1 column 2`) did not say which one to fix.

@@ -44,6 +44,15 @@ export const saveJson = async <T>(value: T, targetPath: string, fs: Filesystem):
   await fs.createDirAll(parent);
 
   const content = `${JSON.stringify(sortJsonValue(value), null, 2)}\n`;
+  await writeAtomically(targetPath, content, fs);
+};
+
+/** Write `content` to the sibling `tmpPath`, then rename it onto `targetPath`. */
+export const writeAtomically = async (
+  targetPath: string,
+  content: string,
+  fs: Filesystem,
+): Promise<void> => {
   const tempPath = tmpPath(targetPath);
   await fs.write(tempPath, content);
   await fs.rename(tempPath, targetPath);

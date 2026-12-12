@@ -22,7 +22,9 @@ use crate::copy;
 use crate::diff::{FileChange, file_changes_between};
 use crate::flags::RunMode;
 use crate::home_provenance;
+use crate::lockfile::LockRollback;
 use crate::platform::{Platform, platforms_label};
+use crate::replace::{Existing, Replacements};
 use crate::types::{ArtifactKind, InstallScope};
 
 // ---------------------------------------------------------------------------
@@ -289,17 +291,21 @@ fn apply_winner(
     targets: &[&Copy],
     ctx: &AppContext<'_>,
 ) -> Result<()> {
-    for target in targets {
-        crate::uninstall::remove_installed(kind, &target.path, ctx.fs)?;
-        copy::copy_artifact(&winner.path, &target.dir, kind, name, ctx)?;
-    }
-    let winner_checksum = checksum::checksum_artifact(&winner.path, kind, ctx.fs)?;
-    let now = crate::timestamp::to_rfc3339(ctx.clock.now());
     let platforms: Vec<Platform> = targets
         .iter()
         .chain(std::iter::once(&winner))
         .flat_map(|copy_| copy_.platforms.iter().copied())
         .collect();
+    // Both guards undo their part if any later step fails.
+    let locks = LockRollback::capture(scope, platforms.iter().copied(), ctx.fs, ctx.paths);
+    let mut copies = Replacements::new(ctx.fs);
+    for target in targets {
+        copies.replace(&target.path, Existing::Discard, |staging| {
+            copy::copy_artifact(&winner.path, staging, kind, name, ctx)
+        })?;
+    }
+    let winner_checksum = checksum::checksum_artifact(&winner.path, kind, ctx.fs)?;
+    let now = crate::timestamp::to_rfc3339(ctx.clock.now());
 
     let baseline = winner_source_baseline(name, kind, scope, winner, ctx)?;
     let mut same_source = Vec::new();
@@ -329,6 +335,8 @@ fn apply_winner(
             ctx,
         )?;
     }
+    locks.keep();
+    copies.commit();
     Ok(())
 }
 

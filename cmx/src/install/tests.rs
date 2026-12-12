@@ -5,7 +5,7 @@ use crate::platform::Platform;
 use crate::source_iter::SourceArtifact;
 use crate::test_support::{
     TestContext, add_skill, agent_content, make_local_entry, setup_empty_sources, setup_source,
-    setup_source_with_agent, setup_source_with_skill, setup_sources, test_paths,
+    setup_source_with_agent, setup_source_with_skill, setup_sources, skill_content, test_paths,
 };
 use crate::types::{Artifact, ArtifactKind, Deprecation, InstallScope, LockFile, SourcesFile};
 use std::collections::BTreeMap;
@@ -21,10 +21,9 @@ fn facts(already_installed: bool, locally_modified: bool, tracked: bool) -> Inst
 }
 
 #[test]
-fn decide_install_clean_fresh_install_not_blocked_and_rolls_back() {
+fn decide_install_clean_fresh_install_is_not_blocked() {
     let d = decide_install(&facts(false, false, false), Force::No);
     assert!(!d.blocked, "clean install must not be blocked");
-    assert!(d.rollback_on_lock_fail, "fresh install must roll back on lock failure");
     assert!(!d.replace_existing, "nothing on disk to replace");
 }
 
@@ -39,24 +38,6 @@ fn decide_install_locally_modified_with_force_is_not_blocked() {
     let d = decide_install(&facts(true, true, true), Force::Yes);
     assert!(!d.blocked, "--force must override local modification block");
     assert!(d.replace_existing, "--force replaces the existing copy");
-}
-
-#[test]
-fn decide_install_fresh_install_lock_fail_rolls_back() {
-    let d = decide_install(&facts(false, false, false), Force::No);
-    assert!(
-        d.rollback_on_lock_fail,
-        "fresh install (already_installed=false) must roll back"
-    );
-}
-
-#[test]
-fn decide_install_existing_install_lock_fail_does_not_roll_back() {
-    let d = decide_install(&facts(true, false, true), Force::No);
-    assert!(
-        !d.rollback_on_lock_fail,
-        "reinstall (already_installed=true) must keep existing copy"
-    );
 }
 
 #[test]
@@ -698,6 +679,180 @@ fn install_skill_lock_save_failure_rolls_back_directory() {
     );
 }
 
+// --- a failed install leaves what was installed as it was ---
+
+/// Every file and whether the skill's own directory exists, for comparing the
+/// state before and after a failed install.
+fn disk_state(t: &TestContext, installed: &Path) -> (BTreeMap<PathBuf, Vec<u8>>, bool) {
+    (t.fs.snapshot_files(), t.fs.exists(installed))
+}
+
+/// Register a source holding the skill `my-skill` and return its installed path.
+fn skill_in_source(t: &TestContext) -> PathBuf {
+    setup_source(&t.fs, &t.paths, "my-source", "/sources/my-source");
+    add_skill(&t.fs, "/sources/my-source", "my-skill", "My skill");
+    t.fs.add_file("/sources/my-source/my-skill/tool.py", "v1");
+    t.paths
+        .install_dir(ArtifactKind::Skill, InstallScope::Global)
+        .unwrap()
+        .join("my-skill")
+}
+
+fn install_skill(t: &TestContext, force: Force) -> Result<InstallResult> {
+    install("my-skill", ArtifactKind::Skill, InstallScope::Global, force, &t.ctx())
+}
+
+#[test]
+fn failed_copy_on_forced_reinstall_keeps_the_installed_agent() {
+    let t = TestContext::new();
+    setup_source_with_agent(&t.fs, &t.paths, "my-source", "/sources/my-source", "my-agent");
+    let ctx = t.ctx();
+    install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::No, &ctx).unwrap();
+    let before = t.fs.snapshot_files();
+
+    t.fs.set_fail_on_copy(true);
+    let err = install("my-agent", ArtifactKind::Agent, InstallScope::Global, Force::Yes, &ctx)
+        .unwrap_err();
+
+    assert!(err.to_string().contains("injected copy failure"), "unexpected: {err}");
+    assert_eq!(t.fs.snapshot_files(), before);
+}
+
+#[test]
+fn failed_copy_on_tracked_update_keeps_the_installed_skill() {
+    let t = TestContext::new();
+    let installed = skill_in_source(&t);
+    install_skill(&t, Force::No).unwrap();
+    t.fs.add_file("/sources/my-source/my-skill/tool.py", "v2");
+    let before = disk_state(&t, &installed);
+
+    t.fs.set_fail_on_copy(true);
+    let err = install_skill(&t, Force::No).unwrap_err();
+
+    assert!(err.to_string().contains("injected copy failure"), "unexpected: {err}");
+    assert_eq!(disk_state(&t, &installed), before);
+}
+
+#[test]
+fn failed_copy_on_fresh_skill_install_leaves_nothing() {
+    let t = TestContext::new();
+    let installed = skill_in_source(&t);
+    let before = disk_state(&t, &installed);
+
+    t.fs.set_fail_on_copy(true);
+    let err = install_skill(&t, Force::No).unwrap_err();
+
+    assert!(err.to_string().contains("injected copy failure"), "unexpected: {err}");
+    assert_eq!(disk_state(&t, &installed), before);
+}
+
+#[test]
+fn failed_lock_write_on_update_restores_the_installed_skill() {
+    let t = TestContext::new();
+    let installed = skill_in_source(&t);
+    install_skill(&t, Force::No).unwrap();
+    t.fs.add_file("/sources/my-source/my-skill/tool.py", "v2");
+    let lock = t.paths.lock_path(InstallScope::Global);
+    let lock_before = t.fs.get_file_content(&lock);
+
+    t.fs.set_fail_on_rename(lock.clone());
+    let err = install_skill(&t, Force::No).unwrap_err();
+
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
+    assert_eq!(t.fs.read_to_string(&installed.join("tool.py")).unwrap(), "v1");
+    assert_eq!(t.fs.get_file_content(&lock), lock_before);
+}
+
+#[test]
+fn failed_lock_write_on_overlay_leaves_the_untracked_skill_as_it_was() {
+    let t = TestContext::new();
+    let installed = skill_in_source(&t);
+    t.fs.add_file(installed.join("SKILL.md"), skill_content("mine"));
+    t.fs.add_file(installed.join("notes.md"), "mine");
+
+    t.fs.set_fail_on_rename(t.paths.lock_path(InstallScope::Global));
+    let err = install_skill(&t, Force::No).unwrap_err();
+
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
+    assert_eq!(t.fs.read_to_string(&installed.join("SKILL.md")).unwrap(), skill_content("mine"));
+    assert_eq!(t.fs.read_to_string(&installed.join("notes.md")).unwrap(), "mine");
+    assert!(!t.fs.exists(&installed.join("tool.py")));
+}
+
+#[test]
+fn overlay_keeps_generated_files_of_an_untracked_skill() {
+    let t = TestContext::new();
+    let installed = skill_in_source(&t);
+    t.fs.add_file(installed.join("SKILL.md"), skill_content("mine"));
+    t.fs.add_file(installed.join("node_modules/dep/index.js"), "vendored");
+
+    install_skill(&t, Force::No).unwrap();
+
+    assert_eq!(t.fs.read_to_string(&installed.join("tool.py")).unwrap(), "v1");
+    assert_eq!(
+        t.fs.read_to_string(&installed.join("node_modules/dep/index.js")).unwrap(),
+        "vendored"
+    );
+}
+
+#[test]
+fn failed_baseline_refresh_of_a_sharing_platform_undoes_the_whole_update() {
+    // Codex and Pi read the same directory. The Codex lock is written before
+    // the Pi one fails, so it has to go back as well.
+    let t = TestContext::for_platform(Platform::Codex);
+    let installed = skill_in_source(&t);
+    let pair = [Platform::Codex, Platform::Pi];
+    install_many(
+        &["my-skill".to_string()],
+        ArtifactKind::Skill,
+        InstallScope::Global,
+        Force::No,
+        &pair,
+        &t.ctx(),
+    )
+    .unwrap();
+    let locks = pair.map(|p| t.paths.with_platform(p).lock_path(InstallScope::Global));
+    let before = locks.clone().map(|lock| t.fs.get_file_content(&lock));
+
+    t.fs.add_file("/sources/my-source/my-skill/tool.py", "v2");
+    t.fs.set_fail_on_rename(locks[1].clone());
+    let err = install_skill(&t, Force::No).unwrap_err();
+
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
+    assert_eq!(t.fs.read_to_string(&installed.join("tool.py")).unwrap(), "v1");
+    assert_eq!(locks.map(|lock| t.fs.get_file_content(&lock)), before);
+}
+
+#[test]
+fn update_after_a_crash_between_the_two_renames_recovers() {
+    let t = TestContext::new();
+    let installed = skill_in_source(&t);
+    t.fs.add_file("/sources/my-source/my-skill/dropped.py", "v1");
+    install_skill(&t, Force::No).unwrap();
+    // The old copy is aside, the new one is not in place yet.
+    t.fs.rename(&installed, &installed.with_file_name(".my-skill.cmx-old")).unwrap();
+    t.fs.add_file(installed.with_file_name(".my-skill.cmx-new").join("SKILL.md"), "half");
+    t.fs.remove_file(Path::new("/sources/my-source/my-skill/dropped.py")).unwrap();
+
+    install_skill(&t, Force::No).unwrap();
+
+    let skills = installed.parent().unwrap();
+    let names: Vec<_> =
+        t.fs.read_dir(skills)
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.file_name)
+            .collect();
+    assert_eq!(names, ["my-skill"], "no leftovers");
+    let files: Vec<_> =
+        t.fs.read_dir(&installed)
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.file_name)
+            .collect();
+    assert_eq!(files, ["SKILL.md", "tool.py"], "the tracked copy is replaced whole");
+}
+
 // --- Platform-aware install tests ---
 
 #[test]
@@ -793,7 +948,7 @@ fn install_force_reinstall_lock_save_failure_keeps_existing_artifact() {
     // Because the artifact already existed before reinstall, it should NOT be removed
     assert!(
         t.fs.file_exists(&expected_dest),
-        "existing agent should be kept when lock save fails on reinstall (already_installed=true)"
+        "existing agent should be kept when lock save fails on reinstall"
     );
 }
 

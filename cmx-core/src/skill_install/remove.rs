@@ -33,6 +33,7 @@ impl SkillInstaller {
                     && ctx.fs.exists(path)
                 {
                     ctx.fs.remove_dir_all(path)?;
+                    crate::replace::discard_leftovers(path, ctx.fs)?;
                 }
                 config::mutate_sources(ctx.fs, ctx.paths, |s| -> Result<()> {
                     s.sources.remove(&source_name);

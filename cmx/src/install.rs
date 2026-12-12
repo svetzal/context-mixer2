@@ -11,9 +11,10 @@ use crate::copy;
 use crate::diff::file_changes_between;
 use crate::local_modification;
 use crate::lock_baseline::{BaselineUpdate, refresh_baseline};
-use crate::lockfile;
+use crate::lockfile::{self, LockRollback};
 use crate::paths::ConfigPaths;
 use crate::platform::Platform;
+use crate::replace::{self, Existing, Replacements};
 use crate::source_iter;
 use crate::types::{self, ArtifactKind, InstallScope, LockEntry, LockSource, SourcesFile};
 
@@ -119,7 +120,9 @@ fn install_resolved(
 
     let found = source_iter::find_unique(artifact_name, kind, source_name, ctx)?;
     let plan = plan_install(artifact_name, kind, scope, &found, ctx.paths)?;
-    ctx.fs.create_dir_all(&plan.dest_dir)?;
+    // Before the facts are gathered: a copy that a crashed install left set
+    // aside is put back, so it counts as installed.
+    replace::settle_leftovers(&installed_copy_path(&plan, kind, ctx.paths.platform), ctx.fs)?;
     let source_checksum = checksum::checksum_artifact(&found.artifact.path, kind, ctx.fs)?;
     let install_checksum = copy::installed_checksum_for(
         &found.artifact.path,
@@ -167,27 +170,7 @@ fn install_resolved(
         Vec::new()
     };
 
-    let installed_checksum = commit_install(
-        &plan,
-        kind,
-        scope,
-        &found.artifact.path,
-        source_checksum.clone(),
-        &decision,
-        ctx,
-    )?;
-    refresh_shared_copy_baselines(
-        &plan,
-        kind,
-        scope,
-        &BaselineUpdate {
-            checksum: &installed_checksum,
-            version: plan.version.as_deref(),
-            source_checksum: Some(&source_checksum),
-            now: &crate::timestamp::to_rfc3339(ctx.clock.now()),
-        },
-        ctx,
-    )?;
+    commit_install(&plan, kind, scope, &found.artifact.path, &source_checksum, &decision, ctx)?;
 
     Ok(InstallResult {
         artifact_name: artifact_name.to_string(),
@@ -450,53 +433,66 @@ pub(crate) fn gather_install_facts(
     })
 }
 
-/// Copy the artifact, checksum the installed copy, write the lock entry, and
-/// roll back the copy if the lockfile write fails (fresh installs only).
-/// Returns the installed copy's checksum.
+/// Put the new copy in place and record it in the lock files: the active
+/// platform's, and those of the platforms that share the copy.
+///
+/// Either all of it happens or none: until both guards are released at the end,
+/// an error restores the previous copy (or removes a fresh one) and the lock
+/// files, so what is on disk always matches what is recorded.
 fn commit_install(
     plan: &InstallPlan,
     kind: ArtifactKind,
     scope: InstallScope,
     source_path: &std::path::Path,
-    source_checksum: String,
+    source_checksum: &str,
     decision: &InstallDecision,
     ctx: &AppContext<'_>,
-) -> Result<String> {
-    if decision.replace_existing {
-        let existing = installed_copy_path(plan, kind, ctx.paths.platform);
-        if ctx.fs.exists(&existing) {
-            crate::uninstall::remove_installed(kind, &existing, ctx.fs)?;
-        }
-    }
-    let dest_path =
-        copy::copy_artifact(source_path, &plan.dest_dir, kind, &plan.artifact_name, ctx)?;
-    let installed_checksum = checksum::checksum_artifact(&dest_path, kind, ctx.fs)?;
+) -> Result<()> {
+    let mut recorded = crate::config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
+    recorded.push(ctx.paths.platform);
+    let locks = LockRollback::capture(scope, recorded, ctx.fs, ctx.paths);
+    let mut copies = Replacements::new(ctx.fs);
 
-    let lock_result = lockfile::mutate(scope, ctx.fs, ctx.paths, |lock| {
+    let dest_path = installed_copy_path(plan, kind, ctx.paths.platform);
+    let existing = if decision.replace_existing {
+        Existing::Discard
+    } else {
+        Existing::Keep
+    };
+    copies.replace(&dest_path, existing, |staging| {
+        copy::copy_artifact(source_path, staging, kind, &plan.artifact_name, ctx)
+    })?;
+    let installed_checksum = checksum::checksum_artifact(&dest_path, kind, ctx.fs)?;
+    let now = crate::timestamp::to_rfc3339(ctx.clock.now());
+
+    lockfile::mutate(scope, ctx.fs, ctx.paths, |lock| {
         lock.packages.insert(
             plan.artifact_name.clone(),
             build_lock_entry(
                 plan,
                 kind,
-                source_checksum,
+                source_checksum.to_string(),
                 installed_checksum.clone(),
-                crate::timestamp::to_rfc3339(ctx.clock.now()),
+                now.clone(),
             ),
         );
-    });
+    })?;
+    refresh_shared_copy_baselines(
+        plan,
+        kind,
+        scope,
+        &BaselineUpdate {
+            checksum: &installed_checksum,
+            version: plan.version.as_deref(),
+            source_checksum: Some(source_checksum),
+            now: &now,
+        },
+        ctx,
+    )?;
 
-    if let Err(lock_err) = lock_result {
-        // If we performed a fresh install and the lockfile write failed, roll
-        // back by removing the artifact we just copied.  This avoids leaving a
-        // ghost: an artifact on disk with no lockfile entry.  We ignore any
-        // remove error to ensure the original lock error is surfaced.
-        if decision.rollback_on_lock_fail {
-            let _ = crate::uninstall::remove_installed(kind, &dest_path, ctx.fs);
-        }
-        return Err(lock_err.into());
-    }
-
-    Ok(installed_checksum)
+    locks.keep();
+    copies.commit();
+    Ok(())
 }
 
 /// After installing onto the active platform, refresh the lock baseline of
@@ -551,7 +547,7 @@ fn refresh_shared_copy_baselines(
 }
 
 /// Where `plan`'s artifact lives once installed on `platform`: the file or
-/// directory an install writes and, when replacing, removes first. Inside
+/// directory an install puts in place. Inside
 /// `plan.dest_dir`, with the platform's own agent extension — `.toml` for a
 /// platform that transforms agents to Codex TOML — so it is the same path
 /// [`ConfigPaths::installed_artifact_path`] resolves for that platform.
@@ -589,20 +585,16 @@ pub(crate) struct InstallDecision {
     /// True when the install should be blocked because the artifact was locally
     /// modified and `--force` was not passed.
     pub blocked: bool,
-    /// True when a lockfile write failure should trigger rollback of the copy.
-    /// Only set for fresh installs — rolling back an existing copy is worse than
-    /// the ghost we're trying to prevent.
-    pub rollback_on_lock_fail: bool,
-    /// True when the existing on-disk copy should be removed before copying the
-    /// replacement, so files the source no longer ships (and local-only files
-    /// after `--force`) do not linger.
+    /// True when the new copy takes the place of the existing one, so files the
+    /// source no longer ships (and local-only files after `--force`) do not
+    /// linger. False when it is laid over it.
     pub replace_existing: bool,
 }
 
 /// Pure decision function: given pre-gathered facts, return the install decisions.
 /// No gateway access — all I/O must happen in the shell before calling this.
 ///
-/// An existing copy is replaced (removed, then copied fresh) when `--force` is
+/// An existing copy is replaced whole when `--force` is
 /// passed or when it is tracked: a tracked copy that is not blocked has been
 /// proven to match a known baseline, so every file in it is one cmx put there
 /// and removing files the source dropped loses nothing. An untracked copy has
@@ -611,7 +603,6 @@ pub(crate) struct InstallDecision {
 pub(crate) fn decide_install(facts: &InstallFacts, force: Force) -> InstallDecision {
     InstallDecision {
         blocked: facts.locally_modified && !force.is_yes(),
-        rollback_on_lock_fail: !facts.already_installed,
         replace_existing: facts.already_installed && (force.is_yes() || facts.tracked),
     }
 }

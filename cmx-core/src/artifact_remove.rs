@@ -13,6 +13,7 @@ use crate::context::AppContext;
 use crate::error::Result;
 use crate::lockfile;
 use crate::platform::Platform;
+use crate::replace;
 use crate::types::{ArtifactKind, InstallScope};
 
 // ---------------------------------------------------------------------------
@@ -52,6 +53,7 @@ pub fn remove_artifact_across_platforms(
     ctx: &AppContext<'_>,
 ) -> Result<RemoveArtifactResult> {
     let mut paths_to_delete: BTreeSet<PathBuf> = BTreeSet::new();
+    let mut install_paths: BTreeSet<PathBuf> = BTreeSet::new();
     let mut platforms_cleared: Vec<Platform> = Vec::new();
     let mut was_tracked = false;
 
@@ -63,8 +65,9 @@ pub fn remove_artifact_across_platforms(
 
         if let Some(path) = pv.installed_artifact_path(kind, name, scope) {
             if ctx.fs.exists(&path) {
-                paths_to_delete.insert(path);
+                paths_to_delete.insert(path.clone());
             }
+            install_paths.insert(path);
         }
 
         let lock = lockfile::load(scope, ctx.fs, &pv)?;
@@ -84,6 +87,11 @@ pub fn remove_artifact_across_platforms(
             ArtifactKind::Agent => ctx.fs.remove_file(path)?,
             ArtifactKind::Skill => ctx.fs.remove_dir_all(path)?,
         }
+    }
+    // A copy that an interrupted install set aside would otherwise come back
+    // with the next install.
+    for path in &install_paths {
+        replace::discard_leftovers(path, ctx.fs)?;
     }
 
     Ok(RemoveArtifactResult {
@@ -237,5 +245,24 @@ mod tests {
         assert!(!r.was_on_disk, "no file on disk");
         assert!(r.was_tracked, "but lock entry was cleared");
         assert!(r.platforms_cleared.contains(&Platform::Claude));
+    }
+
+    #[test]
+    fn removing_an_artifact_also_deletes_what_an_interrupted_install_left() {
+        let t = TestContext::new();
+        add_skill(&t, Platform::Claude, "my-skill");
+        add_skill(&t, Platform::Claude, ".my-skill.cmx-old");
+        add_skill(&t, Platform::Claude, ".my-skill.cmx-new");
+
+        remove_artifact_across_platforms(
+            "my-skill",
+            ArtifactKind::Skill,
+            InstallScope::Global,
+            &[Platform::Claude],
+            &t.ctx(),
+        )
+        .unwrap();
+
+        assert_eq!(t.fs.snapshot_files(), BTreeMap::new());
     }
 }

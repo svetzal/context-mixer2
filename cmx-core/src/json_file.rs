@@ -55,10 +55,14 @@ where
         path: path.to_path_buf(),
         source,
     })?;
+    write_atomically(path, &content, fs)
+}
+
+/// Write `content` to the sibling [`tmp_path`], then rename it onto `path`.
+pub(crate) fn write_atomically(path: &Path, content: &str, fs: &dyn Filesystem) -> Result<()> {
     let tmp = tmp_path(path);
-    fs.write(&tmp, &content)?;
-    fs.rename(&tmp, path)?;
-    Ok(())
+    fs.write(&tmp, content)?;
+    fs.rename(&tmp, path)
 }
 
 #[cfg(test)]

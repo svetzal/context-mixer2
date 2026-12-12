@@ -280,3 +280,24 @@ fn promote_errors_when_not_installed() {
         .to_string();
     assert!(err.contains("No installed skill named 'ghost'"), "got: {err}");
 }
+
+#[test]
+fn failed_promote_keeps_the_home_copy() {
+    let t = TestContext::new();
+    let installed = place_skill(&t, Platform::Claude, "pf", "first");
+    track_from_home(&t, Platform::Claude, "pf");
+    promote("pf", ArtifactKind::Skill, None, RunMode::Apply, &t.ctx()).unwrap();
+    t.fs.add_file(installed.join("SKILL.md"), "---\ndescription: second\n---\n");
+    let before = t.fs.snapshot_files();
+
+    t.fs.set_fail_on_copy(true);
+    let err = promote("pf", ArtifactKind::Skill, None, RunMode::Apply, &t.ctx()).unwrap_err();
+    assert!(err.to_string().contains("injected copy failure"), "unexpected: {err}");
+    assert_eq!(t.fs.snapshot_files(), before);
+
+    t.fs.set_fail_on_copy(false);
+    t.fs.set_fail_on_rename_once(t.paths.lock_path(InstallScope::Global));
+    let err = promote("pf", ArtifactKind::Skill, None, RunMode::Apply, &t.ctx()).unwrap_err();
+    assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
+    assert!(t.fs.read_to_string(&home_skill_md(&t, "pf")).unwrap().contains("first"));
+}

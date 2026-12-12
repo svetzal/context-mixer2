@@ -1406,3 +1406,23 @@ mod set_consistency_survey {
         );
     }
 }
+
+#[test]
+fn leftovers_of_an_interrupted_install_are_not_reported_as_artifacts() {
+    let t = TestContext::new();
+    let dir = |kind| t.paths.install_dir(kind, InstallScope::Global).unwrap();
+    for suffix in ["cmx-new", "cmx-old"] {
+        t.fs.add_file(
+            dir(ArtifactKind::Skill).join(format!(".foo.{suffix}/SKILL.md")),
+            "---\nname: foo\ndescription: x\n---\n",
+        );
+        t.fs.add_file(
+            dir(ArtifactKind::Agent).join(format!(".foo.md.{suffix}")),
+            "---\nname: foo\ndescription: x\n---\n",
+        );
+    }
+
+    let report = survey(SurveyScope::GlobalOnly, &t.ctx()).unwrap();
+
+    assert!(report.rows.is_empty(), "{:?}", report.rows);
+}

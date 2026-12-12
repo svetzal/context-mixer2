@@ -12,9 +12,10 @@ import {
 } from "./config.ts";
 import { reconcileSkillVersion } from "./frontmatter.ts";
 import type { Clock, Filesystem } from "./gateway.ts";
-import { loadLockFile, mutateLockFile } from "./lockfile.ts";
+import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { ConfigPaths } from "./paths.ts";
 import { PLATFORM_VALUES, type Platform } from "./platform.ts";
+import { discardLeftovers, Replacements } from "./replace.ts";
 import {
   canonicalFiles,
   checksumBundled,
@@ -378,6 +379,10 @@ export class SkillInstaller {
     };
   }
 
+  /**
+   * Write what `plan` reported. A failure at any step leaves the installed
+   * copies and the lock files as they were.
+   */
   public async apply(
     skill: BundledSkill,
     plan: InstallPlan,
@@ -412,15 +417,39 @@ export class SkillInstaller {
 
     for (const dir of replaceDirs) {
       discardedByDir.set(dir, await discardedPathsAgainstBundle(dir, files, context.fs));
-      if (await context.fs.exists(dir)) {
-        await context.fs.removeDirAll(dir);
+    }
+
+    const locks = await LockRollback.capture(
+      plan.scope,
+      plan.targets.map((target) => target.platform),
+      context.fs,
+      context.paths,
+    );
+    const copies = new Replacements(context.fs);
+    try {
+      for (const dir of dirsToWrite) {
+        await copies.replace(dir, replaceDirs.includes(dir) ? "discard" : "keep", (staging) =>
+          writeSkillFiles(staging, files, context.fs),
+        );
       }
+      const report = await this.record(plan, files, discardedByDir, copies, context);
+      await copies.commit();
+      return report;
+    } catch (error) {
+      await copies.rollback();
+      await locks.rollback();
+      throw error;
     }
+  }
 
-    for (const dir of dirsToWrite) {
-      await writeSkillFiles(dir, files, context.fs);
-    }
-
+  /** Write the lock entries of the copies in place and register the source. */
+  private async record(
+    plan: InstallPlan,
+    files: SkillFile[],
+    discardedByDir: ReadonlyMap<string, string[]>,
+    copies: Replacements,
+    context: InstallerContext,
+  ): Promise<Report> {
     const installedAt = formatTimestamp(context.clock.now());
     const installedChecksum = plan.source_checksum;
     const targets: TargetOutcome[] = [];
@@ -463,7 +492,7 @@ export class SkillInstaller {
 
     const sourceRegistered =
       (await managedPlatforms(context.fs, context.paths)) !== undefined
-        ? await this.registerManagedSource(files, context)
+        ? await this.registerManagedSource(files, copies, context)
         : false;
 
     return {
@@ -521,6 +550,9 @@ export class SkillInstaller {
       if (await context.fs.exists(skillDir)) {
         dirsToDelete.add(skillDir);
       }
+      // Otherwise a copy that an interrupted install set aside would come back
+      // with the next install.
+      await discardLeftovers(skillDir, context.fs);
 
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
       if (lockFile.packages[this.tool.name] !== undefined) {
@@ -545,6 +577,7 @@ export class SkillInstaller {
       if (entry !== undefined) {
         if (entry.path !== undefined && (await context.fs.exists(entry.path))) {
           await context.fs.removeDirAll(entry.path);
+          await discardLeftovers(entry.path, context.fs);
         }
         await mutateSources(context.fs, context.paths, (mutableSources) => {
           delete mutableSources.sources[sourceName];
@@ -568,6 +601,7 @@ export class SkillInstaller {
 
   private async registerManagedSource(
     files: SkillFile[],
+    copies: Replacements,
     context: InstallerContext,
   ): Promise<boolean> {
     const config = await loadConfig(context.fs, context.paths);
@@ -576,7 +610,9 @@ export class SkillInstaller {
       "skills",
       this.tool.name,
     );
-    await writeSkillFiles(materializedDir, files, context.fs);
+    await copies.replace(materializedDir, "keep", (staging) =>
+      writeSkillFiles(staging, files, context.fs),
+    );
 
     const sourceName = `bundled:${this.tool.name}`;
     const now = formatTimestamp(context.clock.now());
