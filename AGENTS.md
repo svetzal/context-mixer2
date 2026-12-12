@@ -154,8 +154,9 @@ plus the shared golden fixtures under `cmx-core/conformance/` (checksum,
 frontmatter, agent-transform, version-guard, paths, target-resolve, install-e2e)
 define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
-fixtures — the Rust crate via `cargo test` (`conformance.rs`), the TS port via
-`bun test` (`cmx-core-ts/test/conformance.test.ts`, which reads
+fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance.rs` and the
+drift guard in `cmx-core/tests/conformance.rs`), the TS port via `bun test`
+(`cmx-core-ts/test/conformance.test.ts`, which reads
 `../../cmx-core/conformance`). A behavior change to one port is only "done" when
 (a) the shared SPEC/fixture is updated to encode the new behavior, and (b) BOTH
 ports pass it. Never change behavior in one port without landing the fixture and
@@ -326,7 +327,7 @@ Re-exports from cmx-core:
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `version-guard`, `paths`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `version-guard`, `paths`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -387,7 +388,8 @@ Gateway (DI for testability):
 Test support and conformance:
 
 - `cmx-core/src/test_support.rs` — test helpers shared across integration tests
-- `cmx-core/src/conformance.rs` — conformance test runner (reads golden fixtures from `cmx-core/conformance/` and drives the Rust port)
+- `cmx-core/src/conformance.rs` — conformance fixture generator (writes through the `Filesystem` it is given) and the in-memory tests that replay committed cases against the Rust port
+- `cmx-core/tests/conformance.rs` — drift guard: regenerates the fixtures into a temp directory and compares them with `cmx-core/conformance/`. It needs `test-support`, which `cmx-core`'s dev-dependency on itself turns on, so every `cargo test` runs it
 - `cmx-core/src/bin/generate_conformance_fixtures.rs` — binary for regenerating conformance golden fixtures
 
 TypeScript port additions mirror the Rust artifact API:

@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `test-support` feature: `conformance::generate_conformance_fixtures` takes the
+  `Filesystem` to write through as a second argument. Pass `&RealFilesystem` for
+  what it did before. The fixtures are unchanged.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added

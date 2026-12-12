@@ -37,8 +37,9 @@
 //! (lockfile format, checksum algorithm, frontmatter reconciliation, the version-guard
 //! decision table, target resolution) that both ports must satisfy byte-for-byte where
 //! noted; `cmx-core/conformance/` holds the shared golden fixtures that pin it. This
-//! crate runs them via the `conformance` module (under `cargo test`); the TypeScript port runs
-//! the same fixtures via `bun test`. A behavior change here is only complete once the
+//! crate checks them under `cargo test`, with the `conformance` module's own tests and the
+//! drift guard in `tests/conformance.rs`; the TypeScript port runs the same fixtures via
+//! `bun test`. A behavior change here is only complete once the
 //! shared SPEC/fixtures are updated and both ports pass.
 //!
 //! # Example

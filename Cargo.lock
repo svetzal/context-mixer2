@@ -325,6 +325,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
+ "cmx-core",
  "dirs",
  "jiff",
  "mojentic",

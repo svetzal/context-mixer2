@@ -1,23 +1,26 @@
-//! Generator and test runner for the language-neutral conformance fixtures under
+//! Generator and replay tests for the language-neutral conformance fixtures under
 //! `cmx-core/conformance/` that pin the behavior described in `cmx-core/SPEC.md`
 //! (checksum, frontmatter, agent-transform, version-guard, paths,
 //! target-resolve, install-e2e).
 //!
 //! This crate is the fixtures' oracle: [`generate_conformance_fixtures`] derives them
-//! from the in-memory `test-support` implementation, and `cargo test` re-runs them to
-//! confirm the reference stays a faithful source of truth. The `cmx-core-ts` port runs
-//! the same fixtures via `bun test` to prove behavioral parity.
+//! from the in-memory `test-support` implementation and writes them through the
+//! [`Filesystem`] it is given. `cargo test` confirms the reference stays a faithful
+//! source of truth: the tests in this module replay committed cases in memory, and
+//! `tests/conformance.rs` regenerates the whole tree and compares it with the
+//! committed one on disk. The `cmx-core-ts` port runs the same fixtures via
+//! `bun test` to prove behavioral parity.
 
 use anyhow::{Context, Result, bail, ensure};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::frontmatter;
+use crate::gateway::Filesystem;
 use crate::lockfile;
 use crate::platform::Platform;
 use crate::skill_fs::{self, SkillFile};
@@ -32,20 +35,21 @@ use crate::{agent, checksum};
 const FIXTURE_TOOL_NAME: &str = "fixture-tool";
 const FIXTURE_VERSION: &str = "2.4.6";
 
-/// Generate the committed language-neutral conformance fixtures under `out`.
+/// Generate the committed language-neutral conformance fixtures under `out` in `fs`.
 ///
-/// The observable behavior always comes from the in-memory `test-support`
-/// oracle and a fixed injected clock. `out` is the only real filesystem write.
-pub fn generate_conformance_fixtures(out: &Path) -> Result<()> {
-    recreate_dir(out)?;
-    write_readme(&out.join("README.md"))?;
-    generate_checksum_fixtures(&out.join("checksum"))?;
-    generate_frontmatter_fixtures(&out.join("frontmatter"))?;
-    generate_agent_transform_fixtures(&out.join("agent-transform"))?;
-    generate_version_guard_fixtures(&out.join("version-guard"))?;
-    generate_paths_fixtures(&out.join("paths"))?;
-    generate_target_resolve_fixtures(&out.join("target-resolve"))?;
-    generate_install_e2e_fixtures(&out.join("install-e2e"))?;
+/// An existing `out` is deleted first. The observable behavior always comes from
+/// the in-memory `test-support` oracle and a fixed injected clock. `fs` receives
+/// the fixture files and nothing else.
+pub fn generate_conformance_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    recreate_dir(out, fs)?;
+    write_readme(&out.join("README.md"), fs)?;
+    generate_checksum_fixtures(&out.join("checksum"), fs)?;
+    generate_frontmatter_fixtures(&out.join("frontmatter"), fs)?;
+    generate_agent_transform_fixtures(&out.join("agent-transform"), fs)?;
+    generate_version_guard_fixtures(&out.join("version-guard"), fs)?;
+    generate_paths_fixtures(&out.join("paths"), fs)?;
+    generate_target_resolve_fixtures(&out.join("target-resolve"), fs)?;
+    generate_install_e2e_fixtures(&out.join("install-e2e"), fs)?;
     Ok(())
 }
 
@@ -114,8 +118,8 @@ fn observe_agent_transform(input: &AgentTransformInput) -> AgentTransformExpecte
     }
 }
 
-fn generate_agent_transform_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_agent_transform_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
     let cases = agent_transform_inputs()
         .into_iter()
         .map(|(name, description, markdown)| {
@@ -136,7 +140,7 @@ fn generate_agent_transform_fixtures(out: &Path) -> Result<()> {
         schema_version: 1,
         cases,
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
 fn fixed_time() -> Timestamp {
@@ -147,34 +151,28 @@ fn fixed_timestamp() -> String {
     crate::timestamp::to_rfc3339(fixed_time())
 }
 
-fn recreate_dir(path: &Path) -> Result<()> {
-    if path.exists() {
-        fs::remove_dir_all(path)
-            .with_context(|| format!("remove existing fixture dir {}", path.display()))?;
+fn recreate_dir(path: &Path, fs: &dyn Filesystem) -> Result<()> {
+    if fs.exists(path) {
+        fs.remove_dir_all(path)?;
     }
-    fs::create_dir_all(path).with_context(|| format!("create fixture dir {}", path.display()))?;
+    fs.create_dir_all(path)?;
     Ok(())
 }
 
-fn ensure_parent(path: &Path) -> Result<()> {
+fn write_bytes(path: &Path, bytes: &[u8], fs: &dyn Filesystem) -> Result<()> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("create parent dir {}", parent.display()))?;
+        fs.create_dir_all(parent)?;
     }
+    fs.write_bytes(path, bytes)?;
     Ok(())
 }
 
-fn write_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
-    ensure_parent(path)?;
-    fs::write(path, bytes).with_context(|| format!("write {}", path.display()))
-}
-
-fn write_json<T>(path: &Path, value: &T) -> Result<()>
+fn write_json<T>(path: &Path, value: &T, fs: &dyn Filesystem) -> Result<()>
 where
     T: Serialize,
 {
     let bytes = serde_json::to_vec_pretty(value)?;
-    write_bytes(path, &bytes)
+    write_bytes(path, &bytes, fs)
 }
 
 fn normalized_path_string(path: &Path) -> String {
@@ -340,18 +338,26 @@ fn snapshot_locks(test: &TestContext, scope: InstallScope) -> Result<BTreeMap<St
     Ok(locks)
 }
 
-fn write_tree_snapshot(root: &Path, files: &BTreeMap<PathBuf, Vec<u8>>) -> Result<()> {
-    fs::create_dir_all(root).with_context(|| format!("create {}", root.display()))?;
+fn write_tree_snapshot(
+    root: &Path,
+    files: &BTreeMap<PathBuf, Vec<u8>>,
+    fs: &dyn Filesystem,
+) -> Result<()> {
+    fs.create_dir_all(root)?;
     for (rel_path, bytes) in files {
-        write_bytes(&root.join(rel_path), bytes)?;
+        write_bytes(&root.join(rel_path), bytes, fs)?;
     }
     Ok(())
 }
 
-fn write_lock_snapshot(root: &Path, locks: &BTreeMap<String, Value>) -> Result<()> {
-    fs::create_dir_all(root).with_context(|| format!("create {}", root.display()))?;
+fn write_lock_snapshot(
+    root: &Path,
+    locks: &BTreeMap<String, Value>,
+    fs: &dyn Filesystem,
+) -> Result<()> {
+    fs.create_dir_all(root)?;
     for (name, value) in locks {
-        write_json(&root.join(name), value)?;
+        write_json(&root.join(name), value, fs)?;
     }
     Ok(())
 }
@@ -475,8 +481,8 @@ fn checksum_case(name: &str, description: &str, files: Vec<(&str, &str)>) -> Che
     }
 }
 
-fn generate_checksum_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_checksum_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
 
     let string_sort = checksum_case(
         "string-sort-a-dot-slash",
@@ -509,7 +515,7 @@ fn generate_checksum_fixtures(out: &Path) -> Result<()> {
         schema_version: 1,
         cases: vec![string_sort, filter],
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
 #[derive(Serialize)]
@@ -560,8 +566,8 @@ fn reconcile_skill_md_bytes(input: &[u8], version: &str) -> Result<Vec<u8>> {
         .context("reconciled bundle still contains SKILL.md")
 }
 
-fn generate_frontmatter_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_frontmatter_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
 
     let fixtures = vec![
         FrontmatterFixture {
@@ -632,8 +638,8 @@ fn generate_frontmatter_fixtures(out: &Path) -> Result<()> {
         let expected_path = case_dir.join("expected").join("SKILL.md");
         let expected_bytes = reconcile_skill_md_bytes(&fixture.input, fixture.version)?;
 
-        write_bytes(&input_path, &fixture.input)?;
-        write_bytes(&expected_path, &expected_bytes)?;
+        write_bytes(&input_path, &fixture.input, fs)?;
+        write_bytes(&expected_path, &expected_bytes, fs)?;
 
         if fixture.idempotent_second_pass {
             let second_pass = reconcile_skill_md_bytes(&expected_bytes, fixture.version)?;
@@ -663,7 +669,7 @@ fn generate_frontmatter_fixtures(out: &Path) -> Result<()> {
         schema_version: 1,
         cases: manifest_cases,
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
 #[derive(Serialize)]
@@ -867,8 +873,8 @@ fn version_guard_inputs() -> Vec<(&'static str, &'static str, VersionGuardInput)
     inputs
 }
 
-fn generate_version_guard_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_version_guard_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
     let mut cases = Vec::new();
     for (name, description, input) in version_guard_inputs() {
         let expected = observe_version_guard(
@@ -890,7 +896,7 @@ fn generate_version_guard_fixtures(out: &Path) -> Result<()> {
         schema_version: 1,
         cases,
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
 #[derive(Serialize)]
@@ -919,8 +925,8 @@ struct PathExpected {
     lockname: String,
 }
 
-fn generate_paths_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_paths_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
 
     let mut cases = Vec::new();
     for scope in InstallScope::ALL {
@@ -959,7 +965,7 @@ fn generate_paths_fixtures(out: &Path) -> Result<()> {
         schema_version: 1,
         cases,
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
 #[derive(Serialize)]
@@ -1023,8 +1029,8 @@ fn observe_target_resolution(
     Ok(resolved.into_iter().map(|platform| platform.to_string()).collect())
 }
 
-fn generate_target_resolve_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_target_resolve_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
 
     let fixtures = vec![
         (
@@ -1115,7 +1121,7 @@ fn generate_target_resolve_fixtures(out: &Path) -> Result<()> {
         schema_version: 1,
         cases,
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
 #[derive(Serialize)]
@@ -1276,7 +1282,11 @@ fn setup_refuse_newer(test: &TestContext, skill: &BundledSkill) -> Result<()> {
     save_bundled_lock(test, InstallScope::Global, Some("9.0.0"), &checksum)
 }
 
-fn run_install_e2e_case(root: &Path, fixture: &InstallE2eFixture<'_>) -> Result<InstallE2eCase> {
+fn run_install_e2e_case(
+    root: &Path,
+    fixture: &InstallE2eFixture<'_>,
+    fs: &dyn Filesystem,
+) -> Result<InstallE2eCase> {
     let test = TestContext::at(fixed_time());
     let skill = bundle();
 
@@ -1286,9 +1296,9 @@ fn run_install_e2e_case(root: &Path, fixture: &InstallE2eFixture<'_>) -> Result<
     let pre_locks = snapshot_locks(&test, InstallScope::Global)?;
 
     let case_dir = root.join(fixture.name);
-    write_tree_snapshot(&case_dir.join("bundle"), &bundle_snapshot(&skill))?;
-    write_tree_snapshot(&case_dir.join("pre").join("tree"), &pre_tree)?;
-    write_lock_snapshot(&case_dir.join("pre").join("locks"), &pre_locks)?;
+    write_tree_snapshot(&case_dir.join("bundle"), &bundle_snapshot(&skill), fs)?;
+    write_tree_snapshot(&case_dir.join("pre").join("tree"), &pre_tree, fs)?;
+    write_lock_snapshot(&case_dir.join("pre").join("locks"), &pre_locks, fs)?;
 
     let installer = installer(fixture.tool_version);
     let plan = installer.plan(&skill, Scope::Global, fixture.force, &test.ctx())?;
@@ -1310,14 +1320,15 @@ fn run_install_e2e_case(root: &Path, fixture: &InstallE2eFixture<'_>) -> Result<
     let expected_tree = snapshot_tree(&test, InstallScope::Global);
     let expected_locks = snapshot_locks(&test, InstallScope::Global)?;
 
-    write_tree_snapshot(&case_dir.join("expected").join("tree"), &expected_tree)?;
-    write_lock_snapshot(&case_dir.join("expected").join("locks"), &expected_locks)?;
+    write_tree_snapshot(&case_dir.join("expected").join("tree"), &expected_tree, fs)?;
+    write_lock_snapshot(&case_dir.join("expected").join("locks"), &expected_locks, fs)?;
     write_json(
         &case_dir.join("expected").join("report.json"),
         &InstallE2eReport {
             plan: plan_snapshot,
             apply,
         },
+        fs,
     )?;
 
     Ok(InstallE2eCase {
@@ -1348,8 +1359,8 @@ fn bundle_snapshot(skill: &BundledSkill) -> BTreeMap<PathBuf, Vec<u8>> {
         .collect()
 }
 
-fn generate_install_e2e_fixtures(out: &Path) -> Result<()> {
-    fs::create_dir_all(out).with_context(|| format!("create {}", out.display()))?;
+fn generate_install_e2e_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
 
     let fixtures = vec![
         InstallE2eFixture {
@@ -1398,18 +1409,18 @@ fn generate_install_e2e_fixtures(out: &Path) -> Result<()> {
 
     let mut cases = Vec::new();
     for fixture in &fixtures {
-        cases.push(run_install_e2e_case(out, fixture)?);
+        cases.push(run_install_e2e_case(out, fixture, fs)?);
     }
 
     let manifest = InstallE2eManifest {
         schema_version: 1,
         cases,
     };
-    write_json(&out.join("manifest.json"), &manifest)
+    write_json(&out.join("manifest.json"), &manifest, fs)
 }
 
-fn write_readme(path: &Path) -> Result<()> {
-    write_bytes(path, README.as_bytes())
+fn write_readme(path: &Path, fs: &dyn Filesystem) -> Result<()> {
+    write_bytes(path, README.as_bytes(), fs)
 }
 
 const README: &str = r#"# cmx-core conformance fixtures
@@ -1689,88 +1700,11 @@ Ports should materialize `bundle/`, `pre/tree/`, and `pre/locks/` into an isolat
 "#;
 
 #[cfg(test)]
-struct DiskTree {
-    files: BTreeMap<PathBuf, Vec<u8>>,
-}
-
-#[cfg(test)]
-fn collect_disk_tree(root: &Path) -> Result<DiskTree> {
-    let mut tree = DiskTree {
-        files: BTreeMap::new(),
-    };
-    collect_disk_tree_recursive(root, root, &mut tree)?;
-    Ok(tree)
-}
-
-// Records files only — empty directories are intentionally ignored (see
-// `assert_fixture_tree_matches`: git cannot track them, so they are not part of
-// the fixture contract).
-#[cfg(test)]
-fn collect_disk_tree_recursive(root: &Path, current: &Path, tree: &mut DiskTree) -> Result<()> {
-    for entry in fs::read_dir(current).with_context(|| format!("read {}", current.display()))? {
-        let entry = entry?;
-        let path = entry.path();
-        let rel = path
-            .strip_prefix(root)
-            .with_context(|| format!("strip {} from {}", root.display(), path.display()))?
-            .to_path_buf();
-
-        if entry.file_type()?.is_dir() {
-            collect_disk_tree_recursive(root, &path, tree)?;
-        } else {
-            let bytes = fs::read(&path).with_context(|| format!("read {}", path.display()))?;
-            tree.files.insert(rel, bytes);
-        }
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-fn assert_fixture_tree_matches(expected_root: &Path, actual_root: &Path) -> Result<()> {
-    let expected = collect_disk_tree(expected_root)?;
-    let actual = collect_disk_tree(actual_root)?;
-
-    // Deliberately do NOT compare the empty-directory set. Git cannot track
-    // empty directories, so any purely-empty scaffold dir the generator emits
-    // (e.g. a fresh-install case's empty `pre/tree/...`) survives in a freshly
-    // regenerated tree but vanishes from the committed tree — making a strict
-    // `dirs ==` check pass only in the dirty worktree that just generated them
-    // and fail from every clean checkout. The contract is the set of files and
-    // their contents; the file checks below are authoritative and catch any
-    // meaningful drift (a non-empty dir necessarily shows up as a file path).
-    ensure!(
-        expected.files.keys().collect::<Vec<_>>() == actual.files.keys().collect::<Vec<_>>(),
-        "file set drift:\nexpected: {:?}\nactual: {:?}",
-        expected.files.keys().collect::<Vec<_>>(),
-        actual.files.keys().collect::<Vec<_>>()
-    );
-
-    for (rel_path, expected_bytes) in expected.files {
-        let actual_bytes = actual
-            .files
-            .get(&rel_path)
-            .with_context(|| format!("missing generated file {}", rel_path.display()))?;
-        if rel_path.extension().is_some_and(|ext| ext == "json") {
-            let expected_value = serde_json::from_slice::<Value>(&expected_bytes)
-                .with_context(|| format!("parse committed JSON {}", rel_path.display()))?;
-            let actual_value = serde_json::from_slice::<Value>(actual_bytes)
-                .with_context(|| format!("parse regenerated JSON {}", rel_path.display()))?;
-            ensure!(expected_value == actual_value, "JSON drift in {}", rel_path.display());
-        } else {
-            ensure!(expected_bytes == *actual_bytes, "byte drift in {}", rel_path.display());
-        }
-    }
-
-    Ok(())
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use crate::artifact_install::{
         ArtifactIdentity, ArtifactInstallPlan, ArtifactInstaller, BundledArtifact,
     };
-    use crate::gateway::Filesystem;
 
     #[test]
     fn agent_transform_cases_replay_against_the_committed_manifest() {
@@ -1859,15 +1793,5 @@ mod tests {
                     .unwrap();
             assert!(lock.packages.contains_key("helper"), "{name}");
         }
-    }
-
-    #[test]
-    fn committed_conformance_fixtures_match_regeneration() {
-        let tmp = tempfile::tempdir().unwrap();
-        let regenerated = tmp.path().join("conformance");
-        generate_conformance_fixtures(&regenerated).unwrap();
-
-        let committed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("conformance");
-        assert_fixture_tree_matches(&committed, &regenerated).unwrap();
     }
 }
