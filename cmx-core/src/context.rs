@@ -101,7 +101,7 @@ mod tests {
     use super::*;
     use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use crate::lockfile;
-    use crate::test_support::{make_lock_entry_builder, test_paths};
+    use crate::test_support::{fixed_now, make_lock_entry_builder, test_paths};
     use crate::types::{ArtifactKind, InstallScope, LockFile};
     use std::collections::BTreeMap;
 
@@ -125,7 +125,7 @@ mod tests {
         let paths = test_paths();
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let ctx = make_ctx(&fs, &git, &clock, &paths);
 
         let state = LoadedState::load(&ctx).unwrap();
@@ -139,7 +139,7 @@ mod tests {
         let paths = test_paths();
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
 
         let entry = make_lock_entry_builder(ArtifactKind::Agent, "myrepo", "agents/my-agent.md");
         let mut packages = BTreeMap::new();
@@ -162,7 +162,7 @@ mod tests {
         let paths = test_paths();
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let ctx = make_ctx(&fs, &git, &clock, &paths);
 
         let state = LoadedState::load(&ctx).unwrap();

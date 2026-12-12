@@ -162,7 +162,9 @@ mod tests {
     use crate::gateway::fakes::FakeFilesystem;
     use crate::test_support::{agent_content, make_local_entry, versioned_agent_content};
     use crate::types::ArtifactKind;
+    use cmx_core::error::CmxError;
     use std::collections::BTreeMap;
+    use std::path::Path;
 
     #[test]
     fn each_source_artifact_skips_missing_paths() {
@@ -228,8 +230,17 @@ mod tests {
         let mut sources = BTreeMap::new();
         sources.insert("bad-source".to_string(), make_local_entry("/bad-repo", None));
 
-        let result = each_source_artifact(&sources, &fs);
-        assert!(result.is_err(), "expected Err when source path exists but scan fails");
+        let err = each_source_artifact(&sources, &fs)
+            .err()
+            .expect("a source that exists but cannot be scanned must be reported");
+        assert!(
+            matches!(
+                &err,
+                CliError::Core(CmxError::Json { path, .. })
+                    if path == Path::new("/bad-repo/.claude-plugin/marketplace.json")
+            ),
+            "expected the malformed marketplace.json to be named, got {err:?}"
+        );
     }
 
     #[test]

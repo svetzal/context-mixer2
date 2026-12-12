@@ -411,7 +411,7 @@ mod tests {
     use crate::context::AppContext;
     use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use crate::test_support::{
-        TestContext, agent_content, install_agent_on_disk, make_lock_entry_versioned,
+        TestContext, agent_content, fixed_now, install_agent_on_disk, make_lock_entry_versioned,
         save_lock_with_entry, setup_source_with_agent, test_paths,
     };
     use crate::types::{ArtifactKind, InstallScope};
@@ -524,8 +524,15 @@ mod tests {
         setup_source_with_agent(&t.fs, &t.paths, "my-source", "/sources/my-source", "other-agent");
 
         let ctx = t.ctx();
-        let result = find_in_sources_with("my-agent", ArtifactKind::Agent, &ctx);
-        assert!(result.is_err());
+        let err = find_in_sources_with("my-agent", ArtifactKind::Agent, &ctx).unwrap_err();
+        assert!(
+            matches!(
+                &err,
+                CliError::ArtifactNotInAnySources { kind: ArtifactKind::Agent, name, .. }
+                    if name == "my-agent"
+            ),
+            "expected ArtifactNotInAnySources for my-agent, got {err:?}"
+        );
     }
 
     // --- diff (top-level, synchronous, LLM-free) ---
@@ -586,7 +593,7 @@ mod tests {
     fn gather_diff_populates_paths_changes_and_reconciliations() {
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths();
 
         setup_source_with_agent(&fs, &paths, "my-source", "/sources/my-source", "my-agent");
@@ -629,7 +636,7 @@ mod tests {
 
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths();
 
         // Source is the home; the Claude copy matches it, the Codex copy differs.

@@ -212,7 +212,7 @@ mod tests {
     use cmx::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use cmx::platform::Platform;
     use cmx::types::{ArtifactKind, InstallScope};
-    use cmx_core::test_support::metadata_versioned_skill_content;
+    use cmx_core::test_support::{fixed_now, metadata_versioned_skill_content};
     use std::path::PathBuf;
 
     fn test_paths() -> ConfigPaths {
@@ -239,12 +239,7 @@ mod tests {
 
     fn fake_trio() -> (FakeFilesystem, FakeGitClient, FakeClock, ConfigPaths) {
         let paths = test_paths();
-        (
-            FakeFilesystem::new(),
-            FakeGitClient::new(),
-            FakeClock::at(jiff::Timestamp::now()),
-            paths,
-        )
+        (FakeFilesystem::new(), FakeGitClient::new(), FakeClock::at(fixed_now()), paths)
     }
 
     fn no_json() -> OutputArgs {
@@ -284,9 +279,8 @@ mod tests {
         use cmx::types::{SourceEntry, SourceType, SourcesFile};
         use std::collections::BTreeMap;
 
-        let old_time = cmx::timestamp::to_rfc3339(
-            jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2),
-        );
+        let old_time =
+            cmx::timestamp::to_rfc3339(fixed_now() - jiff::SignedDuration::from_hours(2));
         let mut sources = SourcesFile::default();
         sources.sources.insert(
             "stale-source".to_string(),
@@ -369,7 +363,11 @@ mod tests {
                 output: no_json(),
             },
         };
-        assert!(run(cli, &ctx, &paths).is_err());
+        let message = run(cli, &ctx, &paths).unwrap_err().to_string();
+        assert!(
+            message.contains("--from") && message.contains("--adopt-all"),
+            "the error must name both flags: {message}"
+        );
     }
 
     #[test]

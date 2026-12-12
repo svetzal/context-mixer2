@@ -159,6 +159,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::test_support::{installer, make_file, sample_skill};
+    use crate::error::CmxError;
     use crate::gateway::filesystem::Filesystem;
     use crate::lockfile;
     use crate::platform::Platform;
@@ -292,8 +293,11 @@ mod tests {
         let plan = installer("1.0.0").plan(&skill, Scope::Global, false, &ctx).unwrap();
         assert!(plan.is_blocked());
 
-        let result = installer("1.0.0").apply(&skill, &plan, &ctx);
-        assert!(result.is_err());
+        let err = installer("1.0.0").apply(&skill, &plan, &ctx).unwrap_err();
+        assert!(
+            matches!(err.downcast_ref(), Some(CmxError::VersionGuard { tool }) if tool == "sample"),
+            "expected VersionGuard for sample, got {err:?}"
+        );
     }
 
     #[test]

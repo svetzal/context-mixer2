@@ -10,7 +10,7 @@ use std::future::Future;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use super::clock::Clock;
 use super::filesystem::{DirEntry, Filesystem};
@@ -33,6 +33,7 @@ use crate::error::{CmxError, GitOp, LlmError, Result};
 pub struct FakeFilesystem {
     files: RefCell<BTreeMap<PathBuf, Vec<u8>>>,
     dirs: RefCell<BTreeSet<PathBuf>>,
+    aliases: RefCell<BTreeMap<PathBuf, PathBuf>>,
     fail_on_write: RefCell<Option<PathBuf>>,
     fail_on_rename: RefCell<Option<PathBuf>>,
     fail_on_copy: RefCell<bool>,
@@ -44,6 +45,7 @@ impl FakeFilesystem {
         Self {
             files: RefCell::new(BTreeMap::new()),
             dirs: RefCell::new(BTreeSet::new()),
+            aliases: RefCell::new(BTreeMap::new()),
             fail_on_write: RefCell::new(None),
             fail_on_rename: RefCell::new(None),
             fail_on_copy: RefCell::new(false),
@@ -83,6 +85,17 @@ impl FakeFilesystem {
     /// Explicitly register a directory path.
     pub fn add_dir(&self, path: impl Into<PathBuf>) {
         self.dirs.borrow_mut().insert(path.into());
+    }
+
+    /// Register `path` as a directory that `canonicalize` resolves to `target`,
+    /// the way a symlink does, or `.` when `target` is the current directory.
+    ///
+    /// Only `canonicalize` follows the alias: files added below `target` are not
+    /// visible below `path`.
+    pub fn add_dir_alias(&self, path: impl Into<PathBuf>, target: impl Into<PathBuf>) {
+        let path = path.into();
+        self.add_dir(path.clone());
+        self.aliases.borrow_mut().insert(path, target.into());
     }
 
     /// Return the stored content for a path, or `None` if absent.
@@ -287,8 +300,8 @@ impl Filesystem for FakeFilesystem {
     }
 
     fn canonicalize(&self, path: &Path) -> Result<PathBuf> {
-        // In tests we treat the path as already canonical
-        Ok(path.to_path_buf())
+        // Every path is already canonical unless a test registered an alias for it
+        Ok(self.aliases.borrow().get(path).cloned().unwrap_or_else(|| path.to_path_buf()))
     }
 }
 
@@ -395,14 +408,20 @@ impl FakeLlmClient {
         }
     }
 
+    fn recorded_calls(&self) -> MutexGuard<'_, Vec<(String, String)>> {
+        self.calls
+            .lock()
+            .expect("the lock is only held to push or clone a call, neither of which panics")
+    }
+
     /// Return the most recent `(system_prompt, user_prompt)` pair, if any.
     pub fn last_call(&self) -> Option<(String, String)> {
-        self.calls.lock().unwrap().last().cloned()
+        self.recorded_calls().last().cloned()
     }
 
     /// Return all recorded `(system_prompt, user_prompt)` pairs in call order.
     pub fn all_calls(&self) -> Vec<(String, String)> {
-        self.calls.lock().unwrap().clone()
+        self.recorded_calls().clone()
     }
 }
 
@@ -412,10 +431,7 @@ impl LlmClient for FakeLlmClient {
         system_prompt: &str,
         user_prompt: &str,
     ) -> Pin<Box<dyn Future<Output = Result<String>> + Send + '_>> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((system_prompt.to_string(), user_prompt.to_string()));
+        self.recorded_calls().push((system_prompt.to_string(), user_prompt.to_string()));
         let should_fail = self.should_fail;
         let response = self.response.clone();
         Box::pin(async move {

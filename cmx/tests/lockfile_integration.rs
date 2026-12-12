@@ -3,6 +3,7 @@
 use cmx::gateway::real::RealFilesystem;
 use cmx::lockfile::{load_from, save_to};
 use cmx::types::{ArtifactKind, LockEntry, LockFile, LockSource};
+use cmx_core::error::CmxError;
 use std::collections::BTreeMap;
 use tempfile::TempDir;
 
@@ -76,8 +77,12 @@ fn load_invalid_json_returns_error() {
     let path = dir.path().join("bad.json");
     std::fs::write(&path, b"not valid json").unwrap();
 
-    let result = load_from(&path, &RealFilesystem);
-    assert!(result.is_err(), "expected Err for invalid JSON");
+    let err = load_from(&path, &RealFilesystem).err().expect("invalid JSON must be rejected");
+    assert!(
+        matches!(&err, CmxError::Json { path: reported, .. } if *reported == path),
+        "expected a JSON error naming {}, got {err:?}",
+        path.display()
+    );
 }
 
 #[test]

@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `test-support` feature: `test_support::fixed_now()`, the instant the test
+  helpers treat as "now", and `FakeFilesystem::add_dir_alias`, which makes
+  `canonicalize` resolve one directory to another as a symlink does.
+
+### Changed
+
+- `test-support` feature: `TestContext::new` and `TestContext::for_platform` fix
+  their clock at `fixed_now()` instead of the real time at construction, and
+  `setup_source`/`setup_sources` stamp `last_updated` with it, so tests no
+  longer depend on when they run. Use `TestContext::at` for another instant.
+
 ## [0.5.0] - 2026-11-20
 
 ### Added

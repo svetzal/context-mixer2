@@ -104,6 +104,7 @@ pub fn find_entry(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::CmxError;
     use crate::gateway::fakes::FakeFilesystem;
     use crate::test_support::{sample_lock_entry, sample_lock_file, test_paths};
     use std::path::PathBuf;
@@ -133,7 +134,11 @@ mod tests {
         let fs = FakeFilesystem::new();
         let path = PathBuf::from("/config/cmx-lock.json");
         fs.add_file(path.clone(), "not json");
-        assert!(load_from(&path, &fs).is_err());
+        let err = load_from(&path, &fs).err().expect("malformed JSON must be rejected");
+        assert!(
+            matches!(&err, CmxError::Json { path: reported, .. } if *reported == path),
+            "expected a JSON error naming the lock file, got {err:?}"
+        );
     }
 
     // --- save_to_with ---

@@ -45,13 +45,8 @@ pub(crate) fn local_install_dir_aliases_global(
 mod tests {
     use super::{cwd_is_home, local_install_dir_aliases_global, paths_alias};
     use crate::gateway::fakes::FakeFilesystem;
-    use crate::gateway::real::RealFilesystem;
-    use crate::paths::ConfigPaths;
-    use crate::platform::Platform;
     use crate::test_support::test_paths;
     use crate::types::ArtifactKind;
-    use std::env;
-    use tempfile::TempDir;
 
     #[test]
     fn paths_alias_is_false_when_either_path_missing() {
@@ -72,19 +67,21 @@ mod tests {
 
     #[test]
     fn cwd_is_home_detects_current_directory_alias() {
-        let temp = TempDir::new().unwrap();
-        let home = temp.path().join("home");
-        std::fs::create_dir_all(&home).unwrap();
-        let prev = env::current_dir().unwrap();
-        env::set_current_dir(&home).unwrap();
+        let paths = test_paths();
+        let fs = FakeFilesystem::new();
+        fs.add_dir(paths.home_dir.clone());
+        fs.add_dir_alias(".", paths.home_dir.clone());
 
-        let paths = ConfigPaths {
-            config_dir: home.join(".config").join("context-mixer"),
-            home_dir: home.clone(),
-            platform: Platform::Claude,
-        };
-        assert!(cwd_is_home(&paths, &RealFilesystem));
+        assert!(cwd_is_home(&paths, &fs));
+    }
 
-        env::set_current_dir(prev).unwrap();
+    #[test]
+    fn cwd_is_home_is_false_in_another_directory() {
+        let paths = test_paths();
+        let fs = FakeFilesystem::new();
+        fs.add_dir(paths.home_dir.clone());
+        fs.add_dir_alias(".", "/work/project");
+
+        assert!(!cwd_is_home(&paths, &fs));
     }
 }

@@ -251,8 +251,10 @@ pub(super) fn collect_relative_files_with(dir: &Path, ctx: &AppContext<'_>) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::CliError;
     use crate::test_support::TestContext;
     use crate::types::ArtifactKind;
+    use cmx_core::error::CmxError;
 
     // --- modified_file_block ---
 
@@ -318,14 +320,24 @@ mod tests {
         t.fs.add_file("/source/agent.md", "source content");
 
         let ctx = t.ctx();
-        let result = diff_files(
+        let err = diff_files(
             std::path::Path::new("/installed/agent.md"),
             std::path::Path::new("/source/agent.md"),
             "home",
             &ctx,
-        );
+        )
+        .err()
+        .expect("a missing installed file cannot be diffed");
 
-        assert!(result.is_err());
+        assert!(
+            matches!(
+                &err,
+                CliError::Core(CmxError::Io { path, source, .. })
+                    if path == std::path::Path::new("/installed/agent.md")
+                        && source.kind() == std::io::ErrorKind::NotFound
+            ),
+            "expected the missing installed file to be named, got {err:?}"
+        );
     }
 
     // --- diff_dirs (skills) ---

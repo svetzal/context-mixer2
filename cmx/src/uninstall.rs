@@ -183,7 +183,9 @@ mod tests {
     use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use crate::lockfile;
     use crate::platform::Platform;
-    use crate::test_support::{TestContext, make_ctx, sample_lock_entry, test_paths_for};
+    use crate::test_support::{
+        TestContext, fixed_now, make_ctx, sample_lock_entry, test_paths_for,
+    };
     use crate::types::{ArtifactKind, InstallScope, LockFile};
     use std::collections::BTreeMap;
 
@@ -348,7 +350,7 @@ mod tests {
     fn uninstall_cursor_removes_from_cursor_dir_and_per_platform_lock() {
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths_for(Platform::Cursor);
 
         // Install a file at the Cursor global path
@@ -398,7 +400,7 @@ mod tests {
     fn uninstall_codex_agent_removes_toml_file() {
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths_for(Platform::Codex);
 
         let toml_path = paths

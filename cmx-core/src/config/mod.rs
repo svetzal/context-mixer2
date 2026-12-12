@@ -212,8 +212,11 @@ mod tests {
         let fs = FakeFilesystem::new();
         let paths = test_paths();
         fs.add_file(paths.sources_path(), "not valid json{{{{");
-        let result = load_sources(&fs, &paths);
-        assert!(result.is_err());
+        let err = load_sources(&fs, &paths).err().expect("malformed JSON must be rejected");
+        assert!(
+            matches!(&err, CmxError::Json { path, .. } if *path == paths.sources_path()),
+            "expected a JSON error naming sources.json, got {err:?}"
+        );
     }
 
     #[test]
@@ -251,7 +254,7 @@ mod tests {
 
         let result: anyhow::Result<()> =
             mutate_sources(&fs, &paths, |_sources| Err(anyhow::anyhow!("closure error")));
-        assert!(result.is_err());
+        assert_eq!(result.unwrap_err().to_string(), "closure error");
 
         let loaded = load_sources(&fs, &paths).unwrap();
         assert!(loaded.sources.is_empty(), "sources should not be saved after closure error");
@@ -316,7 +319,7 @@ mod tests {
         let result: anyhow::Result<()> = mutate_sets(InstallScope::Global, &fs, &paths, |_sets| {
             Err(anyhow::anyhow!("closure error"))
         });
-        assert!(result.is_err());
+        assert_eq!(result.unwrap_err().to_string(), "closure error");
 
         let loaded = load_sets(InstallScope::Global, &fs, &paths).unwrap();
         assert!(loaded.sets.is_empty(), "sets should not be saved after closure error");

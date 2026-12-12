@@ -271,9 +271,10 @@ mod tests {
     use super::*;
     use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use crate::test_support::{
-        TestContext, make_ctx, make_git_entry, make_local_entry, setup_empty_sources,
+        TestContext, fixed_now, make_ctx, make_git_entry, make_local_entry, setup_empty_sources,
         setup_sources_from_entries, test_paths,
     };
+    use cmx_core::error::{CmxError, GitOp};
     use std::cell::RefCell;
     use std::path::PathBuf;
 
@@ -514,14 +515,24 @@ mod tests {
             pulled: RefCell::new(Vec::new()),
             should_fail: true,
         };
-        let clock = FakeClock::at(jiff::Timestamp::now());
+        let clock = FakeClock::at(fixed_now());
         let paths = test_paths();
 
         setup_empty_sources(&fs, &paths);
 
         let ctx = make_ctx(&fs, &git, &clock, &paths);
-        let result = add("new-source", "https://github.com/example/repo.git", &ctx);
-        assert!(result.is_err(), "expected Err when clone fails");
+        let err = add("new-source", "https://github.com/example/repo.git", &ctx)
+            .expect_err("a failed clone must fail the add");
+        assert!(
+            matches!(
+                err,
+                CliError::Core(CmxError::Git {
+                    operation: GitOp::Clone,
+                    ..
+                })
+            ),
+            "expected a git clone failure, got {err:?}"
+        );
 
         // Sources file should remain empty — no partial save
         let sources = config::load_sources(&fs, &paths).unwrap();
