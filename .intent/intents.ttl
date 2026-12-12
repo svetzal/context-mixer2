@@ -21,6 +21,14 @@ intent:local.context-mixer2.craftsperson.rust.centralize-curated-lint-policy a i
     prov:wasAttributedTo agent:stacey-vetzal ;
     prov:wasDerivedFrom observation:context-mixer2.craftsperson.rust.centralize-curated-lint-policy .
 
+intent:local.context-mixer2.craftsperson.rust.compile-public-documentation a i:Intent ;
+    i:appliesIn codebase:context-mixer2 ;
+    i:specializes intent:craftsperson.rust.compile-public-documentation ;
+    i:stance i:adopted ;
+    dcterms:date "2026-12-12"^^xsd:date ;
+    prov:wasAttributedTo agent:stacey-vetzal ;
+    prov:wasDerivedFrom observation:context-mixer2.craftsperson.rust.compile-public-documentation .
+
 intent:local.context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a i:Intent ;
     i:appliesIn codebase:context-mixer2 ;
     i:specializes intent:craftsperson.rust.prefer-fakes-at-boundaries ;

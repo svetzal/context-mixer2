@@ -17,15 +17,15 @@
 observation:context-mixer2.craftsperson.rust.centralize-curated-lint-policy a o:Observation ;
     o:of intent:craftsperson.rust.centralize-curated-lint-policy ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:a7e9fae6a8adfbd08a9fa1b3ea75cc51fd77933fc89820d452fd3dd19a9f38d8" ;
     o:answers evidence:craftsperson.rust.centralize-curated-lint-policy.2 ;
     o:required true ;
     o:found o:borneOut ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.1 ,
         measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.2 ,
         measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.3 ,
@@ -50,32 +50,23 @@ measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.4 a o:Me
 observation:context-mixer2.craftsperson.rust.compile-public-documentation a o:Observation ;
     o:of intent:craftsperson.rust.compile-public-documentation ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:68bfec96d7b6b7cc0f26ee69f16b64cbb1448e367564b9573107ae269198c7b9" ;
     o:answers evidence:craftsperson.rust.compile-public-documentation.2 ;
     o:required true ;
-    o:found o:notBorneOut ;
-    o:observedBy agent:cmv ;
+    o:found o:borneOut ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
-    o:note "8 public item(s) carry no doc comment." ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.compile-public-documentation.1 ,
         measure:context-mixer2.craftsperson.rust.compile-public-documentation.2 ,
         measure:context-mixer2.craftsperson.rust.compile-public-documentation.3 ,
-        measure:context-mixer2.craftsperson.rust.compile-public-documentation.4 ;
-    o:hasFinding finding:context-mixer2.craftsperson.rust.compile-public-documentation.1 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.2 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.3 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.4 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.5 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.6 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.7 ,
-        finding:context-mixer2.craftsperson.rust.compile-public-documentation.8 .
+        measure:context-mixer2.craftsperson.rust.compile-public-documentation.4 .
 
 measure:context-mixer2.craftsperson.rust.compile-public-documentation.1 a o:Measure ;
     o:name "crate documented files" ;
-    o:value 145 .
+    o:value 142 .
 
 measure:context-mixer2.craftsperson.rust.compile-public-documentation.2 a o:Measure ;
     o:name "inherited from skeleton" ;
@@ -83,78 +74,38 @@ measure:context-mixer2.craftsperson.rust.compile-public-documentation.2 a o:Meas
 
 measure:context-mixer2.craftsperson.rust.compile-public-documentation.3 a o:Measure ;
     o:name "public items" ;
-    o:value 717 .
+    o:value 678 .
 
 measure:context-mixer2.craftsperson.rust.compile-public-documentation.4 a o:Measure ;
     o:name "undocumented public items" ;
-    o:value 8 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.1 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx/src/lib.rs" ;
-    o:line 38 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.2 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx/src/lib.rs" ;
-    o:line 54 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.3 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx-core/src/lib.rs" ;
-    o:line 76 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.4 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx-core/src/lib.rs" ;
-    o:line 84 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.5 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx-core/src/skill_install/test_support.rs" ;
-    o:line 10 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.6 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx-core/src/skill_install/test_support.rs" ;
-    o:line 21 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.7 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx-core/src/skill_install/test_support.rs" ;
-    o:line 31 .
-
-finding:context-mixer2.craftsperson.rust.compile-public-documentation.8 a o:Finding ;
-    o:kind "location" ;
-    o:path "cmx-core/src/skill_install/test_support.rs" ;
-    o:line 38 .
+    o:value 0 .
 
 observation:context-mixer2.craftsperson.rust.isolate-functional-core-from-effects a o:Observation ;
     o:of intent:craftsperson.rust.isolate-functional-core-from-effects ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:c4d3147a1ea1c1be568e27152d50c0602ee7872eef5cd9ba545474298e3c7bac" ;
     o:answers evidence:craftsperson.rust.isolate-functional-core-from-effects.2 ;
     o:required true ;
     o:found o:undetermined ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
-    o:note "exited 1: craftsperson/rust/isolate-functional-core-from-effects: KeyError: 'business_rule_pattern'." .
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
+    o:note "This check needs to know which values in the code are business rules: set business_rule_pattern to a regular expression that matches them, such as the rates and limits the project works with." .
 
 observation:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a o:Observation ;
     o:of intent:craftsperson.rust.prefer-fakes-at-boundaries ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:57f82a6acbd08c3be4d776e3419c979b5b78c974c6aab24b056e63833ae172a0" ;
     o:answers evidence:craftsperson.rust.prefer-fakes-at-boundaries.2 ;
     o:required true ;
     o:found o:borneOut ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.1 ,
         measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.2 .
 
@@ -169,15 +120,15 @@ measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.2 a o:Measur
 observation:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries a o:Observation ;
     o:of intent:craftsperson.rust.put-gateways-at-effect-boundaries ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:c660e8ce0f0c68d21cd2dcd1d891304b86dfdfee4b98abe1f7425ff000010e8b" ;
     o:answers evidence:craftsperson.rust.put-gateways-at-effect-boundaries.2 ;
     o:required true ;
     o:found o:borneOut ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.1 ,
         measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.2 ,
         measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.3 ,
@@ -193,7 +144,7 @@ measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.2 a o
 
 measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.3 a o:Measure ;
     o:name "effectful modules" ;
-    o:value 32 .
+    o:value 25 .
 
 measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.4 a o:Measure ;
     o:name "trait implementations" ;
@@ -202,15 +153,15 @@ measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.4 a o
 observation:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers a o:Observation ;
     o:of intent:craftsperson.rust.use-purpose-specific-test-layers ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:64bb3256d04781dc9c1f2983765fc89851e5556de988a9ba725a08f15d5dd17d" ;
     o:answers evidence:craftsperson.rust.use-purpose-specific-test-layers.2 ;
     o:required true ;
     o:found o:borneOut ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 ,
         measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 ,
         measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 .
@@ -221,7 +172,7 @@ measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 a o:
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 a o:Measure ;
     o:name "inline unit modules" ;
-    o:value 127 .
+    o:value 126 .
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:Measure ;
     o:name "integration test files" ;
@@ -230,16 +181,16 @@ measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:
 observation:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors a o:Observation ;
     o:of intent:craftsperson.rust.use-results-for-recoverable-library-errors ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:eaaa908cdfe690c21981e9ab61c24e83356b3cc32bae9951e416e9e15e4faf36" ;
     o:answers evidence:craftsperson.rust.use-results-for-recoverable-library-errors.2 ;
     o:required true ;
     o:found o:notBorneOut ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
-    o:note "246 unwrap/expect outside test code. 2 panicking macro(s) outside test code." ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
+    o:note "19 unwrap/expect outside test code. 1 panicking macro(s) outside test code." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 ,
         measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 ,
         measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 ;
@@ -262,247 +213,19 @@ observation:context-mixer2.craftsperson.rust.use-results-for-recoverable-library
         finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.17 ,
         finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.18 ,
         finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.19 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.20 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.21 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.22 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.23 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.24 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.25 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.26 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.27 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.28 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.29 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.30 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.31 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.32 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.33 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.34 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.35 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.36 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.37 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.38 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.39 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.40 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.41 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.42 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.43 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.44 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.45 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.46 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.47 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.48 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.49 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.50 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.51 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.52 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.53 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.54 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.55 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.56 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.57 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.58 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.59 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.60 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.61 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.62 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.63 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.64 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.65 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.66 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.67 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.68 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.69 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.70 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.71 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.72 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.73 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.74 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.75 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.76 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.77 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.78 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.79 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.80 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.81 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.82 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.83 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.84 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.85 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.86 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.87 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.88 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.89 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.90 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.91 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.92 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.93 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.94 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.95 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.96 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.97 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.98 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.99 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.100 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.101 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.102 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.103 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.104 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.105 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.106 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.107 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.108 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.109 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.110 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.111 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.112 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.113 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.114 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.115 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.116 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.117 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.118 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.119 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.120 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.121 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.122 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.123 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.124 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.125 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.126 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.127 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.128 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.129 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.130 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.131 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.132 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.133 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.134 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.135 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.136 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.137 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.138 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.139 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.140 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.141 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.142 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.143 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.144 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.145 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.146 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.147 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.148 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.149 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.150 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.151 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.152 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.153 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.154 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.155 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.156 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.157 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.158 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.159 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.160 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.161 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.162 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.163 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.164 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.165 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.166 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.167 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.168 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.169 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.170 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.171 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.172 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.173 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.174 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.175 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.176 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.177 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.178 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.179 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.180 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.181 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.182 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.183 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.184 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.185 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.186 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.187 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.188 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.189 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.190 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.191 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.192 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.193 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.194 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.195 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.196 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.197 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.198 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.199 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.200 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.201 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.202 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.203 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.204 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.205 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.206 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.207 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.208 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.209 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.210 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.211 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.212 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.213 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.214 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.215 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.216 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.217 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.218 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.219 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.220 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.221 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.222 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.223 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.224 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.225 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.226 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.227 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.228 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.229 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.230 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.231 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.232 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.233 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.234 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.235 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.236 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.237 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.238 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.239 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.240 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.241 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.242 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.243 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.244 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.245 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.246 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.247 ,
-        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.248 .
+        finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.20 .
 
 measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 a o:Measure ;
     o:name "panicking macros in production" ;
-    o:value 2 .
+    o:value 1 .
 
 measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 a o:Measure ;
     o:name "public fallible functions" ;
-    o:value 200 .
+    o:value 199 .
 
 measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.3 a o:Measure ;
     o:name "unwrap or expect in production" ;
-    o:value 246 .
+    o:value 19 .
 
 finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 a o:Finding ;
     o:kind "unwrap or expect in production" ;
@@ -584,1428 +307,59 @@ finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-err
 
 finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.14 a o:Finding ;
     o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,scope).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 21 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.15 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_dir(skill_dir,&t.fs).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 28 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.16 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::mutate(InstallScope::Global,&t.fs,&pv,|l|{l.packages.insert(skill.to_string(),entry);}).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 42 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.17 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::mutate(InstallScope::Global,&t.fs,&t.paths,|lock|{lock.packages.insert(\"ok\".to_string(),make_lock_entry_with_checksum(ArtifactKind::Skill,Some(\"1.0.0\"),\"home\",\"ok\",&cs),);lock.packages.insert(\"edited\".to_string(),make_lock_entry_with_checksum(ArtifactKind::Skill,Some(\"1.0.0\"),\"home\",\"edited\",\"sha256:stale\",),);}).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 129 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.18 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 131 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.19 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "build_locations(&ctx,&[InstallScope::Global],&crate::platform::Platform::ALL).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 165 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.20 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "locations.get(&shared).expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 170 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.21 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 192 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.22 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"my-skill\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 193 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.23 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 214 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.24 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"vis-theory\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 215 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.25 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&cfg,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 237 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.26 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 239 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.27 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&cfg,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 257 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.28 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 259 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.29 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"stock-skill\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 260 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.30 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&cfg,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 277 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.31 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 279 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.32 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 298 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.33 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"my-private\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 299 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.34 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 311 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.35 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"mine\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 312 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.36 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 322 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.37 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"loose\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 323 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.38 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 336 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.39 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"tracked\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 337 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.40 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 355 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.41 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"drifted\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 356 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.42 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 373 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.43 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.missing.iter().find(|m|m.name==\"ghost\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 379 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.44 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 393 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.45 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 417 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.46 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"skew\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 418 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.47 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 434 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.48 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.require_installed_artifact_path(ArtifactKind::Agent,name,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 455 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.49 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&path,ArtifactKind::Agent,&t.fs).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 457 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.50 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::mutate(InstallScope::Global,&t.fs,&pv,|l|{l.packages.insert(name.to_string(),entry);}).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 463 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.51 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 479 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.52 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"reviewer\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 480 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.53 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"reviewer\"&&r.platforms.contains(&Platform::Codex)).expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 488 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.54 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 502 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.55 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"reviewer\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 503 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.56 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"reviewer\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 517 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.57 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 528 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.58 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"reviewer\"&&r.platforms.contains(&Platform::Codex)).expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 539 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.59 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.rows.iter().find(|r|r.name==\"reviewer\"&&r.platforms.contains(&Platform::Claude)).expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 546 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.60 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 568 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.61 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 585 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.62 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 598 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.63 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 611 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.64 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 624 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.65 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 630 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.66 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::install::install_many(&[\"my-agent\".to_string()],ArtifactKind::Agent,InstallScope::Global,Force::No,&[Platform::Claude,Platform::Codex],&t.ctx(),).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 657 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.67 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 661 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.68 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "report.artifacts.iter().find(|a|a.name==\"my-agent\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 662 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.69 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 787 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.70 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 799 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.71 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "arts[0].source.as_deref().expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1002 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.72 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pi_lock.packages.get_mut(\"shared\").unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1168 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.73 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1199 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.74 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "missing.iter().find(|r|r.name==\"ghost\").expect" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1204 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.75 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1221 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.76 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::mutate(InstallScope::Global,&t.fs,&t.paths,|l|{l.packages.insert(\"here\".to_string(),make_lock_entry_with_checksum(ArtifactKind::Skill,Some(\"1.0.0\"),\"home\",\"here\",&cs),);l.packages.insert(\"gone\".to_string(),make_lock_entry_with_checksum(ArtifactKind::Skill,Some(\"1.0.0\"),\"home\",\"gone\",\"sha256:whatever\",),);}).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1255 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.77 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1258 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.78 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1273 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.79 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.require_installed_artifact_path(ArtifactKind::Agent,\"reviewer\",InstallScope::Global).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1288 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.80 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "config::mutate_sets(InstallScope::Global,&t.fs,&t.paths,|sets|->crate::error::Result<()>{sets.sets.insert(name.to_string(),SetDef{description:None,state,members,},);Ok(())},).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1328 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.81 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1344 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.82 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1363 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.83 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1381 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.84 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "survey(SurveyScope::GlobalOnly,&t.ctx()).unwrap" ;
-    o:path "cmx/src/doctor/tests.rs" ;
-    o:line 1401 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.85 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "plan_install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,&found,&paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 156 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.86 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "plan_install(\"my-skill\",ArtifactKind::Skill,InstallScope::Local,&found,&paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 174 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.87 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "plan_install(\"legacy\",ArtifactKind::Agent,InstallScope::Global,&found,&paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 194 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.88 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_many(&[\"alpha\".to_string(),\"beta\".to_string(),\"missing\".to_string(),],ArtifactKind::Skill,InstallScope::Global,Force::No,&[Platform::Claude],&ctx,).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 221 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.89 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&config,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 250 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.90 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 345 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.91 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 368 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.92 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 385 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.93 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 390 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.94 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 406 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.95 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Global,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 408 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.96 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lock.packages.get(\"my-agent\").expect" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 409 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.97 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "\"2024-06-01T12:00:00Z\".parse().unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 421 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.98 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 426 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.99 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Global,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 428 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.100 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lock.packages.get(\"my-agent\").unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 429 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.101 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 441 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.102 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 447 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.103 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.write(&installed_path,\"modifiedcontentthatdiffersfromsource\").unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 450 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.104 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 467 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.105 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 473 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.106 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.write(&installed_path,\"modifiedcontent\").unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 475 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.107 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 552 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.108 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 565 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.109 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Global,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 567 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.110 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lock.packages.get(\"my-agent\").unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 568 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.111 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Global,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 576 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.112 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 590 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.113 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 605 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.114 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 607 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.115 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "result.err().unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 620 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.116 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Global,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 638 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.117 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 662 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.118 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 689 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.119 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 707 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.120 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 712 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.121 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Local,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 729 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.122 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Local).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 734 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.123 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 751 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.124 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 756 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.125 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 774 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.126 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Agent,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 779 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.127 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_all(ArtifactKind::Agent,InstallScope::Global,Force::No,&[Platform::Claude],&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 808 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.128 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_all(ArtifactKind::Agent,InstallScope::Global,Force::No,&[Platform::Claude],&ctx,).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 818 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.129 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_all(ArtifactKind::Agent,InstallScope::Global,Force::No,&[Platform::Claude],&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 835 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.130 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_all(ArtifactKind::Agent,InstallScope::Global,Force::No,&[Platform::Claude],&ctx,).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 850 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.131 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"cmx\",ArtifactKind::Skill,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 867 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.132 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"cmx\",ArtifactKind::Skill,Force::Yes,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 869 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.133 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"focus-skill\",ArtifactKind::Skill,InstallScope::Global,Force::No,&claude).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 888 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.134 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"focus-skill\",ArtifactKind::Skill,InstallScope::Global,Force::No,&codex).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 891 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.135 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"focus-skill\",ArtifactKind::Skill,Force::Yes,&claude).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 902 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.136 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"focus-skill\",ArtifactKind::Skill,InstallScope::Global,Force::No,&claude).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 920 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.137 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"focus-skill\",ArtifactKind::Skill,Force::No,&claude).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 926 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.138 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"cmx\",ArtifactKind::Skill,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 936 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.139 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update_all(ArtifactKind::Skill,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 943 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.140 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 960 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.141 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&source_path,ArtifactKind::Agent,&t.fs).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 966 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.142 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update_all(ArtifactKind::Agent,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 984 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.143 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1002 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.144 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.read_to_string(&dest).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1011 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.145 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1029 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.146 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-skill\",ArtifactKind::Skill,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1066 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.147 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Skill,InstallScope::Local).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1107 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.148 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-skill\",ArtifactKind::Skill,InstallScope::Local,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1140 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.149 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "resolve_targets(Some(Platform::Codex),ArtifactKind::Skill,InstallScope::Global,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1154 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.150 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "resolve_targets(None,ArtifactKind::Skill,InstallScope::Global,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1162 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.151 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "resolve_targets(None,ArtifactKind::Skill,InstallScope::Global,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1185 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.152 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_many(&[\"shared-skill\".to_string()],ArtifactKind::Skill,InstallScope::Global,Force::No,&[Platform::Claude,Platform::Codex],&ctx,).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1208 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.153 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1219 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.154 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&cfg,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1232 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.155 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "resolve_targets(None,ArtifactKind::Skill,InstallScope::Global,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1235 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.156 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&cfg,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1252 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.157 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "resolve_targets(None,ArtifactKind::Agent,InstallScope::Global,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1255 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.158 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-skill\",ArtifactKind::Skill,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1276 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.159 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1283 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.160 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&skill_dir,ArtifactKind::Skill,&t.fs).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1286 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.161 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(name,ArtifactKind::Skill,InstallScope::Global,Force::No,&t.ctx()).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1325 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.162 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.installed_artifact_path(ArtifactKind::Skill,name,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1330 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.163 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.remove_file(Path::new(&format!(\"/src/{name}/scripts/package.json\"))).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1338 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.164 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.remove_file(Path::new(&format!(\"/src/{name}/scripts/package-lock.json\"))).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1340 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.165 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(name,ArtifactKind::Skill,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1355 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.166 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&installed,ArtifactKind::Skill,&t.fs).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1366 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.167 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(Path::new(&format!(\"/src/{name}\")),ArtifactKind::Skill,&t.fs,).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1372 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.168 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Global,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1373 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.169 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lock.packages.get(name).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1374 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.170 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "local_modification::for_artifact(name,ArtifactKind::Skill,InstallScope::Global,Some(entry),&ctx,).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1385 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.171 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.installed_artifact_path(ArtifactKind::Skill,\"my-skill\",InstallScope::Global).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1420 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.172 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-skill\",ArtifactKind::Skill,InstallScope::Global,Force::No,&t.ctx()).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1424 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.173 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(name,ArtifactKind::Skill,InstallScope::Local,Force::No,&t.ctx().with_paths(&pv),).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1443 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.174 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.with_platform(Platform::Codex).installed_artifact_path(ArtifactKind::Skill,name,InstallScope::Local).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1449 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.175 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.with_platform(Platform::Hermes).installed_artifact_path(ArtifactKind::Skill,name,InstallScope::Local).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1454 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.176 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Local,&t.fs,&pv).unwrap().packages.get(name).cloned().unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1472 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.177 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "lockfile::load(InstallScope::Local,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1468 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.178 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.paths.with_platform(Platform::Codex).installed_artifact_path(ArtifactKind::Skill,name,InstallScope::Local).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1480 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.179 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&dir,ArtifactKind::Skill,&t.fs).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1481 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.180 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"shared-skill\",ArtifactKind::Skill,Force::No,&codex).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1492 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.181 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"shared-skill\",ArtifactKind::Skill,Force::No,&t.ctx().with_paths(&codex_paths),).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1533 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.182 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"shared-skill\",ArtifactKind::Skill,Force::No,&t.ctx().with_paths(&codex_paths),).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1580 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.183 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install_many(&[\"shared-skill\".to_string()],ArtifactKind::Skill,InstallScope::Local,Force::No,&[Platform::Codex,Platform::Hermes],&t.ctx(),).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1604 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.184 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"uv-python-craftsperson\",ArtifactKind::Agent,InstallScope::Global,Force::No,&t.ctx(),).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1623 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.185 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1651 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.186 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "update(\"my-agent\",ArtifactKind::Agent,Force::No,&ctx).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1659 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.187 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.read_to_string(Path::new(\"/home/testuser/.codex/agents/my-agent.toml\")).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1664 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.188 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "plan_install(\"my-agent\",ArtifactKind::Agent,InstallScope::Global,&found,&paths).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1673 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.189 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "install(\"reviewer\",ArtifactKind::Agent,InstallScope::Local,Force::No,&t.ctx()).unwrap" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1691 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.190 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 11 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.191 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap().packages.get(name).cloned().expect" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 43 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.192 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 39 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.193 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,None,RunMode::Apply,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 54 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.194 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.installed_artifact_path(ArtifactKind::Skill,\"pf\",InstallScope::Global).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 69 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.195 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&installed,ArtifactKind::Skill,&t.fs).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 70 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.196 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,None,RunMode::Apply,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 83 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.197 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,None,RunMode::Plan,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 86 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.198 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,None,RunMode::Plan,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 98 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.199 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 120 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.200 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,None,RunMode::Plan,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 127 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.201 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "r.file_changes.iter().find(|c|c.path==\"SKILL.md\").expect" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 129 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.202 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,Some(Platform::Claude),RunMode::Apply,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 151 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.203 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.installed_artifact_path(ArtifactKind::Skill,\"pf\",InstallScope::Global).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 180 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.204 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::checksum::checksum_artifact(&codex_path,ArtifactKind::Skill,&t.fs).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 182 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.205 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,None,RunMode::Apply,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 189 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.206 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "config::save_config(&config,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 257 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.207 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "promote(\"pf\",ArtifactKind::Skill,Some(Platform::Claude),RunMode::Apply,&t.ctx()).unwrap" ;
-    o:path "cmx/src/promote/tests.rs" ;
-    o:line 261 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.208 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
     o:value "candidates.into_iter().next().expect" ;
     o:path "cmx/src/sets/members.rs" ;
     o:line 124 .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.209 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 17 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.210 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 26 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.211 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 35 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.212 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "t.fs.read_to_string(&dir.join(name).join(\"SKILL.md\")).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 36 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.213 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&config,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 46 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.214 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::config::save_config(&config,&t.fs,&t.paths).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 54 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.215 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"mailctl\",ArtifactKind::Skill,InstallScope::Global,None,RunMode::Apply,&t.ctx(),).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 87 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.216 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"s\",ArtifactKind::Skill,InstallScope::Global,Some(Platform::Claude),RunMode::Apply,&t.ctx(),).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 110 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.217 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"s\",ArtifactKind::Skill,InstallScope::Global,Some(Platform::Claude),RunMode::Apply,&t.ctx(),).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 134 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.218 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"mailctl\",ArtifactKind::Skill,InstallScope::Global,None,RunMode::Plan,&t.ctx(),).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 206 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.219 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"s\",ArtifactKind::Skill,InstallScope::Global,None,RunMode::Plan,&t.ctx()).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 220 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.220 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"s\",ArtifactKind::Skill,InstallScope::Global,None,RunMode::Plan,&t.ctx()).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 232 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.221 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 246 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.222 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "codex.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 251 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.223 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(\"s\",ArtifactKind::Skill,InstallScope::Global,Some(Platform::Claude),RunMode::Plan,&t.ctx(),).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 262 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.224 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "r.targets[0].file_changes.iter().find(|c|c.path==\"SKILL.md\").expect" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 268 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.225 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::load(InstallScope::Global,&t.fs,&pv).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 321 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.226 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "sync(name,ArtifactKind::Skill,InstallScope::Global,None,RunMode::Apply,&t.ctx()).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 327 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.227 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "pv.install_dir(ArtifactKind::Skill,InstallScope::Local).unwrap" ;
-    o:path "cmx/src/sync/tests.rs" ;
-    o:line 381 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.228 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "\"2026-07-05T12:00:00Z\".parse().expect" ;
-    o:path "cmx-core/src/conformance.rs" ;
-    o:line 143 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.229 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "paths.with_platform(Platform::Claude).require_install_dir(ArtifactKind::Skill,scope).expect" ;
-    o:path "cmx-core/src/conformance.rs" ;
-    o:line 235 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.230 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "path.strip_prefix(Path::new(\"/\")).expect" ;
-    o:path "cmx-core/src/conformance.rs" ;
-    o:line 308 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.231 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "platform.install_subpath(ArtifactKind::Skill,scope).expect" ;
-    o:path "cmx-core/src/conformance.rs" ;
-    o:line 935 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.232 a o:Finding ;
+finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.15 a o:Finding ;
     o:kind "unwrap or expect in production" ;
     o:value "file_path.file_name().expect" ;
     o:path "cmx-core/src/gateway/fakes.rs" ;
     o:line 254 .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.233 a o:Finding ;
+finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.16 a o:Finding ;
     o:kind "unwrap or expect in production" ;
     o:value "dir_path.file_name().expect" ;
     o:path "cmx-core/src/gateway/fakes.rs" ;
     o:line 275 .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.234 a o:Finding ;
+finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.17 a o:Finding ;
     o:kind "unwrap or expect in production" ;
     o:value "self.calls.lock().unwrap" ;
     o:path "cmx-core/src/gateway/fakes.rs" ;
     o:line 400 .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.235 a o:Finding ;
+finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.18 a o:Finding ;
     o:kind "unwrap or expect in production" ;
     o:value "self.calls.lock().unwrap" ;
     o:path "cmx-core/src/gateway/fakes.rs" ;
     o:line 405 .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.236 a o:Finding ;
+finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.19 a o:Finding ;
     o:kind "unwrap or expect in production" ;
     o:value "self.calls.lock().unwrap" ;
     o:path "cmx-core/src/gateway/fakes.rs" ;
     o:line 417 .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.237 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "claude_paths.install_dir(ArtifactKind::Skill,InstallScope::Global).unwrap" ;
-    o:path "cmx-core/src/skill_install/test_support.rs" ;
-    o:line 49 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.238 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "installer(bundled_version).plan(&skill,Scope::Global,force,&ctx).unwrap" ;
-    o:path "cmx-core/src/skill_install/test_support.rs" ;
-    o:line 72 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.239 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "crate::lockfile::save(&lock,scope,fs,paths).unwrap" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 148 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.240 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_string_pretty(&sources).unwrap" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 175 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.241 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_string_pretty(&sources).unwrap" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 204 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.242 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "paths.installed_artifact_path(crate::types::ArtifactKind::Agent,name,scope).expect" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 278 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.243 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "paths.installed_artifact_path(crate::types::ArtifactKind::Skill,name,scope).expect" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 292 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.244 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_string_pretty(&sources).unwrap" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 348 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.245 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_string_pretty(&sources).unwrap" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 365 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.246 a o:Finding ;
-    o:kind "unwrap or expect in production" ;
-    o:value "serde_json::to_string_pretty(&sources).unwrap" ;
-    o:path "cmx-core/src/test_support.rs" ;
-    o:line 378 .
-
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.247 a o:Finding ;
+finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.20 a o:Finding ;
     o:kind "panicking macro in production" ;
     o:value "unreachable" ;
     o:path "cmx/src/diff/structural.rs" ;
     o:line 207 ;
     o:detail "arguments: \"name came from the union of both sides\"" .
 
-finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.248 a o:Finding ;
-    o:kind "panicking macro in production" ;
-    o:value "panic" ;
-    o:path "cmx/src/install/tests.rs" ;
-    o:line 1103 ;
-    o:detail "arguments: \"{platform} skill install should succeed: {e}\"" .
-
 observation:context-mixer2.craftsperson.rust.use-structured-tracing a o:Observation ;
     o:of intent:craftsperson.rust.use-structured-tracing ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "de86d9f78b2414c69b2e71fc25532a7ebeed9280" ;
-    o:nextAfterAtlasRevision "b2505631fa43ebebe48a3ce05745d574f510518d" ;
-    o:atlasTreeFingerprint "sha256:edcc5bccb34f7c7519996a80aaed78de2a08de181d7839cbfca3362ffee61940" ;
+    o:atRevision "ee88f580a8050533898450992f708825275c704e" ;
+    o:atAtlasRevision "6b2ab0c9cf0518cd2f2112f041759c13e12c4d62" ;
+    o:intentFingerprint "sha256:2e5c3e79bf1655591eff3f24719d054911af949b8ce8f89c03a4b6879eadf8a6" ;
     o:answers evidence:craftsperson.rust.use-structured-tracing.2 ;
     o:required true ;
     o:found o:notBorneOut ;
-    o:observedBy agent:cmv ;
+    o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-08T16:55:03Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-12T13:39:34Z"^^xsd:dateTime ;
     o:note "the tracing ecosystem is not used. 88 print macro(s) in production code." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-structured-tracing.1 ,
         measure:context-mixer2.craftsperson.rust.use-structured-tracing.2 ,

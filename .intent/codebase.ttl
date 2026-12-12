@@ -15,6 +15,9 @@ codebase:context-mixer2 a i:Codebase ;
     dcterms:title "Context Mixer" ;
     dcterms:description "A package manager for curated agentic context (agents and skills), with the cmx, cmf and cmv command-line tools." .
 
+agent:assay a prov:SoftwareAgent ;
+    rdfs:label "assay 0.1.0" .
+
 agent:cmv a prov:SoftwareAgent ;
     rdfs:label "cmv 3.4.0" .
 
