@@ -2,11 +2,16 @@
 
 ## Purpose
 
-Context Mixer manages the lifecycle of curated agentic context — portable agent definitions and composable skills — across AI coding assistants. It ships as three complementary CLIs:
+Context Mixer manages the lifecycle of curated agentic context — portable agent definitions and composable skills — across AI coding assistants. It is a package manager for that context, and nothing else:
 
-- **cmx** — the consumer tool: a package manager that installs, versions, updates, and reconciles agents and skills across platforms.
+- **cmx** — installs, versions, updates, and reconciles agents and skills across platforms.
+
+Two more CLIs ship from this repository for now and are on their way out of it. They deal with engineering intents, which now belong to [Alloy](https://github.com/svetzal/alloy):
+
 - **cmf** (Context Mixer Forge) — the materializer: it reads an externally maintained intent atlas — the ecosystems it supports and their sensors, structured intent records in and around those ecosystems, and the validators beside them — selects and assembles a profile-specific slice for the project's ecosystems, installs the resulting agent or skill through cmx-core, and records what it composed.
 - **cmv** (Context Mixer Verify) — the verifier: it checks, deterministically, that a repository holds the intents cmf compiled for it, by running each intent's codified validator from the atlas at the pinned revision.
+
+cmf and cmv get fixes but no new features here. They stay until Alloy does their work, and then this repository drops them together with the `intent-atlas` crate, the `reference-atlas` corpus and their benchmarks.
 
 The project rests on two pillars of equal weight:
 
@@ -15,20 +20,19 @@ The project rests on two pillars of equal weight:
 
 ## Goals
 
-- Provide three focused CLIs — cmx to consume and manage artifacts, cmf to materialize intents into installed guidance, cmv to verify that a repository holds them
+- Provide one focused CLI, cmx, to consume and manage artifacts
 - Install, update, and track agents and skills across Claude Code, GitHub Copilot, Cursor, Windsurf, Gemini CLI, opencode, Codex CLI, Pi, Crush, Amp, Zed, OpenHands, Hermes, and Devin
 - Support both global (user-wide) and local (project-scoped) installation with lock file tracking
 - Enable plugin marketplaces as git repositories with a standard manifest format
 - Track artifact integrity via SHA-256 checksums and optional semver versioning
 - Surface outdated, untracked, deprecated, and diverged artifacts clearly
 - Provide a tool-neutral canonical home for hand-authored private artifacts, with a full reconciliation lifecycle: a system-wide survey (`doctor`) that diagnoses a disorganized installation, adoption of orphaned artifacts, promotion of in-place edits back to the canonical copy, and synchronization of copies that have diverged across platforms — so a curated set survives both day-to-day assistant edits and migrating between coding assistants
-- Support explainable, context-budgeted materialization of structured intents into agent and skill delivery surfaces
-- Verify, from source alone, that a repository holds the intents its guidance was compiled from
-- Define and evolve the atlas contract with a small owned reference corpus and conformance tests
+- Keep cmf and cmv working, unchanged in purpose, until Alloy replaces them
 - Offer LLM-powered diff analysis for understanding changes between installed and source versions
 
 ## Non-Goals
 
+- Holding, compiling or checking engineering intents. That is Alloy's work. cmx installs the agents and skills that come out of it like any others, and knows nothing about how they were made
 - Deriving guidance from a repository's existing structure or code (that is what hone does). cmf compiles explicitly authored intent records; it does not infer policy from a codebase
 - Running a live guidance-selection harness. cmf may produce data and artifacts for dynamic harnesses, but session-time sensing, injection, leasing, and retraction belong to the harness
 - Operating or maintaining external production intent atlases. Their records, profiles, sensors and validators have separate owners. cmf and cmv consume every atlas read-only
