@@ -32,10 +32,8 @@ The `.claude-plugin/plugin.json` file identifies the directory as a plugin:
 }
 ```
 
-Plugin scaffolding, validation, marketplace generation, and manifest
-projection are outside cmf. cmf materializes structured intents and installs
-the resulting artifact directly through cmx-core; use the repository's chosen
-publishing workflow when a distributable plugin is actually required.
+`cmx` reads plugins; it does not create, validate or publish them. Write these
+files by hand, or use your repository's own publishing workflow.
 
 ## Plugin categories
 

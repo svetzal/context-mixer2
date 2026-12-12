@@ -1,5 +1,4 @@
-//! Serde types for plugin.json and marketplace.json (single source of
-//! truth lifted from cmf).
+//! Serde types for plugin.json and marketplace.json.
 
 use serde::{Deserialize, Serialize};
 

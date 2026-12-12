@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 #
-# install.sh — install cmx, cmf, and cmv locally from this checkout via `cargo install`.
+# install.sh — install cmx locally from this checkout via `cargo install`.
 #
 # cmx is installed WITH the `llm` feature so LLM-backed commands (`cmx skill
 # info` summaries, `cmx diff`) work; it pulls tokio + mojentic and needs the
 # configured gateway's credentials (e.g. OPENAI_API_KEY) at runtime.
-# cmf stays lean (default features); cmv has no features at all.
 #
 # Run from a checkout at the version you want installed (the tagged commit, or
-# `main` at the same version). `--force` overwrites previously installed binaries.
+# `main` at the same version). `--force` overwrites the previously installed binary.
 
 set -euo pipefail
 
@@ -18,12 +17,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "Installing cmx (with llm feature)..."
 cargo install --path "$SCRIPT_DIR/cmx" --features llm --force
-
-echo "Installing cmf (lean)..."
-cargo install --path "$SCRIPT_DIR/cmf" --force
-
-echo "Installing cmv (lean)..."
-cargo install --path "$SCRIPT_DIR/cmv" --force
 
 ZSH_COMPLETION_DIR="${CMX_ZSH_COMPLETION_DIR:-$HOME/.zfunc}"
 ZSH_COMPLETION_PATH="$ZSH_COMPLETION_DIR/_cmx"
@@ -45,5 +38,3 @@ fi
 echo
 echo "Installed:"
 cmx --version
-cmf --version
-cmv --version

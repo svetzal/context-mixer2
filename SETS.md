@@ -54,7 +54,7 @@ regardless of which plugin or source they came from.
    `deactivate` uninstalls them and retains the set definition. There is no
    on-disk "parking" area.
 3. **Local state only.** Sets are personal machine/project state. No publishing
-   surface, no `cmf` authoring. The schema is kept clean enough that a future
+   surface. The schema is kept clean enough that a future
    publish path *could* be added, but that is explicitly out of scope.
 
 ### Why uninstall (not park) dissolves the update-cadence concern

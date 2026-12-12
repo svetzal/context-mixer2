@@ -324,7 +324,7 @@ distinctive strengths, abstraction friction).
   (`install_subpath`, `supports`, `agent_extension`, `transforms_agent_to_toml`,
   `slug`, `manifest_dir`, `targets`).
 - `cmx-core/src/agent.rs` — markdown → Codex TOML transform (pure functional
-  core, shared by cmx and cmf).
+  core).
 - `cmx/src/paths.rs` — `ConfigPaths::install_dir`, `installed_artifact_path`
   (platform-aware filename), `ensure_supports`.
 - `book/src/reference/platforms.md` — user-facing platform path & lockfile tables.

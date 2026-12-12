@@ -1,11 +1,27 @@
 # Changelog
 
-All notable changes to cmx, cmf, and cmv will be documented in this file.
+All notable changes to Context Mixer will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Removed
+
+- **Breaking:** `cmf` and `cmv` are gone. Context Mixer is a package manager
+  only, and `cmx` is its one command. [Alloy](https://github.com/svetzal/alloy)
+  has the replacements: `smelt` writes guidance for coding agents from intents,
+  and `assay` checks code against intents. If you still need the old commands,
+  release 3.4.1 is the last one that has them, and it stays available.
+  - With Homebrew, `brew upgrade cmx` removes the two commands.
+  - If you used `install.sh` or `cargo install`, run `cargo uninstall cmf cmv`.
+  - If you unpacked a release archive, delete the two files.
+  - Agents and skills that you installed with `cmf` stay installed, and `cmx`
+    lists, surveys and uninstalls them as before.
+- The release archives hold only `cmx`.
+- The `intent-atlas` crate, the reference atlas and the `cmf` benchmarks, which
+  were never published, left the repository with them.
 
 ## [3.4.1] - 2026-12-12
 

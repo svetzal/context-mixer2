@@ -44,31 +44,9 @@ jobs:
       - name: Tests (all features)
         run: cargo test --all-features
 
-      - name: Real-binary reference atlas adoption loop
-        run: |
-          cargo build -p cmf -p cmv
-          cargo test -p cmf --test atlas_validation
-          cargo test -p cmf --test multi_profile
-          cargo test -p cmv --test project_adoption
-          cargo test -p cmv --test multi_profile
-          cargo test -p cmv --test manifest_compatibility
-
-      - name: Independent-pin real-binary lifecycle
-        run: |
-          proof_dir=$(mktemp -d)
-          python3 scripts/multi_profile_probe.py . "$proof_dir" prepare
-          set +e
-          python3 scripts/multi_profile_probe.py . "$proof_dir" rejecting > "$proof_dir/rejecting.log"
-          rejection_code=$?
-          set -e
-          test "$rejection_code" -eq 1
-          grep -q 'rejecting artifact-attributed JSON and human reports confirmed' "$proof_dir/rejecting.log"
-          python3 scripts/multi_profile_probe.py . "$proof_dir" corrected
-
       - name: Docs (workspace, all features)
-        # cmx-core denies missing_docs (see cmx-core/Cargo.toml); cmx/cmf still
-        # warn on missing per-item docs, so this step doesn't use -D warnings
-        # workspace-wide yet — see AGENTS.md
+        # Warnings are not errors here. The next step makes them errors for
+        # cmx-core, the published library.
         run: cargo doc --no-deps --all-features --workspace
 
       - name: Docs (cmx-core, deny warnings)

@@ -20,7 +20,6 @@
 - [Bringing a System Under Control](./guide/under-control.md)
 - [Diffing with LLM Analysis](./guide/diffing.md)
 - [Configuration](./guide/configuration.md)
-- [Compiling and Verifying Intents](./guide/compiling-and-verifying.md)
 
 # Creating Artifacts
 
@@ -28,15 +27,12 @@
 - [Writing Skills](./creating/skills.md)
 - [Marketplace Structure](./creating/marketplace.md)
 - [Creating Plugins](./creating/plugins.md)
-- [Writing Intents](./creating/intents.md)
 - [Versioning](./creating/versioning.md)
 - [Deprecation](./creating/deprecation.md)
 
 # Reference
 
-- [cmx Command Reference](./reference/commands.md)
-- [cmf Command Reference](./reference/cmf-commands.md)
-- [cmv Command Reference](./reference/cmv-commands.md)
+- [Command Reference](./reference/commands.md)
 - [Frontmatter Reference](./reference/frontmatter.md)
 - [Lock File](./reference/lockfile.md)
 - [Platform Paths](./reference/platforms.md)
@@ -45,4 +41,3 @@
 
 - [Multi-Tool Platform Support](./design/multi-tool-platform-support.md)
 - [Canonical Home & Doctor](./design/canonical-home-and-doctor.md)
-- [Deterministic Verification of Intents](./design/deterministic-verification.md)

@@ -22,11 +22,8 @@ cargo test --all-features
 ```
 
 Note: `missing_docs` is a workspace-level `warn` that `-D warnings` turns into
-an error for every crate; `cmx-core` and `intent-atlas` are fully documented
-(`intent-atlas` additionally denies it at the crate root), and `cmx`/`cmf`/`cmv`
-are documented at the module level with per-item docs still being filled in,
-so this workspace-wide doc command may still fail on that backlog — track it as
-a follow-up, not a regression.
+an error for both crates, `cmx` and `cmx-core`. Every public item needs a doc
+comment.
 
 Additional recommended checks:
 
@@ -48,13 +45,12 @@ Trunk-based development: `main` is the only long-lived branch. All work lands on
 ## CI / Release
 
 Two GitHub Actions workflows: `ci.yml` (on push/PR) and `release.yml` (on
-pushing a `v*` tag). `release.yml` runs the quality gate, builds the cmx, cmf, and cmv
-binaries for three targets (macOS arm64/x64, Linux x64), creates a GitHub
+pushing a `v*` tag). `release.yml` runs the quality gate, builds the `cmx`
+binary for three targets (macOS arm64/x64, Linux x64), creates a GitHub
 Release with the archives, and **overwrites the Homebrew tap formula**
-(`svetzal/homebrew-tap`, `Formula/cmx.rb`, which installs all three) with the
-tag's version. `release.yml` itself publishes
-neither to crates.io nor npm — those are the `cmx-core` library channels (see
-"cmx-core & cmx-core-ts" below).
+(`svetzal/homebrew-tap`, `Formula/cmx.rb`) with the tag's version.
+`release.yml` itself publishes neither to crates.io nor npm — those are the
+`cmx-core` library channels (see "cmx-core & cmx-core-ts" below).
 
 Homebrew is the **distribution** channel for end users. This **development
 machine installs locally via `cargo install`**, not Homebrew — so after a
@@ -86,14 +82,14 @@ Releasing is three distinct steps:
      but flag/behavior changes to already-documented commands are not — update
      the matching table rows, grammar blocks, and worked examples by hand.
      **A release that changed the surface but not the book is not ready to tag.**
-   - Bump `version` in the root `Cargo.toml` (workspace version; `cmx`/`cmf`/`cmv`
-     inherit it via `version.workspace = true`). `cmx-core` versions
+   - Bump `version` in the root `Cargo.toml` (workspace version; `cmx`
+     inherits it via `version.workspace = true`). `cmx-core` versions
      independently on its own tag channel — do not touch it in a cmx-only
      release. **If cmx-core's source has changed since its last `cmx-core-v*`
      tag, do not cut a cmx-only release at all** — use the coordinated
      cmx-core release process below so the crate, its TS twin, and the CLI move
      together.
-   - Run a build so `Cargo.lock` picks up the new `cmx`/`cmf`/`cmv` versions.
+   - Run a build so `Cargo.lock` picks up the new `cmx` version.
    - Finalize `CHANGELOG.md` (date the new section, open a fresh
      `## [Unreleased]`).
 2. **Tag** (the publish trigger): create a **lightweight** tag `vX.Y.Z` (match
@@ -101,25 +97,21 @@ Releasing is three distinct steps:
    `release.yml`.
 3. **Local install** (this machine): once the release is published, install the
    same version locally via `cargo install`, release profile, from the workspace
-   member paths:
+   member path:
 
    ```bash
    cargo install --path cmx --features llm --force
-   cargo install --path cmf --force
-   cargo install --path cmv --force
    ```
 
    `cmx` is installed **with the `llm` feature** so the LLM-backed commands
    (`cmx skill info`'s summary, `cmx diff`) work locally; it pulls tokio +
    mojentic and needs the configured gateway's credentials (e.g.
-   `OPENAI_API_KEY`) in the environment at runtime. `cmf` stays **lean**
-   (default features, no `llm`). `cmv` has no features at all — it is
-   deterministic by construction and never talks to a model — so it is
-   installed lean too. Homebrew distribution remains lean for all three.
+   `OPENAI_API_KEY`) in the environment at runtime. The release archives, and so
+   Homebrew, are built with the `llm` feature too.
 
    Run from a checkout at the released version (the tagged commit, or `main` at
-   the same `version`). `--force` overwrites the previously installed binaries.
-   Verify with `cmx --version` / `cmf --version` / `cmv --version`.
+   the same `version`). `--force` overwrites the previously installed binary.
+   Verify with `cmx --version`.
 
 Conventions and gotchas:
 
@@ -132,7 +124,7 @@ Conventions and gotchas:
   processes.** From v3.3.0 until 3.3.1, CI and release runs died that way
   ("lost communication", or the 30-minute limit, with no log even for steps
   that passed; watchdogs and memory/task caps never fired). The cause was
-  cmv's timeout path shelling out to `kill -KILL -<pid>`: the `kill` first on
+  a timeout path, since removed, that shelled out to `kill -KILL -<pid>`: the `kill` first on
   `PATH` on ubuntu runners read `-6771` as `-6`, so once pids passed 10000 (the
   second test pass on a runner) a pid starting with 1 became
   `kill(-1, SIGKILL)` and took the runner agent with it. If the symptom comes
@@ -187,7 +179,7 @@ artifacts in one coordinated pass instead of a cmx-only `v*` release:
      minor, fixes → patch).
    - Add a dated entry to `cmx-core/CHANGELOG.md` (SPEC/fixture deltas, behavior
      fixes, refactors).
-   - Bump the workspace `version` (`cmx`/`cmf`) per its own semver and add the
+   - Bump the workspace `version` (`cmx`) per its own semver and add the
      matching `CHANGELOG.md` entry — a bare "picks up cmx-core X.Y.Z" is a valid
      patch when cmx has no other change. Reconcile `cmx/skill/SKILL.md` if the
      CLI surface moved (see the cmx release steps above).
@@ -201,11 +193,11 @@ artifacts in one coordinated pass instead of a cmx-only `v*` release:
    - `cmx-core-vA.B.C` → `publish-cmx-core.yml` → **crates.io** (the job guards
      that the tag matches `cmx-core/Cargo.toml`'s version).
    - `cmx-core-ts-vA.B.C` → `publish-cmx-core-ts.yml` → **npm** (OIDC).
-   - `vX.Y.Z` → `release.yml` → cmx/cmf/cmv binaries + Homebrew.
+   - `vX.Y.Z` → `release.yml` → cmx binaries + Homebrew.
 
    crates.io and npm publishes cannot be overwritten (only yanked) — treat these
    two pushes as irreversible and confirm the prep is right before pushing.
-3. **Local install** the new cmx/cmf/cmv exactly as in the cmx release steps
+3. **Local install** the new cmx exactly as in the cmx release steps
    above, and verify.
 
 If cmx-core has **not** changed since its last `cmx-core-v*` tag, skip all of
@@ -323,7 +315,7 @@ Types:
 
 - `cmx/src/error.rs` — `CliError` typed enum and `Result<T>` alias for all cmx command-core modules; transparent pass-through to `CmxError`; `Message(String)` escape hatch for runtime-built messages
 - `cmx/src/flags.rs` — intent-revealing flag enums (`Force`, `RunMode`, `Purge`, `Selection`, `SurveyScope`) that replace positional `bool` parameters at internal call sites; each carries a `from_flag(bool)` constructor used exactly once at the clap dispatch boundary, and the enum itself (not a bool unwrapped from it) is threaded through core function signatures. `cmx/tests/flag_boundary.rs` is the architectural guard that enforces this — it fails the build if `force`/`purge`/`apply`/`local`/`include_local` reappears as a bare `bool` function parameter outside `cmx/src/cli/` or a report struct field
-- `cmx/src/plugin_types.rs` — serde types for plugin.json and marketplace.json (single source of truth lifted from cmf)
+- `cmx/src/plugin_types.rs` — serde types for plugin.json and marketplace.json (the one place their shape is described)
 - `cmx/src/codex_agent.rs` — compatibility re-export of cmx-core's Markdown-to-Codex-TOML transform
 
 Re-exports from cmx-core:
@@ -356,12 +348,12 @@ Paths and persistence:
 - `cmx-core/src/replace.rs` — puts a new agent file or skill directory in place: `Replacements` stages it as a hidden sibling, swaps it in, and restores the previous copy unless committed. Every writer of installed or home copies in both crates goes through it
 - `cmx-core/src/json_file.rs` — generic JSON file load/save helpers
 - `cmx-core/src/fs_util.rs` — filesystem utility functions
-- `cmx-core/src/timestamp.rs` — `to_rfc3339`, the one on-disk timestamp format (`installed_at`, `last_updated`, `compiled_at`): UTC with a `+00:00` offset and 0/3/6/9 fractional digits, unchanged from the chrono-era output
+- `cmx-core/src/timestamp.rs` — `to_rfc3339`, the one on-disk timestamp format (`installed_at`, `last_updated`): UTC with a `+00:00` offset and 0/3/6/9 fractional digits, unchanged from the chrono-era output
 
 Artifact lifecycle:
 
 - `cmx-core/src/agent.rs` — tool-neutral Markdown-agent to Codex-TOML transformation
-- `cmx-core/src/artifact_install.rs` — generated agent/skill plan-and-apply API used by materializers such as cmf
+- `cmx-core/src/artifact_install.rs` — generated agent/skill plan-and-apply API for embedding tools
 - `cmx-core/src/frontmatter.rs` — YAML frontmatter parsing and version stamping (the shared behavior the conformance suite gates)
 - `cmx-core/src/skill_fs.rs` — skill filesystem helpers
 - `cmx-core/src/skill_install/mod.rs` — `SkillInstaller` struct and `new()`; declares submodules; re-exports all public types
@@ -402,112 +394,6 @@ TypeScript port additions mirror the Rust artifact API:
 
 - `cmx-core-ts/src/agent.ts` — Markdown-agent to Codex-TOML transformation
 - `cmx-core-ts/src/artifact-installer.ts` — generated agent/skill plan-and-apply API
-
-## intent-atlas — the shared reader of the intent atlas
-
-The intent atlas is the externally maintained knowledge base cmf composes from and cmv verifies against: the ecosystems it supports (declared, with how to recognize each, in `ecosystems.toml` at its root), the intent records placed in the directory hierarchy that names their ecosystem, the validators beside those records, and the profiles that name a slice of it for a delivery surface (see `CMV.md`, "Three responsibilities"). This crate is the one reader of the atlas's shape that cmf and cmv share — catalog scanning and the ecosystem qualifiers a key carries, profile loading, selection, the sensors, and the compile-manifest types — so cmv does not depend on cmf and neither binary duplicates the other's reading of it. It sits beside `cmx-core` rather than inside it because cmx has no use for it and cmx-core's TypeScript twin and lockstep release would make every atlas change pay for a port and a coordinated release for a consumer that does not exist; it stays `publish = false` until a second consumer appears. It is a library, so it denies `missing_docs` at the crate root.
-
-### intent-atlas Architecture
-
-- `intent-atlas/src/lib.rs` — crate root; states what the atlas is and exports `catalog`, `profile`, `selection`, `sensors`, and `manifest`
-- `intent-atlas/src/catalog.rs` — read-only recursive discovery, parsing, and schema validation of TOML intent records, including `static-check` validator evidence entries, plus the ecosystem qualifiers a record's catalog key carries (the segments between collection root and slug)
-- `intent-atlas/src/profile.rs` — materialization-profile schema (including `[select] ecosystems`), loading, and scope guards
-- `intent-atlas/src/selection.rs` — deterministic selection, ecosystem eligibility (a record is eligible when every key qualifier is a declared ecosystem; applied to category/tag selection, graph expansion, and explicit keys), graph expansion, and downward specialization expansion (when `prefer_specializations` holds and ecosystems are declared, pull every eligible record that `specializes` a selected one to a fixpoint before shadowed parents are removed; pulled records' own `follow` edges are not expanded); `select` runs those passes in that order and returns the selected key set with its traversal provenance
-- `intent-atlas/src/sensors.rs` — the atlas's ecosystem sensors, `ecosystems.toml` at its root: a table per ecosystem with `signatures` (predicate kinds `{ file }`, `{ file, contains }`, `{ glob }` — the extension point; an unrecognized predicate is a parse error naming the ecosystem and signature) and optional `implies`; `load` (`None` when the file is absent), `validate` against the scanned catalog (every declared name is a directory some record uses below `intents/`, every `implies` target is declared, and a declared nested ecosystem implies its parent), `load_validated` (the combination cmf and cmv call right after `catalog::scan`), `detect` (any signature holds → detected, `implies` added transitively, sorted and deduplicated; pure over the `Filesystem` gateway, reading only the project root), `Detection` (keeps "the atlas declares no sensors" apart from "nothing was detected"), and `undetected` (declared minus detected — the one comparison behind cmf's mismatch warning and cmv's `profile_mismatch`)
-- `intent-atlas/src/manifest.rs` — the compile manifest, cmf's second output artifact: records which intent records were composed into a delivered artifact (profile, artifact checksum, per-record checksums, atlas path/source/revision) so a verifier can hold the project to exactly those intents; built and written by cmf (`cmf assemble --manifest <path>`, and `cmf install --local --apply` to `.context-mixer/cmf-manifest.json`), read by cmv
-
-## cmf — Context Mixer Forge
-
-Read-only materializer for an externally maintained TOML intent atlas, read through `intent-atlas`.
-
-### cmf Architecture
-
-- `cmf/src/main.rs` — binary entry point; reads the atlas (catalog, then its sensors validated against that catalog), assembles, previews, and applies installs through cmx-core; at `install --local` (preview and apply) senses the current directory's ecosystems and prints the `warning: profile <id> targets <a, b> but this project shows <c, d>` line `mismatch` decides on; `status` prints `Sensors: N ecosystems` (or `none declared`)
-- `cmf/src/lib.rs` — crate root; exports `assembly`, `cli`, `mismatch`, and `validate`, and re-exports `intent_atlas::{catalog, profile, manifest, sensors}` so cmf's own `cmf::catalog::…` paths keep resolving (cmv must not use these re-exports)
-- `cmf/src/cli.rs` — clap grammar for `assemble`, `install`, `status`, and `validate`
-- `cmf/src/validate.rs` — read-only whole-atlas validation; uses catalog, sensors, profile loading, and assembly, then checks declared validator paths without running them; reports deterministic human or JSON diagnostics using catalog-supplied paths for malformed records
-- `cmf/src/mismatch.rs` — the pure decision behind `install --local`'s ecosystem mismatch warning: the profile's declared `[select] ecosystems` against the atlas's `Detection` at the project root; no warning when the profile declares nothing or every declared ecosystem was detected, and the `… but the atlas declares no sensors` / `… but nothing was detected` variants when there was nothing to compare against
-- `cmf/src/assembly.rs` — delivery-surface shaping and budget enforcement: `assemble` calls `intent_atlas::selection::select`, renders the selected records into a Markdown agent or `SKILL.md`, fails when the estimate exceeds `budget_tokens`, and returns `Assembly` (content, selected keys, traversal provenance, exclusion counts, estimated tokens)
-
-### cmf Assembly Benchmarks
-
-Measure the assembled artifact: what was selected, what survived rendering, how large it is.
-
-- `benchmark/run.sh` — scenario runner; assembles fixed inputs and writes ignored results
-- `benchmark/score.py` — deterministic corpus, selection, retention, size, and vocabulary metrics
-- `benchmark/scenarios/<name>/input/` — copied original artifact, complete intent catalogue, and profile
-- `benchmark/scenarios/<name>/{expected,baseline,provenance}.json` — integrity targets, comparison baseline, and source revision
-
-Scenario inputs are fixtures. Never let automated maintenance edit
-`benchmark/scenarios/*/input/` — changing a profile silently redefines what the
-benchmark means, and the resulting metric movement looks like an algorithm
-regression.
-
-### cmf Behavioural Exercises
-
-Measure what the assembled artifact *does*: an agent performs a real task with
-and without the guidance, and the difference is the result. Size and lexical
-overlap say nothing about whether guidance changes work; these do.
-
-- `benchmark/exercises/run.sh` — wrapper over `runner.py`
-- `benchmark/exercises/aggregate.py` — reads every `metrics.json` and reports rates with Wilson intervals, lift with Newcombe intervals, and per-model cost; analysis never re-runs an agent
-- `benchmark/exercises/runner.py` — takes agent parameters, a scenario skeleton, and the AGENTS.md cmf assembles from the intent atlas (`--atlas <path>`, or `CMF_ATLAS`) through the scenario's profile; runs both arms and scores each finished workspace with cmv
-- `benchmark/exercises/scoring.py` — the benchmark as a consumer of cmf and cmv: builds both once per invocation (`cargo build -p cmf -p cmv`, binaries located through `cargo metadata`), guards that the scenario's intent snapshot still matches the atlas byte for byte, runs `cmf assemble --manifest`, stages `.context-mixer/cmf-manifest.json` and `cmv.toml` into a trial workspace, runs `cmv check --json`, and maps the report onto the `adherence`/`principles` blocks `aggregate.py` reads; an `unchecked` or `unguided` intent is a harness fault that invalidates the trial
-- `benchmark/exercises/rescore.py` — `cmv check` over each archived workspace against the current atlas; `--dry-run` writes nothing, `--compare` prints per-trial verdict deltas against the stored `metrics.json`
-- `benchmark/exercises/agents.toml` — argv, guidance file locations, and isolation flags per agent CLI
-- `benchmark/exercises/scenarios/<name>/` — `TASK.md`, neutral `input/skeleton/`, intent snapshot and profile, hidden `acceptance/`, and a `reference/` solution that proves the targets are jointly reachable
-
-The harness owns no adherence checks. The validators live in the intent atlas
-beside the records they verify, and cmv runs them. Scenario-specific knowledge
-lives in `expected.json` under `check_config` — which literals mark the
-business rules, which symbols count as blocking — and the runner renders it into
-the trial's `cmv.toml` as one `[intent."<key>"]` table per scored intent (plus
-`baseline_root`, the untouched skeleton). A constant that would have to change
-per scenario belongs to the exercise that knows it, never to a validator.
-
-Validate harness changes against both ends of *every* scenario before trusting
-a run: `--implementation reference` must score full marks and `--skip-agent`
-must score zero, both through cmv. A validator that cannot fail is not
-measuring anything.
-
-Three scenarios: `fx-settlement` (Python; structure, naming, typing),
-`probe-fanout` (Python; concurrency and resource lifetime), and `rate-card`
-(Rust; errors, effect boundaries, test layers, lint policy). Intent sets are
-disjoint. A scenario names its `language` in `expected.json`.
-
-`benchmark/exercises` is in the root `workspace.exclude` list. The Rust scenario
-skeleton, its reference solution, and every generated run workspace are
-fixtures — they must stay out of `--workspace` builds, the rustdoc gate, and
-`cargo deny`.
-
-## cmv — Context Mixer Verify
-
-Deterministic verifier for the intents cmf compiled into a project. It reads the
-compile manifest cmf wrote, resolves the intent atlas through the cmx source
-registry (`--atlas` override, then the manifest's `source`, then its
-`path`), verifies at the pinned revision when the checkout has moved past it (a
-`git archive` of the pin, unpacked into the run's scratch directory), resolves
-each record, runs the `static-check` validators matching the workspace's
-languages, and exits nonzero when a required intent is not held. Stale is always
-computed against the working tree. No `llm` feature, no clock, no project code
-executed: the same inputs render byte-identical output. It reads the atlas —
-the compile manifest and the catalog — through the `intent-atlas` crate it
-shares with cmf, and does not depend on cmf.
-
-### cmv Architecture
-
-- `cmv/src/main.rs` — binary entry point: the imperative shell that resolves the project, manifest, and atlas (through the cmx source registry), loads them through the real gateways, materializes the pinned revision when the checkout has moved past it, reads the verified tree's catalog and its sensors (validated against that catalog, so they are pinned with the records), hands everything to the pure core, prints the report, and exits per `CMV.md`'s table (`2` for anything that stops the run before a verdict)
-- `cmv/src/lib.rs` — crate root; exports all public modules and states the dependency on `intent-atlas` (not on cmf)
-- `cmv/src/cli.rs` — clap grammar for `cmv check`, `cmv status`, and `cmv explain`, with the shared `--root`/`--manifest`/`--atlas`/`--at-head` location arguments (`--knowledge-base` parses as a hidden alias of `--atlas`)
-- `cmv/src/resolve.rs` — atlas resolution in a fixed order — `--atlas` override, the manifest's `source` looked up in the cmx sources registry, the manifest's recorded `path` — reporting which step answered (`resolved_by`) and warning, rather than failing, on a source name the registry does not know
-- `cmv/src/pin.rs` — honouring the pinned revision: when the manifest pins a commit the checkout's `HEAD` has moved past, materialize that tree through the `ProcessRunner` gateway (`git archive` into a tar, `tar -xf` into scratch) and verify there; `--at-head` (`PinPolicy`) bypasses it; owns the `atlas` report block (`resolved_by`, pins, `verified_against`, `moved`, and `sensors` — whether the verified tree declares any)
-- `cmv/src/explain.rs` — `cmv explain <intent>`: how one manifest entry resolves to a record (by `key`, by a moved record's unique `id`, not found — naming the records that share the id when that blocked the fallback), its title and status, every declared validator, which would run for the workspace's ecosystems and with exactly which argv and `--config` document (or why it is skipped, including the no-sensors reason), the stale flag, and whether the manifest dropped it; shares its resolution, stale, and argv decisions with `dispatch` and runs nothing
-- `cmv/src/config.rs` — the hand-authored `cmv.toml` at the project root: `ecosystems` override, validator timeout, and per-intent tables handed to validators as JSON; a missing file means defaults
-- `cmv/src/ecosystems.rs` — the ecosystems a run verifies as and where the answer came from (`Ecosystems`: `Overridden` by `cmv.toml`, `Detected` by the atlas's sensors at the project root, or `Undetectable` when the atlas declares no sensors and there is no override); serializes as the plain name list, decides which validators `admits`, and owns the reason strings — `no validator for ecosystems [..]`, the skip reason, and `atlas declares no sensors; set ecosystems in cmv.toml to override`; there is no built-in table of build files
-- `cmv/src/verdict.rs` — the validator output contract (`Verdict`, `Location`), the per-intent `State`, the `IntentOutcome` cmv reports, and the `Summary` whose exit code gates the run; pure data and arithmetic
-- `cmv/src/dispatch.rs` — the verification core: `check` resolves every compiled intent (by `key`, the compile-time locator; then by `id` only when the key is gone and exactly one record carries the id, since ids recur across collections by design), runs the validators the workspace's `Ecosystems` admit per the invocation protocol from the verified tree, combines several matches all-must-pass, maps each run onto one `IntentOutcome`, and computes `stale` against the working tree (record bytes at `HEAD`, plus validator `run` files differing between `HEAD` and a materialized pinned tree); `status` answers the same resolution questions without running anything
-- `cmv/src/process.rs` — the `ProcessRunner` gateway (run an executable with args, cwd, and a timeout): `RealProcessRunner` over `std::process::Command` (own process group on unix; on timeout the group is sent `SIGKILL` through `kill(2)` via `rustix`, never an external `kill(1)`, with pid 0/1 refused so the signal cannot widen beyond the child's group) and the scripted `FakeProcessRunner`; kept out of `cmx-core` to avoid a coordinated release
-- `cmv/src/report.rs` — output rendering for `check`, `status`, and `explain`: deterministic JSON (`--json`) and the human listings, including the informational `atlas has moved` line and `check`'s `profile_mismatch` (the manifest profile's ecosystems detection did not find, with its `manifest profile targets … but the workspace shows …` line); `Display` impls and their tests live here
 
 ## Spec
 
