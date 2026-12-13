@@ -67,8 +67,7 @@ export interface AgentInstallPlan {
 }
 
 export type ArtifactInstallPlan =
-  | { kind: "agent"; plan: AgentInstallPlan }
-  | { kind: "skill"; plan: InstallPlan };
+  { kind: "agent"; plan: AgentInstallPlan } | { kind: "skill"; plan: InstallPlan };
 
 export interface AgentTargetOutcome {
   platform: Platform;
@@ -83,8 +82,7 @@ export interface AgentInstallReport {
 }
 
 export type ArtifactInstallReport =
-  | { kind: "agent"; report: AgentInstallReport }
-  | { kind: "skill"; report: Report };
+  { kind: "agent"; report: AgentInstallReport } | { kind: "skill"; report: Report };
 
 const willWrite = (action: TargetAction): boolean =>
   action.kind === "install" || action.kind === "update" || action.kind === "downgrade";
