@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded Mojentic from 3.0.2 to 4.0.0. With the OpenAI gateway, `cmx` now uses the
+  Responses API. If `OPENAI_API_ENDPOINT` points to another server, that server must
+  support the Responses API.
+
 ## [4.0.0] - 2026-12-12
 
 ### Removed

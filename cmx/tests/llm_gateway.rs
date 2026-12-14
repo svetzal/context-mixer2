@@ -98,9 +98,11 @@ fn info_with_summary(llm: LlmConfig, endpoint: (&str, &str)) -> Value {
 #[test]
 fn openai_gateway_sends_the_configured_model_and_returns_the_reply() {
     let (base_url, requests) = provider_answering_once(json!({
-        "choices": [{
-            "message": { "role": "assistant", "content": "Keeps you focused." },
-            "finish_reason": "stop"
+        "status": "completed",
+        "output": [{
+            "type": "message",
+            "role": "assistant",
+            "content": [{ "type": "output_text", "text": "Keeps you focused." }]
         }]
     }));
 
@@ -113,7 +115,7 @@ fn openai_gateway_sends_the_configured_model_and_returns_the_reply() {
     );
 
     let request = requests.try_recv().expect("cmx must have called the OpenAI endpoint");
-    assert_eq!(request.path, "/chat/completions");
+    assert_eq!(request.path, "/responses");
     assert_eq!(request.body["model"], "gpt-4o");
     assert_eq!(info["summary"], "Keeps you focused.");
 }
