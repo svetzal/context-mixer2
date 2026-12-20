@@ -217,6 +217,25 @@ mod tests {
     }
 
     #[test]
+    fn run_init_refuses_a_newer_copy_the_lock_does_not_know() {
+        let t = TestContext::new();
+        let skill_md = t
+            .paths
+            .install_dir(ArtifactKind::Skill, InstallScope::Global)
+            .unwrap()
+            .join("cmx")
+            .join("SKILL.md");
+        let newer = "---\nname: cmx\nmetadata:\n  version: \"99.0.0\"\n---\n# Newer\n";
+        t.fs.add_file(&skill_md, newer);
+
+        let outcome = run_init(Scope::Global, Force::No, &t.ctx()).unwrap();
+
+        assert_eq!(outcome.exit_code(), ExitCode::FAILURE);
+        assert!(outcome.to_string().contains("99.0.0"));
+        assert_eq!(t.fs.read_to_string(&skill_md).unwrap(), newer);
+    }
+
+    #[test]
     fn run_init_drifted_copy_without_force_skips_and_fails() {
         let t = TestContext::new();
         let initial_ctx = t.ctx();

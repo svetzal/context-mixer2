@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Responses API. If `OPENAI_API_ENDPOINT` points to another server, that server must
   support the Responses API.
 
+### Fixed
+
+- `cmx init` no longer overwrites a companion skill newer than its own when the lock
+  file has no entry for it, or an older one. It refuses and exits non-zero, and
+  `--force` downgrades it. Until now `cmx init` only looked at the lock file.
+
 ## [4.0.0] - 2026-12-12
 
 ### Removed

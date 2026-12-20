@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use crate::checksum;
 use crate::config;
 use crate::context::AppContext;
+use crate::declared_version;
 use crate::error::{CmxError, Result};
 use crate::frontmatter;
 use crate::lockfile;
@@ -237,19 +238,27 @@ impl ArtifactInstaller {
             };
             let installed_checksum = checksum::checksum_bytes(&installed);
             let lock = lockfile::load(install_scope, ctx.fs, &pv)?;
-            let action = lock.packages.get(&self.artifact.name).map_or(
-                Ok(TargetAction::Install),
-                |entry| {
-                    decide_agent_action(
-                        entry,
-                        &self.artifact.version,
-                        &installed_checksum,
-                        force,
-                        &dest_path,
-                        ctx,
-                    )
-                },
-            )?;
+            let entry = lock.packages.get(&self.artifact.name);
+            let action = if let Some(guarded) = declared_version::guard(
+                &dest_path,
+                entry.and_then(|entry| entry.version.as_deref()),
+                &self.artifact.version,
+                force,
+                ctx.fs,
+            ) {
+                guarded
+            } else if let Some(entry) = entry {
+                decide_agent_action(
+                    entry,
+                    &self.artifact.version,
+                    &installed_checksum,
+                    force,
+                    &dest_path,
+                    ctx,
+                )?
+            } else {
+                TargetAction::Install
+            };
             target_plans.push(AgentTargetPlan {
                 platform,
                 dest_path,
@@ -470,7 +479,7 @@ mod tests {
     use crate::config;
     use crate::gateway::Filesystem;
     use crate::platform::Platform;
-    use crate::test_support::TestContext;
+    use crate::test_support::{TestContext, make_lock_entry_versioned, save_lock_with_entry};
     use crate::types::{CmxConfig, InstallScope};
 
     #[test]
@@ -602,6 +611,73 @@ mod tests {
             }
             newer.apply(&bundle, &drifted, &t.ctx()).unwrap();
             assert_eq!(t.fs.read_to_string(&file).unwrap(), "edited locally");
+        }
+    }
+
+    #[test]
+    fn agent_file_that_declares_a_newer_version_is_guarded_on_every_platform() {
+        let markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+        let bundle = BundledArtifact::agent(markdown);
+        let installer = ArtifactInstaller::new(ArtifactIdentity::new("helper", "2.0.0"));
+        for platform in [Platform::Claude, Platform::Codex] {
+            for locked in [None, Some("1.0.0")] {
+                for (declared, force, expected) in [
+                    ("3.0.0", false, "refuse (installed 3.0.0 is newer)"),
+                    ("3.0.0", true, "downgrade from 3.0.0"),
+                    (
+                        "1.5.0",
+                        false,
+                        if locked.is_some() {
+                            "update from 1.0.0"
+                        } else {
+                            "install"
+                        },
+                    ),
+                ] {
+                    let t = TestContext::new();
+                    let paths = t.paths.with_platform(platform);
+                    let dest = paths
+                        .require_installed_artifact_path(
+                            ArtifactKind::Agent,
+                            "helper",
+                            InstallScope::Global,
+                        )
+                        .unwrap();
+                    let source = frontmatter::reconcile_document_version(markdown, declared);
+                    let on_disk = if platform == Platform::Codex {
+                        crate::agent::markdown_to_codex_toml(&source, "helper")
+                    } else {
+                        source
+                    };
+                    t.fs.add_file(&dest, on_disk.as_str());
+                    if let Some(version) = locked {
+                        let entry = make_lock_entry_versioned(
+                            ArtifactKind::Agent,
+                            version,
+                            "bundled:helper",
+                            "agents/helper.md",
+                        );
+                        save_lock_with_entry(&t.fs, &paths, "helper", entry, InstallScope::Global);
+                    }
+
+                    let plan = installer
+                        .plan_for_platform(&bundle, Scope::Global, force, Some(platform), &t.ctx())
+                        .unwrap();
+                    let ArtifactInstallPlan::Agent(agent_plan) = &plan else {
+                        unreachable!("an agent bundle gives an agent plan")
+                    };
+                    assert_eq!(
+                        action_label(&agent_plan.targets[0].action),
+                        expected,
+                        "{platform}, lock {locked:?}, file {declared}"
+                    );
+                    let applied = installer.apply(&bundle, &plan, &t.ctx());
+                    assert_eq!(applied.is_err(), plan.is_blocked());
+                    if plan.is_blocked() {
+                        assert_eq!(t.fs.read_to_string(&dest).unwrap(), on_disk);
+                    }
+                }
+            }
         }
     }
 

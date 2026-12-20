@@ -270,7 +270,8 @@ pub struct TargetStatus {
     pub platform: Platform,
     /// Whether the skill is installed for this platform.
     pub installed: bool,
-    /// The version currently installed, if any.
+    /// The version in the lock entry, if any. `plan` also reads the version the
+    /// installed file declares, so it can refuse a copy newer than this one.
     pub installed_version: Option<String>,
     /// Whether the installed content diverges from what the lock entry's
     /// checksum expects.

@@ -120,7 +120,7 @@ fn split_markdown(content: &str) -> (Option<&str>, &str) {
 }
 
 /// Split frontmatter inner text on `\n`, stripping one trailing `\r` per line.
-fn frontmatter_lines(inner: &str) -> Vec<&str> {
+pub(crate) fn frontmatter_lines(inner: &str) -> Vec<&str> {
     inner.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line)).collect()
 }
 
@@ -155,8 +155,26 @@ fn preserved_lines<'a>(lines: &[&'a str]) -> Option<Vec<&'a str>> {
     Some(kept[first..=last].to_vec())
 }
 
+/// The lines nested under the top-level `key`, without the indentation of the
+/// first one; empty when the key is absent.
+pub(crate) fn nested_lines<'a>(lines: &[&'a str], key: &str) -> Vec<&'a str> {
+    let Some(start) = lines.iter().position(|line| opens_entry(line, key)) else {
+        return Vec::new();
+    };
+    let nested: Vec<&str> = lines[start + 1..]
+        .iter()
+        .copied()
+        .take_while(|line| is_continuation(line))
+        .collect();
+    let indent = nested
+        .iter()
+        .find(|line| !strip_comment(line).trim().is_empty())
+        .map_or(0, |line| line.len() - line.trim_start_matches(' ').len());
+    nested.into_iter().map(|line| strip_indent(line, indent)).collect()
+}
+
 /// Read the scalar value of the top-level `key`, or `None` when absent.
-fn scalar(lines: &[&str], key: &str) -> Option<String> {
+pub(crate) fn scalar(lines: &[&str], key: &str) -> Option<String> {
     let start = lines.iter().position(|line| opens_entry(line, key))?;
     let rest = lines[start][key.len() + 1..].trim();
     let continuation: Vec<&str> = lines[start + 1..]

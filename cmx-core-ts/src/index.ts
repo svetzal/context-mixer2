@@ -1,4 +1,4 @@
-export * from "./agent.ts";
+export { markdownToCodexToml, preservedFrontmatter } from "./agent.ts";
 export * from "./artifact-installer.ts";
 export * from "./checksum.ts";
 export * from "./config.ts";

@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import path from "node:path/posix";
 
+import { markdownToCodexToml } from "../src/agent.ts";
 import { ArtifactIdentity, ArtifactInstaller, BundledArtifact } from "../src/artifact-installer.ts";
 import { saveConfig } from "../src/config.ts";
+import { reconcileDocumentVersion } from "../src/frontmatter.ts";
 import { FixedClock, makeTempFilesystem } from "./helpers.ts";
 
 describe("ArtifactInstaller", () => {
@@ -59,6 +62,64 @@ describe("ArtifactInstaller", () => {
       }
     });
   }
+
+  for (const platform of ["claude", "codex"] as const) {
+    test(`an untracked ${platform} agent that declares a newer version is guarded`, async () => {
+      const fixture = await makeTempFilesystem();
+      try {
+        const context = { fs: fixture.fs, clock: new FixedClock(), paths: fixture.paths };
+        const markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+        const bundle = BundledArtifact.agent(markdown);
+        const paths = fixture.paths.withPlatform(platform);
+        const dest = paths.installedArtifactPath("agent", "helper", "global") ?? "";
+        const source = reconcileDocumentVersion(markdown, "3.0.0");
+        await fixture.fs.createDirAll(path.dirname(dest));
+        await fixture.fs.write(
+          dest,
+          platform === "codex" ? markdownToCodexToml(source, "helper") : source,
+        );
+        const actionOf = async (version: string, force: boolean) => {
+          const installer = new ArtifactInstaller(new ArtifactIdentity("helper", version));
+          const plan = await installer.planForPlatform(bundle, "global", force, platform, context);
+          return plan.plan.targets[0]?.action;
+        };
+
+        expect(await actionOf("2.0.0", false)).toEqual({
+          kind: "refuse-newer",
+          installed: "3.0.0",
+        });
+        expect(await actionOf("2.0.0", true)).toEqual({ kind: "downgrade", from: "3.0.0" });
+        expect(await actionOf("3.0.0", false)).toEqual({ kind: "install" });
+      } finally {
+        await fixture.cleanup();
+      }
+    });
+  }
+
+  test("an untracked skill whose SKILL.md cannot be read is installed over", async () => {
+    const notUtf8 = new Uint8Array([
+      ...new TextEncoder().encode("---\nversion: 9.0.0\n---\n"),
+      0xff,
+    ]);
+    for (const skillMd of [notUtf8, undefined]) {
+      const fixture = await makeTempFilesystem();
+      try {
+        const context = { fs: fixture.fs, clock: new FixedClock(), paths: fixture.paths };
+        const dest = fixture.paths.installedArtifactPath("skill", "helper", "global") ?? "";
+        await fixture.fs.createDirAll(dest);
+        if (skillMd !== undefined) await fixture.fs.writeBytes(`${dest}/SKILL.md`, skillMd);
+        const plan = await new ArtifactInstaller(new ArtifactIdentity("helper", "1.0.0")).plan(
+          BundledArtifact.skillMd("---\nname: helper\n---\n# Helper\n"),
+          "global",
+          false,
+          context,
+        );
+        expect(plan.plan.targets[0]?.action).toEqual({ kind: "install" });
+      } finally {
+        await fixture.cleanup();
+      }
+    }
+  });
 
   test("writes a Codex TOML agent and tracks it", async () => {
     const fixture = await makeTempFilesystem();

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::checksum;
 use crate::config;
 use crate::context::AppContext;
+use crate::declared_version;
 use crate::frontmatter;
 use crate::fs_util;
 use crate::lockfile;
@@ -92,7 +93,16 @@ impl SkillInstaller {
 
             // Determine the action for this platform
             let lock = lockfile::load(install_scope, ctx.fs, &pv)?;
-            let action = if let Some(entry) = lock.packages.get(&self.tool.name) {
+            let entry = lock.packages.get(&self.tool.name);
+            let action = if let Some(guarded) = declared_version::guard(
+                &skill_dest.join("SKILL.md"),
+                entry.and_then(|entry| entry.version.as_deref()),
+                &self.tool.version,
+                force,
+                ctx.fs,
+            ) {
+                guarded
+            } else if let Some(entry) = entry {
                 decide_action_for_entry(
                     entry,
                     &self.tool.version,
@@ -101,10 +111,8 @@ impl SkillInstaller {
                     &skill_dest,
                     ctx,
                 )?
-            } else if ctx.fs.exists(&skill_dest) {
-                // On disk but not tracked: treat as Install (untracked copy)
-                TargetAction::Install
             } else {
+                // Nothing on disk, or an untracked copy that is not newer.
                 TargetAction::Install
             };
 
@@ -297,6 +305,7 @@ mod tests {
     use std::cmp::Ordering;
     use std::path::PathBuf;
 
+    use crate::gateway::Filesystem;
     use crate::platform::Platform;
     use crate::skill_fs::SkillFile;
     use crate::skill_install::{InstallPlan, TargetAction, TargetPlan, ToolIdentity};
@@ -642,6 +651,29 @@ mod tests {
                 || matches!(plan.targets[0].action, TargetAction::Install),
             "non-semver equal versions should not produce RefuseNewer or Downgrade"
         );
+    }
+
+    #[test]
+    fn untracked_copy_with_an_unreadable_skill_md_is_installed_over() {
+        let skill_dir = |t: &TestContext| {
+            t.paths
+                .install_dir(ArtifactKind::Skill, InstallScope::Global)
+                .unwrap()
+                .join("sample")
+        };
+        let not_utf8 = TestContext::new();
+        let mut bytes = b"---\nversion: 9.0.0\n---\n".to_vec();
+        bytes.push(0xff);
+        not_utf8.fs.write_bytes(&skill_dir(&not_utf8).join("SKILL.md"), &bytes).unwrap();
+        let no_skill_md = TestContext::new();
+        no_skill_md.fs.add_dir(skill_dir(&no_skill_md));
+
+        for t in [not_utf8, no_skill_md] {
+            let plan = installer("1.0.0")
+                .plan(&sample_skill("1.0.0"), crate::skill_install::Scope::Global, false, &t.ctx())
+                .unwrap();
+            assert!(matches!(plan.targets[0].action, TargetAction::Install));
+        }
     }
 
     #[test]

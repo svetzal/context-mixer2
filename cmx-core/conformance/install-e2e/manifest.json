@@ -108,6 +108,96 @@
         "locks_dir": "force-downgrade/expected/locks",
         "report_path": "force-downgrade/expected/report.json"
       }
+    },
+    {
+      "name": "untracked-newer-refuse",
+      "description": "An untracked copy that declares a newer version blocks the plan and is left as it was.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": false,
+        "bundle_dir": "untracked-newer-refuse/bundle",
+        "pre_tree_dir": "untracked-newer-refuse/pre/tree",
+        "pre_locks_dir": "untracked-newer-refuse/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "untracked-newer-refuse/expected/tree",
+        "locks_dir": "untracked-newer-refuse/expected/locks",
+        "report_path": "untracked-newer-refuse/expected/report.json"
+      }
+    },
+    {
+      "name": "untracked-newer-force-downgrade",
+      "description": "An untracked copy that declares a newer version is replaced when force is true.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": true,
+        "bundle_dir": "untracked-newer-force-downgrade/bundle",
+        "pre_tree_dir": "untracked-newer-force-downgrade/pre/tree",
+        "pre_locks_dir": "untracked-newer-force-downgrade/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "untracked-newer-force-downgrade/expected/tree",
+        "locks_dir": "untracked-newer-force-downgrade/expected/locks",
+        "report_path": "untracked-newer-force-downgrade/expected/report.json"
+      }
+    },
+    {
+      "name": "untracked-older-install",
+      "description": "An untracked copy that declares an older version is installed over without force.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": false,
+        "bundle_dir": "untracked-older-install/bundle",
+        "pre_tree_dir": "untracked-older-install/pre/tree",
+        "pre_locks_dir": "untracked-older-install/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "untracked-older-install/expected/tree",
+        "locks_dir": "untracked-older-install/expected/locks",
+        "report_path": "untracked-older-install/expected/report.json"
+      }
+    },
+    {
+      "name": "untracked-unversioned-install",
+      "description": "An untracked copy that declares no version is installed over without force.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": false,
+        "bundle_dir": "untracked-unversioned-install/bundle",
+        "pre_tree_dir": "untracked-unversioned-install/pre/tree",
+        "pre_locks_dir": "untracked-unversioned-install/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "untracked-unversioned-install/expected/tree",
+        "locks_dir": "untracked-unversioned-install/expected/locks",
+        "report_path": "untracked-unversioned-install/expected/report.json"
+      }
+    },
+    {
+      "name": "stale-lock-newer-file-refuse",
+      "description": "The lock names an older version but the installed file declares a newer one than the bundle.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": false,
+        "bundle_dir": "stale-lock-newer-file-refuse/bundle",
+        "pre_tree_dir": "stale-lock-newer-file-refuse/pre/tree",
+        "pre_locks_dir": "stale-lock-newer-file-refuse/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "stale-lock-newer-file-refuse/expected/tree",
+        "locks_dir": "stale-lock-newer-file-refuse/expected/locks",
+        "report_path": "stale-lock-newer-file-refuse/expected/report.json"
+      }
     }
   ]
 }

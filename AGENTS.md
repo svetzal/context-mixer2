@@ -152,7 +152,7 @@ MUST stay behaviorally synchronized and share a version number.
 
 **The conformance suite is the contract, not a suggestion.** `cmx-core/SPEC.md`
 plus the shared golden fixtures under `cmx-core/conformance/` (checksum,
-frontmatter, agent-transform, version-guard, paths, target-resolve, install-e2e)
+frontmatter, agent-transform, declared-version, version-guard, paths, target-resolve, install-e2e)
 define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
 fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance.rs` and the
@@ -328,7 +328,7 @@ Re-exports from cmx-core:
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `version-guard`, `paths`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -356,6 +356,7 @@ Artifact lifecycle:
 
 - `cmx-core/src/agent.rs` — tool-neutral Markdown-agent to Codex-TOML transformation
 - `cmx-core/src/artifact_install.rs` — generated agent/skill plan-and-apply API for embedding tools
+- `cmx-core/src/declared_version.rs` — reads the version an installed file declares, and the guard that refuses to overwrite one newer than the bundle and the lock entry; shared by the skill and agent planners
 - `cmx-core/src/frontmatter.rs` — YAML frontmatter parsing and version stamping (the shared behavior the conformance suite gates)
 - `cmx-core/src/skill_fs.rs` — skill filesystem helpers
 - `cmx-core/src/skill_install/mod.rs` — `SkillInstaller` struct and `new()`; declares submodules; re-exports all public types
@@ -396,6 +397,7 @@ Test support and conformance:
 TypeScript port additions mirror the Rust artifact API:
 
 - `cmx-core-ts/src/agent.ts` — Markdown-agent to Codex-TOML transformation
+- `cmx-core-ts/src/declared-version.ts` — the version an installed file declares, and whether it is the newest
 - `cmx-core-ts/src/artifact-installer.ts` — generated agent/skill plan-and-apply API
 
 ## Spec

@@ -3,6 +3,7 @@ import path from "node:path/posix";
 import { markdownToCodexToml } from "./agent.ts";
 import { checksumBytes } from "./checksum.ts";
 import { loadConfig, managedPlatforms, mutateSources, resolveArtifactHome } from "./config.ts";
+import { readDeclaredVersion } from "./declared-version.ts";
 import { reconcileDocumentVersion } from "./frontmatter.ts";
 import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { Platform } from "./platform.ts";
@@ -146,6 +147,7 @@ export class ArtifactInstaller {
         bundledVersion: this.artifact.version,
         tracked: entry !== undefined,
         installedVersion: entry?.version ?? null,
+        declaredVersion: await readDeclaredVersion(destPath, context.fs),
         diskState,
         force,
       });

@@ -114,7 +114,7 @@ the two most common branching points without requiring exhaustive matching.
 
 - **Platform-aware destinations** — knows the agent and skill locations for Claude, Codex, Cursor, Copilot, and ten other platforms, at global or project scope.
 - **cmx integration** — on a cmx-managed machine, the skill is registered as a tracked artifact that `cmx doctor`, `cmx list`, and `cmx update` all understand. Without cmx, the install still works and still records a lock entry: the lockfile format is the integration contract, so a later cmx arrival finds everything tracked instead of orphaned.
-- **Standardized version guard** — older installed → update; same version with identical content → skip; newer installed → refuse unless forced.
+- **Standardized version guard** — older installed → update; same version with identical content → skip; newer installed → refuse unless forced. "Installed" means the newer of the lock entry's version and the version that the installed file declares (`metadata.version`, or else a top-level `version`), so a newer copy that cmx-core did not write is not overwritten either. An untracked copy that is older, equal, or unversioned is installed over without `force`.
 - **Plan/apply** — every mutation previews precisely before it happens; `apply` performs exactly what `plan` reported. Both return `Display`-able types for consistent CLI output across all embedding tools.
 - **Drift detection** — `DriftedSkip` targets (same version, content edited locally) are preserved and rendered distinctly in the report so users see "local edits preserved" rather than a silent skip.
 - **Uninstall** — `remove()` deletes the installed files and cleans up the lock entry.

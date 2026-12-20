@@ -198,6 +198,291 @@
         "will_write": true,
         "blocked": false
       }
+    },
+    {
+      "name": "untracked-declared-newer-refuse",
+      "description": "An untracked copy that declares a newer version blocks the plan without force.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "refuse-newer",
+        "from": null,
+        "installed": "9.0.0",
+        "will_write": false,
+        "blocked": true
+      }
+    },
+    {
+      "name": "untracked-declared-newer-force-downgrade",
+      "description": "An untracked copy that declares a newer version downgrades when force is true.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": true
+      },
+      "expected": {
+        "kind": "downgrade",
+        "from": "9.0.0",
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "untracked-declared-older-install",
+      "description": "An untracked copy that declares an older version is installed over.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "1.9.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "install",
+        "from": null,
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "untracked-declared-prerelease-install",
+      "description": "A pre-release of the bundled version is older than it.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "2.4.6-rc.1",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "install",
+        "from": null,
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "untracked-declared-newer-than-bundled-prerelease-refuse",
+      "description": "The release is newer than a bundled pre-release of it.",
+      "input": {
+        "bundled_version": "2.4.6-rc.1",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "2.4.6",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "refuse-newer",
+        "from": null,
+        "installed": "2.4.6",
+        "will_write": false,
+        "blocked": true
+      }
+    },
+    {
+      "name": "untracked-declared-build-metadata-install",
+      "description": "Build metadata does not make a version newer.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "2.4.6+local",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "install",
+        "from": null,
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "untracked-declared-not-semver-install",
+      "description": "A declared version that is not strict semver is ignored.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "v9.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "install",
+        "from": null,
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "untracked-declared-bundled-not-semver-install",
+      "description": "A bundled version that is not semver cannot be compared, so the declared version is ignored.",
+      "input": {
+        "bundled_version": "dev-build",
+        "tracked": false,
+        "installed_version": null,
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "install",
+        "from": null,
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "stale-lock-declared-newer-refuse",
+      "description": "The lock entry is older than the bundle but the file is newer than both.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "1.9.0",
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "refuse-newer",
+        "from": null,
+        "installed": "9.0.0",
+        "will_write": false,
+        "blocked": true
+      }
+    },
+    {
+      "name": "stale-lock-declared-newer-force-downgrade",
+      "description": "Force downgrades from the version the file declares, not from the lock's.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "1.9.0",
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": true
+      },
+      "expected": {
+        "kind": "downgrade",
+        "from": "9.0.0",
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "equal-lock-declared-newer-refuse",
+      "description": "The lock entry equals the bundle but the file is newer than both.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "2.4.6",
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "refuse-newer",
+        "from": null,
+        "installed": "9.0.0",
+        "will_write": false,
+        "blocked": true
+      }
+    },
+    {
+      "name": "newer-lock-declared-newest-refuse",
+      "description": "The newer of the lock's version and the declared one is reported.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "9.0.0",
+        "declared_version": "10.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "refuse-newer",
+        "from": null,
+        "installed": "10.0.0",
+        "will_write": false,
+        "blocked": true
+      }
+    },
+    {
+      "name": "newer-lock-declared-less-new-refuse",
+      "description": "A declared version below the lock's does not replace it.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "10.0.0",
+        "declared_version": "9.0.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "refuse-newer",
+        "from": null,
+        "installed": "10.0.0",
+        "will_write": false,
+        "blocked": true
+      }
+    },
+    {
+      "name": "stale-lock-declared-below-bundled-update",
+      "description": "A file newer than the lock but older than the bundle updates from the lock's version.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "1.0.0",
+        "declared_version": "1.9.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "update",
+        "from": "1.0.0",
+        "installed": null,
+        "will_write": true,
+        "blocked": false
+      }
+    },
+    {
+      "name": "equal-lock-declared-older-drifted-skip",
+      "description": "A declared version below an equal lock entry is an ordinary local edit.",
+      "input": {
+        "bundled_version": "2.4.6",
+        "tracked": true,
+        "installed_version": "2.4.6",
+        "declared_version": "1.9.0",
+        "disk_state": "drifted",
+        "force": false
+      },
+      "expected": {
+        "kind": "drifted-skip",
+        "from": null,
+        "installed": "2.4.6",
+        "will_write": false,
+        "blocked": false
+      }
     }
   ]
 }

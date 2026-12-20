@@ -67,7 +67,7 @@ The test harness consumes the committed fixtures in `../cmx-core/conformance/` a
 
 - checksum parity
 - byte-exact frontmatter reconciliation
-- version-guard decisions
+- declared versions and version-guard decisions
 - platform paths and lock names
 - target resolution
 - end-to-end install behavior, tree snapshots, lock JSON values, and normalized reports

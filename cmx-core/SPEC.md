@@ -344,7 +344,9 @@ checksum, and the `force` flag — `plan` assigns each target one action:
 - Both parse as semver → semver comparison.
 - Otherwise → string equality: equal → `Equal`, else `Less`.
 
-**Action** (no lock entry ⇒ always `Install`, whether or not a dir is on disk):
+**Action.** The declared-version guard (§7.1) comes first. When it does not
+apply, no lock entry ⇒ always `Install`, whether or not a dir is on disk, and a
+lock entry decides by this table:
 
 | `cmp` | on disk? | disk == source? | force | Action |
 | ----- | -------- | --------------- | ----- | ------ |
@@ -362,6 +364,35 @@ checksum, and the `force` flag — `plan` assigns each target one action:
   RefuseNewer` write nothing.
 - **`DriftedSkip`** is rendered distinctly ("local edits preserved"), not as a
   silent skip — a UX contract, though the exact wording is ⚖️ detail.
+
+### 7.1 The version that the installed file declares
+
+A lock entry can be missing, or older than the copy on disk: another installer
+wrote the copy, or a teammate updated a committed project skill. So `plan` also
+reads the **declared version** `D` from the installed file. When `D` is newer
+than `B`, and newer than `I` or there is no comparable `I`, the action is:
+
+- **RefuseNewer** (`installed` = `D`) without `force`.
+- **Downgrade** (`from` = `D`) with `force`. As for every forced downgrade, the
+  directory is replaced whole.
+
+In every other case `D` has no effect. An untracked copy that is older, equal, or
+declares no version is installed over without `force`, and an `Update` still
+reports the lock's version.
+
+- **Where it is read.** For a skill, the installed `SKILL.md`. For an agent, the
+  installed file. A Codex agent declares its version in the preserved frontmatter
+  (§1.1). A Codex agent without that block declares none.
+- **What is read.** `metadata.version`, or a top-level `version` when the former
+  is absent or empty. The reader is the frontmatter subset reader of §1.1, so a
+  flow mapping (`metadata: {version: …}`) is not read.
+- **Comparison.** Semver precedence, in which build metadata does not count. `D`
+  and `B` must both be strict semver (`v1.2.0` is not), or the guard does not
+  apply. An `I` that is not strict semver counts as older than `D`.
+- **Failure.** A file that is missing, unreadable, not UTF-8, or malformed
+  declares no version. It never makes `plan` fail.
+
+`status` is not changed by this: its installed version is the lock entry's.
 
 ---
 
@@ -466,7 +497,8 @@ cmx-core/conformance/
   checksum/        # (files[]) → expected "sha256:…"  — pins §5 incl. filter+sort
   frontmatter/     # (skill_md_in, version) → skill_md_out  — byte-compared, §6
   agent-transform/ # (markdown, version, name) → reconciled md, Codex TOML, checksums, read-back  — §1.1
-  version-guard/   # (I, B, on_disk?, disk==source?, force) → action  — §7
+  declared-version/ # (document) → version or null  — §7.1
+  version-guard/   # (I, D, B, on_disk?, disk==source?, force) → action  — §7
   paths/           # (platform, kind, scope) → subpath + lockname  — §4, §3.2
   target-resolve/  # (config, existing locks) → [platforms]  — §8.1
   install-e2e/     # (bundle, pre-state tree, pre-lock) → (post tree, post locks, report)

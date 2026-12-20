@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import path from "node:path";
 
+import { declaredVersion } from "../src/declared-version.ts";
 import {
   ArtifactIdentity,
   ArtifactInstaller,
@@ -73,6 +74,13 @@ const agentTransformManifest = await loadFixtureJson<{
     };
   }>;
 }>(path.join(fixtureRoot, "agent-transform/manifest.json"));
+const declaredVersionManifest = await loadFixtureJson<{
+  cases: Array<{
+    name: string;
+    input: { document: string };
+    expected: { declared_version: string | null };
+  }>;
+}>(path.join(fixtureRoot, "declared-version/manifest.json"));
 const versionGuardManifest = await loadFixtureJson<{
   cases: Array<{
     name: string;
@@ -80,6 +88,7 @@ const versionGuardManifest = await loadFixtureJson<{
       bundled_version: string;
       tracked: boolean;
       installed_version: string | null;
+      declared_version?: string;
       disk_state: "missing" | "matches-source" | "drifted";
       force: boolean;
     };
@@ -204,6 +213,16 @@ describe("agent transform fixtures", () => {
   }
 });
 
+describe("declared version fixtures", () => {
+  for (const fixture of declaredVersionManifest.cases) {
+    test(fixture.name, () => {
+      expect(declaredVersion(fixture.input.document) ?? null).toBe(
+        fixture.expected.declared_version,
+      );
+    });
+  }
+});
+
 describe("version guard fixtures", () => {
   for (const fixture of versionGuardManifest.cases) {
     test(fixture.name, () => {
@@ -211,6 +230,7 @@ describe("version guard fixtures", () => {
         bundledVersion: fixture.input.bundled_version,
         tracked: fixture.input.tracked,
         installedVersion: fixture.input.installed_version,
+        declaredVersion: fixture.input.declared_version ?? null,
         diskState: fixture.input.disk_state,
         force: fixture.input.force,
       });

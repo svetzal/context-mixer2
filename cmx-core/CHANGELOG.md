@@ -15,7 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `test-support` feature: `conformance::generate_conformance_fixtures` takes the
   `Filesystem` to write through as a second argument. Pass `&RealFilesystem` for
-  what it did before. The fixtures are unchanged.
+  what it did before.
+- Conformance: a new `declared-version` category, an optional `declared_version`
+  input in `version-guard`, and new `version-guard` and `install-e2e` cases. The
+  earlier cases are unchanged.
+- TypeScript: `decideVersionGuardAction` accepts an optional `declaredVersion`.
+
+### Fixed
+
+- `plan` no longer overwrites a newer copy that the lock file does not know about.
+  It compared the bundle with the lock entry only, so an untracked skill or agent
+  was always installed over, and a stale lock entry let an update replace a newer
+  file. It now also reads the version that the installed file declares
+  (`metadata.version`, or else a top-level `version`). If that is newer than both
+  the bundle and the lock entry, the action is `RefuseNewer`, or `Downgrade` with
+  `force`. This includes generated Codex agents. An untracked copy that is older,
+  equal, or declares no readable version is still installed over without `force`.
 
 ## [0.6.0] - 2026-12-12
 

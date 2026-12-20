@@ -10,6 +10,7 @@ import {
   mutateSources,
   resolveArtifactHome,
 } from "./config.ts";
+import { isNewest, readDeclaredVersion } from "./declared-version.ts";
 import { reconcileSkillVersion } from "./frontmatter.ts";
 import type { Clock, Filesystem } from "./gateway.ts";
 import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
@@ -169,11 +170,21 @@ export interface VersionGuardDecisionInput {
   bundledVersion: string;
   tracked: boolean;
   installedVersion: string | null;
+  /** The version the installed file declares, if any. */
+  declaredVersion?: string | null;
   diskState: DiskState;
   force: boolean;
 }
 
 export const decideVersionGuardAction = (input: VersionGuardDecisionInput): TargetAction => {
+  const declared = input.declaredVersion ?? null;
+  const locked = input.tracked ? input.installedVersion : null;
+  if (declared !== null && isNewest(declared, locked, input.bundledVersion)) {
+    return input.force
+      ? { kind: "downgrade", from: declared }
+      : { kind: "refuse-newer", installed: declared };
+  }
+
   if (!input.tracked) {
     return { kind: "install" };
   }
@@ -348,16 +359,18 @@ export class SkillInstaller {
       }));
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
       const entry = lockFile.packages[this.tool.name];
-      const action =
-        entry === undefined
-          ? { kind: "install" as const }
-          : decideVersionGuardAction({
-              bundledVersion: this.tool.version,
-              tracked: true,
-              installedVersion: entry.version ?? null,
-              diskState: await computeDiskState(skillDest, sourceChecksum, context.fs),
-              force,
-            });
+      const action = decideVersionGuardAction({
+        bundledVersion: this.tool.version,
+        tracked: entry !== undefined,
+        installedVersion: entry?.version ?? null,
+        declaredVersion: await readDeclaredVersion(path.join(skillDest, "SKILL.md"), context.fs),
+        // Only a tracked copy is compared, so an untracked one is not read whole.
+        diskState:
+          entry === undefined
+            ? "missing"
+            : await computeDiskState(skillDest, sourceChecksum, context.fs),
+        force,
+      });
 
       targetPlans.push({
         platform,

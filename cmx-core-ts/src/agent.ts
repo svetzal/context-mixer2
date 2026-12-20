@@ -16,7 +16,6 @@ const MAPPED_KEYS = [
   "model_reasoning_effort",
   "sandbox_mode",
 ] as const;
-type MappedKey = (typeof MAPPED_KEYS)[number];
 
 /** Mapped keys emitted only when present and non-empty. */
 const OPTIONAL_KEYS = ["model", "model_reasoning_effort", "sandbox_mode"] as const;
@@ -30,7 +29,7 @@ const PRESERVED_HEADER = [
 /** The comment line fencing the preserved YAML on both sides. */
 const PRESERVED_FENCE = "# ---";
 
-const splitMarkdown = (content: string): { frontmatter?: string; body: string } => {
+export const splitMarkdown = (content: string): { frontmatter?: string; body: string } => {
   const open = content.startsWith("---\n")
     ? "---\n"
     : content.startsWith("---\r\n")
@@ -58,7 +57,7 @@ const splitMarkdown = (content: string): { frontmatter?: string; body: string } 
 // --- Line primitives -------------------------------------------------------
 
 /** Split frontmatter inner text on `\n`, stripping one trailing `\r` per line. */
-const frontmatterLines = (inner: string): string[] =>
+export const frontmatterLines = (inner: string): string[] =>
   inner.split("\n").map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
 
 const isBlank = (line: string): boolean => line.trim().length === 0;
@@ -247,8 +246,21 @@ const readScalarValue = (rest: string, continuation: readonly string[]): string 
   return plainScalar(rest, continuation);
 };
 
+/**
+ * The lines nested under the top-level `key`, without the indentation of the
+ * first one; empty when the key is absent.
+ */
+export const nestedLines = (lines: readonly string[], key: string): string[] => {
+  const start = lines.findIndex((line) => opensEntry(line, key));
+  if (start === -1) return [];
+  const nested = continuationFrom(lines, start + 1);
+  const first = nested.find((line) => !isBlank(stripComment(line)));
+  const indent = first === undefined ? 0 : leadingSpaceCount(first);
+  return nested.map((line) => stripIndent(line, indent));
+};
+
 /** Read the scalar value of the top-level `key`, or `undefined` when absent. */
-const scalar = (lines: readonly string[], key: MappedKey): string | undefined => {
+export const scalar = (lines: readonly string[], key: string): string | undefined => {
   const start = lines.findIndex((line) => opensEntry(line, key));
   if (start === -1) return undefined;
   const rest = (lines[start] ?? "").slice(key.length + 1).trim();

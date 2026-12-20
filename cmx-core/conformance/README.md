@@ -28,6 +28,7 @@ cmx-core/conformance/
   checksum/
   frontmatter/
   agent-transform/
+  declared-version/
   version-guard/
   paths/
   target-resolve/
@@ -135,6 +136,33 @@ the checksums hash those two strings' bytes; `preserved_frontmatter` is
 `preserved_frontmatter(codex_toml)` — a string, or `null` when the TOML has no
 `# ---` block. All five are compared exactly.
 
+### `declared-version/manifest.json`
+
+Pins the version that an installed `SKILL.md` or agent file declares about
+itself, as the version guard reads it.
+
+Schema:
+
+```json
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "metadata-version",
+      "description": "human-readable note",
+      "input": {
+        "document": "---\nname: a\nmetadata:\n  version: \"1.2.3\"\n---\n# A\n"
+      },
+      "expected": {
+        "declared_version": "1.2.3"
+      }
+    }
+  ]
+}
+```
+
+`declared_version` is `null` when the document declares none.
+
 ### `version-guard/manifest.json`
 
 Schema:
@@ -165,7 +193,9 @@ Schema:
 }
 ```
 
-`disk_state` is one of `missing`, `matches-source`, or `drifted`.
+`disk_state` is one of `missing`, `matches-source`, or `drifted`. `input` also has
+`declared_version` when the installed `SKILL.md` declares a version other than the
+bundled one.
 
 ### `paths/manifest.json`
 
