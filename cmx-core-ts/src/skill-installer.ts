@@ -359,18 +359,28 @@ export class SkillInstaller {
       }));
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
       const entry = lockFile.packages[this.tool.name];
-      const action = decideVersionGuardAction({
+      const sharing = await this.entrySharingDir(entry, platform, skillDest, scope, context);
+      const guard = {
         bundledVersion: this.tool.version,
-        tracked: entry !== undefined,
-        installedVersion: entry?.version ?? null,
         declaredVersion: await readDeclaredVersion(path.join(skillDest, "SKILL.md"), context.fs),
         // Only a tracked copy is compared, so an untracked one is not read whole.
         diskState:
-          entry === undefined
-            ? "missing"
+          entry === undefined && sharing === undefined
+            ? ("missing" as const)
             : await computeDiskState(skillDest, sourceChecksum, context.fs),
         force,
-      });
+      };
+      const decide = (locked: LockEntry | undefined): TargetAction =>
+        decideVersionGuardAction({
+          ...guard,
+          tracked: locked !== undefined,
+          installedVersion: locked?.version ?? null,
+        });
+      const shared = sharing === undefined ? undefined : decide(sharing);
+      const action =
+        shared === undefined || shared.kind === "install" || shared.kind === "skip"
+          ? decide(entry)
+          : shared;
 
       targetPlans.push({
         platform,
@@ -390,6 +400,39 @@ export class SkillInstaller {
       force,
       targets: targetPlans,
     };
+  }
+
+  /**
+   * The lock entry of another platform that decides for the copy in `skillDest`,
+   * because `own` is absent or older than the bundle and the other entry is not.
+   *
+   * Several platforms read one skills directory. Each has its own lock file, so
+   * one of them can know about a copy that `platform` has no entry for. A newer
+   * entry comes before one equal to the bundle, then platform order decides.
+   */
+  private async entrySharingDir(
+    own: LockEntry | undefined,
+    platform: Platform,
+    skillDest: string,
+    scope: Scope,
+    context: InstallerContext,
+  ): Promise<LockEntry | undefined> {
+    const againstBundle = (entry: LockEntry): number =>
+      compareVersions(entry.version ?? null, this.tool.version);
+    if (own !== undefined && againstBundle(own) >= 0) return undefined;
+
+    let equal: LockEntry | undefined;
+    for (const other of PLATFORM_VALUES) {
+      const paths = context.paths.withPlatform(other);
+      const dir = path.join(paths.requireInstallDir("skill", scope), this.tool.name);
+      if (other === platform || dir !== skillDest) continue;
+      const entry = (await loadLockFile(scope, context.fs, paths)).packages[this.tool.name];
+      if (entry === undefined) continue;
+      const comparison = againstBundle(entry);
+      if (comparison > 0) return entry;
+      if (comparison === 0) equal ??= entry;
+    }
+    return equal;
   }
 
   /**

@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cmx init` no longer overwrites a companion skill newer than its own when the lock
   file has no entry for it, or an older one. It refuses and exits non-zero, and
   `--force` downgrades it. Until now `cmx init` only looked at the lock file.
+- `cmx init` no longer overwrites local edits to the companion skill when you add a
+  platform that shares its directory with one already in use, such as Pi with Codex.
 
 ## [4.0.0] - 2026-12-12
 

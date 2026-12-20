@@ -1587,6 +1587,33 @@ fn setup_stale_lock_newer_file(test: &TestContext, skill: &BundledSkill) -> Resu
     setup_untracked_newer(test, skill)
 }
 
+/// Codex and Pi share `.agents/skills`. Codex has an entry for the edited copy;
+/// Pi is in use, but has no entry for it.
+fn setup_shared_dir_drifted(test: &TestContext, skill: &BundledSkill) -> Result<()> {
+    let mut files = reconciled_files(skill, FIXTURE_VERSION);
+    let entry = bundled_lock_entry(Some(FIXTURE_VERSION), &skill_fs::checksum_bundled(&files));
+    let edited = files
+        .iter_mut()
+        .find(|file| file.rel_path == Path::new("scripts/tool.py"))
+        .context("bundle contains scripts/tool.py")?;
+    edited.bytes = b"print('drifted local edit')\n".to_vec();
+
+    let codex = test.paths.with_platform(Platform::Codex);
+    let dest = codex.require_install_dir(ArtifactKind::Skill, InstallScope::Global)?;
+    skill_fs::write_skill_files(&dest.join(FIXTURE_TOOL_NAME), &files, &test.fs)?;
+    for (paths, name) in [
+        (codex, FIXTURE_TOOL_NAME),
+        (test.paths.with_platform(Platform::Pi), "other-tool"),
+    ] {
+        let lock = LockFile {
+            version: 1,
+            packages: BTreeMap::from([(name.to_string(), entry.clone())]),
+        };
+        lockfile::save(&lock, InstallScope::Global, &test.fs, &paths)?;
+    }
+    Ok(())
+}
+
 fn run_install_e2e_case(
     root: &Path,
     fixture: &InstallE2eFixture<'_>,
@@ -1664,10 +1691,8 @@ fn bundle_snapshot(skill: &BundledSkill) -> BTreeMap<PathBuf, Vec<u8>> {
         .collect()
 }
 
-fn generate_install_e2e_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
-    fs.create_dir_all(out)?;
-
-    let fixtures = vec![
+fn install_e2e_fixtures() -> Vec<InstallE2eFixture<'static>> {
+    vec![
         InstallE2eFixture {
             name: "fresh-install",
             description: "Fresh unmanaged install onto a machine with no existing locks.",
@@ -1745,10 +1770,28 @@ fn generate_install_e2e_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> 
             force: false,
             setup: setup_stale_lock_newer_file,
         },
-    ];
+        InstallE2eFixture {
+            name: "shared-dir-drifted-skip",
+            description: "Local edits to a directory that two platforms share are kept when only one of them has a lock entry.",
+            tool_version: FIXTURE_VERSION,
+            force: false,
+            setup: setup_shared_dir_drifted,
+        },
+        InstallE2eFixture {
+            name: "shared-dir-drifted-force",
+            description: "Force replaces local edits to a shared directory and both platforms report what was discarded.",
+            tool_version: FIXTURE_VERSION,
+            force: true,
+            setup: setup_shared_dir_drifted,
+        },
+    ]
+}
+
+fn generate_install_e2e_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
+    fs.create_dir_all(out)?;
 
     let mut cases = Vec::new();
-    for fixture in &fixtures {
+    for fixture in &install_e2e_fixtures() {
         cases.push(run_install_e2e_case(out, fixture, fs)?);
     }
 

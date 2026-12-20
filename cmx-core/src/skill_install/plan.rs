@@ -1,6 +1,7 @@
 use crate::error::{CmxError, Result};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::checksum;
 use crate::config;
@@ -91,30 +92,8 @@ impl SkillInstaller {
                 })
                 .collect();
 
-            // Determine the action for this platform
-            let lock = lockfile::load(install_scope, ctx.fs, &pv)?;
-            let entry = lock.packages.get(&self.tool.name);
-            let action = if let Some(guarded) = declared_version::guard(
-                &skill_dest.join("SKILL.md"),
-                entry.and_then(|entry| entry.version.as_deref()),
-                &self.tool.version,
-                force,
-                ctx.fs,
-            ) {
-                guarded
-            } else if let Some(entry) = entry {
-                decide_action_for_entry(
-                    entry,
-                    &self.tool.version,
-                    &source_checksum,
-                    force,
-                    &skill_dest,
-                    ctx,
-                )?
-            } else {
-                // Nothing on disk, or an untracked copy that is not newer.
-                TargetAction::Install
-            };
+            let action =
+                self.target_action(platform, &skill_dest, &source_checksum, scope, force, ctx)?;
 
             target_plans.push(TargetPlan {
                 platform,
@@ -134,6 +113,95 @@ impl SkillInstaller {
             force,
             targets: target_plans,
         })
+    }
+
+    /// Decide what to do with the copy in `skill_dest` for `platform`.
+    fn target_action(
+        &self,
+        platform: Platform,
+        skill_dest: &Path,
+        source_checksum: &str,
+        scope: Scope,
+        force: bool,
+        ctx: &AppContext<'_>,
+    ) -> Result<TargetAction> {
+        let pv = ctx.paths.with_platform(platform);
+        let lock = lockfile::load(scope.to_install_scope(), ctx.fs, &pv)?;
+        let entry = lock.packages.get(&self.tool.name);
+        if let Some(guarded) = declared_version::guard(
+            &skill_dest.join("SKILL.md"),
+            entry.and_then(|entry| entry.version.as_deref()),
+            &self.tool.version,
+            force,
+            ctx.fs,
+        ) {
+            return Ok(guarded);
+        }
+
+        let decide = |entry: &LockEntry| {
+            decide_action_for_entry(
+                entry,
+                &self.tool.version,
+                source_checksum,
+                force,
+                skill_dest,
+                ctx,
+            )
+        };
+        if let Some(sharing) = self.entry_sharing_dir(entry, platform, skill_dest, scope, ctx)? {
+            let action = decide(&sharing)?;
+            if !matches!(action, TargetAction::Install | TargetAction::Skip) {
+                return Ok(action);
+            }
+        }
+        // Without an entry there is nothing on disk, or an untracked copy that is
+        // not newer.
+        entry.map_or(Ok(TargetAction::Install), decide)
+    }
+
+    /// The lock entry of another platform that decides for the copy in
+    /// `skill_dest`, because `own` is absent or older than the bundle and the
+    /// other entry is not.
+    ///
+    /// Several platforms read one skills directory. Each has its own lock file, so
+    /// one of them can know about a copy that `platform` has no entry for. A newer
+    /// entry comes before one equal to the bundle, then platform order decides.
+    fn entry_sharing_dir(
+        &self,
+        own: Option<&LockEntry>,
+        platform: Platform,
+        skill_dest: &Path,
+        scope: Scope,
+        ctx: &AppContext<'_>,
+    ) -> Result<Option<LockEntry>> {
+        let against_bundle =
+            |entry: &LockEntry| compare_versions(entry.version.as_deref(), &self.tool.version);
+        if own.is_some_and(|own| against_bundle(own).is_ge()) {
+            return Ok(None);
+        }
+
+        let install_scope = scope.to_install_scope();
+        let others = platform_iter::all().filter(|&other| other != platform);
+        let mut equal = None;
+        for view in platform_iter::views_for(ctx.paths, others, ArtifactKind::Skill) {
+            let shares_dir = view
+                .paths
+                .install_dir(ArtifactKind::Skill, install_scope)
+                .is_some_and(|dir| dir.join(&self.tool.name) == skill_dest);
+            if !shares_dir {
+                continue;
+            }
+            let mut lock = lockfile::load(install_scope, ctx.fs, &view.paths)?;
+            let Some(entry) = lock.packages.remove(&self.tool.name) else {
+                continue;
+            };
+            match against_bundle(&entry) {
+                Ordering::Greater => return Ok(Some(entry)),
+                Ordering::Equal if equal.is_none() => equal = Some(entry),
+                Ordering::Equal | Ordering::Less => {}
+            }
+        }
+        Ok(equal)
     }
 }
 
@@ -307,7 +375,7 @@ mod tests {
 
     use crate::gateway::Filesystem;
     use crate::platform::Platform;
-    use crate::skill_fs::SkillFile;
+    use crate::skill_fs::{self, SkillFile};
     use crate::skill_install::{InstallPlan, TargetAction, TargetPlan, ToolIdentity};
     use crate::test_support::TestContext;
     use crate::types::{ArtifactKind, InstallScope, LockEntry, LockSource};
@@ -674,6 +742,99 @@ mod tests {
                 .unwrap();
             assert!(matches!(plan.targets[0].action, TargetAction::Install));
         }
+    }
+
+    /// Codex has an up-to-date entry for the directory it shares with Pi, which
+    /// has the entry `pi_version`. The copy on disk has `tool_py` as its script.
+    fn shared_dir(pi_version: Option<&str>, codex_version: &str, tool_py: &str) -> TestContext {
+        let t = TestContext::new();
+        let mut files = sample_skill("1.0.0").files;
+        let checksum = skill_fs::checksum_bundled(&files);
+        files[1].bytes = tool_py.as_bytes().to_vec();
+        let codex = t.paths.with_platform(Platform::Codex);
+        let dir = codex
+            .install_dir(ArtifactKind::Skill, InstallScope::Global)
+            .unwrap()
+            .join("sample");
+        skill_fs::write_skill_files(&dir, &files, &t.fs).unwrap();
+        for (platform, version) in [
+            (Platform::Codex, Some(codex_version)),
+            (Platform::Pi, pi_version),
+        ] {
+            let Some(version) = version else { continue };
+            let entry = crate::test_support::make_lock_entry_with_checksum(
+                ArtifactKind::Skill,
+                Some(version),
+                "bundled:sample",
+                "skills/sample",
+                &checksum,
+            );
+            let paths = t.paths.with_platform(platform);
+            crate::test_support::save_lock_with_entry(
+                &t.fs,
+                &paths,
+                "sample",
+                entry,
+                InstallScope::Global,
+            );
+        }
+        t
+    }
+
+    fn plan_for_pi(t: &TestContext, force: bool) -> InstallPlan {
+        installer("1.0.0")
+            .plan_for_platform(
+                &sample_skill("1.0.0"),
+                crate::skill_install::Scope::Global,
+                force,
+                Some(Platform::Pi),
+                &t.ctx(),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn edits_to_a_shared_directory_are_kept_for_a_platform_that_does_not_know_them() {
+        for pi_version in [None, Some("0.9.0")] {
+            let t = shared_dir(pi_version, "1.0.0", "print('mine')");
+
+            let plan = plan_for_pi(&t, false);
+            assert!(matches!(
+                &plan.targets[0].action,
+                TargetAction::DriftedSkip { installed } if installed == "1.0.0"
+            ));
+            installer("1.0.0").apply(&sample_skill("1.0.0"), &plan, &t.ctx()).unwrap();
+            let script = plan.targets[0].dest_dir.join("scripts/tool.py");
+            assert_eq!(t.fs.read_to_string(&script).unwrap(), "print('mine')");
+
+            let forced = plan_for_pi(&t, true);
+            let report =
+                installer("1.0.0").apply(&sample_skill("1.0.0"), &forced, &t.ctx()).unwrap();
+            assert_eq!(report.targets[0].discarded_paths, std::slice::from_ref(&script));
+            assert_eq!(t.fs.read_to_string(&script).unwrap(), "print('hello')");
+        }
+    }
+
+    #[test]
+    fn unedited_shared_directory_is_recorded_for_the_added_platform() {
+        let t = shared_dir(None, "1.0.0", "print('hello')");
+        let plan = plan_for_pi(&t, false);
+        assert!(matches!(plan.targets[0].action, TargetAction::Install));
+        installer("1.0.0").apply(&sample_skill("1.0.0"), &plan, &t.ctx()).unwrap();
+        assert!(matches!(plan_for_pi(&t, false).targets[0].action, TargetAction::Skip));
+    }
+
+    #[test]
+    fn older_or_newer_entry_of_a_platform_sharing_the_directory() {
+        let older = shared_dir(None, "0.9.0", "print('old')");
+        assert!(matches!(plan_for_pi(&older, false).targets[0].action, TargetAction::Install));
+
+        let newer = shared_dir(None, "2.0.0", "print('new')");
+        assert!(plan_for_pi(&newer, false).is_blocked());
+        assert!(matches!(
+            &plan_for_pi(&newer, true).targets[0].action,
+            TargetAction::Downgrade { from } if from == "2.0.0"
+        ));
     }
 
     #[test]

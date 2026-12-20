@@ -394,6 +394,26 @@ reports the lock's version.
 
 `status` is not changed by this: its installed version is the lock entry's.
 
+### 7.2 Platforms that share a skill directory
+
+Several platforms read one skill directory (§4), but each has its own lockfile.
+So a platform's own entry does not always describe the copy. When §7.1 does not
+apply, and a target has no lock entry or its `I` is older than `B`, `plan` looks
+at the entries of **every other platform** with the same destination at this
+scope, targeted or not:
+
+1. It takes the first entry, in the order of §4, that is newer than `B`. If there
+   is none, it takes the first one equal to `B`. Older entries are ignored.
+2. It applies the table in §7 to that entry. When the result is **DriftedSkip**,
+   **RefuseNewer**, **Downgrade**, or the forced **Update** of a drifted copy,
+   that is the target's action.
+3. Otherwise the target's own entry decides, as in §7. So a platform that is added
+   to an unedited, current copy gets **Install**, which records its lock entry.
+
+Without this, adding a platform installs over edits that another platform reports
+as preserved. A **DriftedSkip** writes no lock entry for the added platform.
+Agents are not affected: no two platforms share an agent file.
+
 ---
 
 ## 8. Target resolution and cmx-detection

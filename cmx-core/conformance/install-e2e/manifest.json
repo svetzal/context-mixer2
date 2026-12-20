@@ -198,6 +198,42 @@
         "locks_dir": "stale-lock-newer-file-refuse/expected/locks",
         "report_path": "stale-lock-newer-file-refuse/expected/report.json"
       }
+    },
+    {
+      "name": "shared-dir-drifted-skip",
+      "description": "Local edits to a directory that two platforms share are kept when only one of them has a lock entry.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": false,
+        "bundle_dir": "shared-dir-drifted-skip/bundle",
+        "pre_tree_dir": "shared-dir-drifted-skip/pre/tree",
+        "pre_locks_dir": "shared-dir-drifted-skip/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "shared-dir-drifted-skip/expected/tree",
+        "locks_dir": "shared-dir-drifted-skip/expected/locks",
+        "report_path": "shared-dir-drifted-skip/expected/report.json"
+      }
+    },
+    {
+      "name": "shared-dir-drifted-force",
+      "description": "Force replaces local edits to a shared directory and both platforms report what was discarded.",
+      "input": {
+        "tool_name": "fixture-tool",
+        "tool_version": "2.4.6",
+        "scope": "global",
+        "force": true,
+        "bundle_dir": "shared-dir-drifted-force/bundle",
+        "pre_tree_dir": "shared-dir-drifted-force/pre/tree",
+        "pre_locks_dir": "shared-dir-drifted-force/pre/locks"
+      },
+      "expected": {
+        "tree_dir": "shared-dir-drifted-force/expected/tree",
+        "locks_dir": "shared-dir-drifted-force/expected/locks",
+        "report_path": "shared-dir-drifted-force/expected/report.json"
+      }
     }
   ]
 }

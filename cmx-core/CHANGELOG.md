@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the bundle and the lock entry, the action is `RefuseNewer`, or `Downgrade` with
   `force`. This includes generated Codex agents. An untracked copy that is older,
   equal, or declares no readable version is still installed over without `force`.
+- `plan` no longer overwrites local edits when a platform is added that shares a
+  skill directory with one already in use, such as Pi with Codex in
+  `.agents/skills`. The added platform had no lock entry, so the edited copy was
+  installed over while the report said it was kept for the other platform. The
+  lock entries of every platform that shares the directory now count, and the
+  edits are kept for all of them unless `force` is set.
 
 ## [0.6.0] - 2026-12-12
 
