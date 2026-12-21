@@ -7,6 +7,7 @@ use crate::flags::Force;
 use std::process::ExitCode;
 
 use cmx_core::context::AppContext;
+use cmx_core::platform::Platform;
 use cmx_core::skill_install::{
     BundledSkill, InstallPlan, RemoveReport, Report, Scope, SkillInstaller, TargetAction,
     ToolIdentity,
@@ -63,12 +64,18 @@ impl InitOutcome {
     }
 }
 
-/// Install (or update) cmx's companion skill.
-pub fn run_init(scope: Scope, force: Force, ctx: &AppContext<'_>) -> Result<InitOutcome> {
+/// Install (or update) cmx's companion skill for `platform`, or for the default
+/// targets when it is `None`.
+pub fn run_init(
+    scope: Scope,
+    force: Force,
+    platform: Option<Platform>,
+    ctx: &AppContext<'_>,
+) -> Result<InitOutcome> {
     let skill = bundled_skill();
     let installer = make_installer();
 
-    let plan = installer.plan(&skill, scope, force.is_yes(), ctx)?;
+    let plan = installer.plan_for_platform(&skill, scope, force.is_yes(), platform, ctx)?;
     if plan.is_blocked() {
         let reasons = plan
             .targets
@@ -92,10 +99,15 @@ pub fn run_init(scope: Scope, force: Force, ctx: &AppContext<'_>) -> Result<Init
     Ok(InitOutcome::Installed(report))
 }
 
-/// Uninstall cmx's companion skill.
-pub fn run_remove(scope: Scope, ctx: &AppContext<'_>) -> Result<InitOutcome> {
+/// Uninstall cmx's companion skill from `platform`, or from every relevant
+/// platform when it is `None`.
+pub fn run_remove(
+    scope: Scope,
+    platform: Option<Platform>,
+    ctx: &AppContext<'_>,
+) -> Result<InitOutcome> {
     let installer = make_installer();
-    let report = installer.remove(scope, ctx)?;
+    let report = installer.remove_for_platform(scope, platform, ctx)?;
     Ok(InitOutcome::Removed(report))
 }
 
@@ -104,7 +116,6 @@ mod tests {
     use super::*;
     use cmx_core::checksum;
     use cmx_core::gateway::Filesystem;
-    use cmx_core::platform::Platform;
     use cmx_core::test_support::{TestContext, make_lock_entry_versioned, save_lock_with_entry};
     use cmx_core::types::{ArtifactKind, InstallScope};
 
@@ -124,7 +135,7 @@ mod tests {
         // declare the cmx binary version and leave no placeholder behind.
         let t = TestContext::new();
         let ctx = t.ctx();
-        run_init(Scope::Global, Force::No, &ctx).unwrap();
+        run_init(Scope::Global, Force::No, None, &ctx).unwrap();
 
         let skill_md = t
             .paths
@@ -150,7 +161,7 @@ mod tests {
         let t = TestContext::new();
         let ctx = t.ctx();
 
-        let outcome = run_init(Scope::Global, Force::No, &ctx).unwrap();
+        let outcome = run_init(Scope::Global, Force::No, None, &ctx).unwrap();
         match outcome {
             InitOutcome::Installed(report) => {
                 assert_eq!(report.tool.name, "cmx");
@@ -164,12 +175,34 @@ mod tests {
     }
 
     #[test]
+    fn a_platform_limits_both_install_and_remove() {
+        let t = TestContext::new();
+        let ctx = t.ctx();
+        let copy = |platform: Platform| {
+            let paths = t.paths.with_platform(platform);
+            paths
+                .install_dir(ArtifactKind::Skill, InstallScope::Global)
+                .unwrap()
+                .join("cmx")
+        };
+
+        run_init(Scope::Global, Force::No, Some(Platform::Pi), &ctx).unwrap();
+        assert!(t.fs.exists(&copy(Platform::Pi)));
+        assert!(!t.fs.exists(&copy(Platform::Claude)), "Claude was not asked for");
+
+        run_init(Scope::Global, Force::No, Some(Platform::Claude), &ctx).unwrap();
+        run_remove(Scope::Global, Some(Platform::Pi), &ctx).unwrap();
+        assert!(!t.fs.exists(&copy(Platform::Pi)));
+        assert!(t.fs.exists(&copy(Platform::Claude)), "Claude keeps its copy");
+    }
+
+    #[test]
     fn run_init_rerun_is_a_skip() {
         let t = TestContext::new();
         let ctx = t.ctx();
-        run_init(Scope::Global, Force::No, &ctx).unwrap();
+        run_init(Scope::Global, Force::No, None, &ctx).unwrap();
 
-        let outcome = run_init(Scope::Global, Force::No, &ctx).unwrap();
+        let outcome = run_init(Scope::Global, Force::No, None, &ctx).unwrap();
         match outcome {
             InitOutcome::Installed(report) => {
                 assert_eq!(report.applied().count(), 0);
@@ -184,9 +217,9 @@ mod tests {
     fn run_remove_after_install_reports_removal() {
         let t = TestContext::new();
         let ctx = t.ctx();
-        run_init(Scope::Global, Force::No, &ctx).unwrap();
+        run_init(Scope::Global, Force::No, None, &ctx).unwrap();
 
-        let outcome = run_remove(Scope::Global, &ctx).unwrap();
+        let outcome = run_remove(Scope::Global, None, &ctx).unwrap();
         match outcome {
             InitOutcome::Removed(report) => {
                 assert!(report.was_on_disk);
@@ -205,7 +238,7 @@ mod tests {
         save_lock_with_entry(&t.fs, &t.paths, "cmx", entry, InstallScope::Global);
         let ctx = t.ctx();
 
-        let outcome = run_init(Scope::Global, Force::No, &ctx).unwrap();
+        let outcome = run_init(Scope::Global, Force::No, None, &ctx).unwrap();
         match outcome {
             InitOutcome::Blocked { plan, reasons } => {
                 assert_eq!(plan.targets.len(), 1);
@@ -228,7 +261,7 @@ mod tests {
         let newer = "---\nname: cmx\nmetadata:\n  version: \"99.0.0\"\n---\n# Newer\n";
         t.fs.add_file(&skill_md, newer);
 
-        let outcome = run_init(Scope::Global, Force::No, &t.ctx()).unwrap();
+        let outcome = run_init(Scope::Global, Force::No, None, &t.ctx()).unwrap();
 
         assert_eq!(outcome.exit_code(), ExitCode::FAILURE);
         assert!(outcome.to_string().contains("99.0.0"));
@@ -239,7 +272,7 @@ mod tests {
     fn run_init_drifted_copy_without_force_skips_and_fails() {
         let t = TestContext::new();
         let initial_ctx = t.ctx();
-        run_init(Scope::Global, Force::No, &initial_ctx).unwrap();
+        run_init(Scope::Global, Force::No, None, &initial_ctx).unwrap();
 
         let claude_paths = t.paths.with_platform(Platform::Claude);
         let skill_dir = claude_paths
@@ -252,7 +285,7 @@ mod tests {
         t.fs.add_file(&skill_md, drifted.as_str());
 
         let ctx = t.ctx();
-        let outcome = run_init(Scope::Global, Force::No, &ctx).unwrap();
+        let outcome = run_init(Scope::Global, Force::No, None, &ctx).unwrap();
         let rendered = outcome.to_string();
         assert_eq!(outcome.exit_code(), ExitCode::FAILURE);
         assert!(rendered.contains("Skipped 1 drifted copy (use --force)."));
@@ -275,7 +308,7 @@ mod tests {
     fn run_init_force_overwrites_drifted_copy_and_exits_success() {
         let t = TestContext::new();
         let initial_ctx = t.ctx();
-        run_init(Scope::Global, Force::No, &initial_ctx).unwrap();
+        run_init(Scope::Global, Force::No, None, &initial_ctx).unwrap();
 
         let claude_paths = t.paths.with_platform(Platform::Claude);
         let skill_dir = claude_paths
@@ -292,7 +325,7 @@ mod tests {
         t.fs.add_file(&local_only, "scratch notes\n");
 
         let ctx = t.ctx();
-        let outcome = run_init(Scope::Global, Force::Yes, &ctx).unwrap();
+        let outcome = run_init(Scope::Global, Force::Yes, None, &ctx).unwrap();
         let rendered = outcome.to_string();
         assert_eq!(outcome.exit_code(), ExitCode::SUCCESS);
         assert!(rendered.contains("Discarding local modification:"));
@@ -329,7 +362,7 @@ mod tests {
         save_lock_with_entry(&t.fs, &t.paths, "cmx", entry, InstallScope::Global);
         let ctx = t.ctx();
 
-        let outcome = run_init(Scope::Global, Force::Yes, &ctx).unwrap();
+        let outcome = run_init(Scope::Global, Force::Yes, None, &ctx).unwrap();
         assert_eq!(outcome.exit_code(), ExitCode::SUCCESS);
         match outcome {
             InitOutcome::Installed(report) => {

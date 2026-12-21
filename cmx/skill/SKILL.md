@@ -60,7 +60,7 @@ cmx info <name> --json  → flat object: path, version, installed_at, source,
                           locally_modified, activation_description,
                           summary (str|null — null when no LLM available)
 cmx doctor --json       → {"artifacts": [{name, kind, scope, state, diverged,
-                            locations: [{path, platform, state, version}], ..}],
+                            locations: [{path, platform: str|null, state, version}], ..}],
                            "summary": {tracked, drifted, untracked, orphaned,
                                        external, missing, diverged,
                                        set_inconsistent},
@@ -202,8 +202,16 @@ platforms, use `sync`, not `update`.
 
 `update` replaces a tracked copy with the source's (files the source dropped are
 removed). A copy whose files already match the source is not "locally
-modified", and platforms sharing one install dir (Codex + Hermes use
-`.agents/skills` at project scope) are refreshed together.
+modified".
+
+**Tools that read one skills directory are one group.** opencode, Codex, Pi,
+Crush, Zed, OpenHands and Devin all read `~/.agents/skills`; at project scope Amp
+and Hermes read `.agents/skills` too. Installing, updating or uninstalling a skill
+for one of them does it for all of them, so do not repeat the command per tool, and
+do not use `uninstall --platform` to drop a skill from only one of them. Output and
+the `platforms` fields name only the tools cmx has seen on the machine (a config
+folder, a lock entry, or the managed list). A tool that is not named still gets
+the skill.
 
 Check `cmx info <name> --json | jq .locally_modified` before updating a
 single artifact — a `true` means plain `update` will refuse and you must
@@ -300,7 +308,8 @@ cmx installs *this* skill through the same shared installer library
 cmx init                 # install (or update) this skill into ~/.claude/skills/cmx/
 cmx init --local          # install into .claude/skills/ in the current project instead
 cmx init --force          # overwrite even if the installed copy is a newer version
-cmx init --remove [--local]   # uninstall
+cmx init --platform <tool>    # for that tool only; default: managed or in-use tools
+cmx init --remove [--local] [--platform <tool>]   # uninstall
 cmx init --json           # machine-readable report instead of human text
 ```
 

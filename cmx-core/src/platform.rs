@@ -39,6 +39,10 @@ struct PlatformSpec {
     /// `Some` for platforms that support file-droppable agents; the variant
     /// selects the installed format. `None` for skills-only tools.
     agent_format: Option<AgentFormat>,
+    /// The tool's own configuration folders, relative to `$HOME`. Any one of them
+    /// is a sign that the tool has run here. Never a folder tools share
+    /// (`.agents`), which says nothing about which tool is present.
+    config_dirs: &'static [&'static str],
 }
 
 /// Human-readable, per-platform help text for the `--platform` CLI flag, one line
@@ -142,84 +146,98 @@ impl Platform {
                 slug: "",
                 manifest_dir: None,
                 agent_format: Some(AgentFormat::Markdown),
+                config_dirs: &[".claude"],
             },
             Self::Copilot => PlatformSpec {
                 name: "copilot",
                 slug: "copilot",
                 manifest_dir: Some(".copilot-plugin"),
                 agent_format: Some(AgentFormat::Markdown),
+                config_dirs: &[".copilot"],
             },
             Self::Cursor => PlatformSpec {
                 name: "cursor",
                 slug: "cursor",
                 manifest_dir: Some(".cursor-plugin"),
                 agent_format: Some(AgentFormat::Markdown),
+                config_dirs: &[".cursor"],
             },
             Self::Windsurf => PlatformSpec {
                 name: "windsurf",
                 slug: "windsurf",
                 manifest_dir: Some(".windsurf-plugin"),
                 agent_format: Some(AgentFormat::Markdown),
+                config_dirs: &[".codeium/windsurf"],
             },
             Self::Gemini => PlatformSpec {
                 name: "gemini",
                 slug: "gemini",
                 manifest_dir: Some(".gemini-plugin"),
                 agent_format: Some(AgentFormat::Markdown),
+                config_dirs: &[".gemini"],
             },
             Self::Opencode => PlatformSpec {
                 name: "opencode",
                 slug: "opencode",
                 manifest_dir: None,
                 agent_format: Some(AgentFormat::Markdown),
+                config_dirs: &[".config/opencode", ".local/share/opencode"],
             },
             Self::Codex => PlatformSpec {
                 name: "codex",
                 slug: "codex",
                 manifest_dir: None,
                 agent_format: Some(AgentFormat::Toml),
+                config_dirs: &[".codex"],
             },
             Self::Pi => PlatformSpec {
                 name: "pi",
                 slug: "pi",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".pi"],
             },
             Self::Crush => PlatformSpec {
                 name: "crush",
                 slug: "crush",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".config/crush", ".local/share/crush"],
             },
             Self::Amp => PlatformSpec {
                 name: "amp",
                 slug: "amp",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".config/amp"],
             },
             Self::Zed => PlatformSpec {
                 name: "zed",
                 slug: "zed",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".config/zed", ".local/share/zed"],
             },
             Self::Openhands => PlatformSpec {
                 name: "openhands",
                 slug: "openhands",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".openhands"],
             },
             Self::Hermes => PlatformSpec {
                 name: "hermes",
                 slug: "hermes",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".hermes"],
             },
             Self::Devin => PlatformSpec {
                 name: "devin",
                 slug: "devin",
                 manifest_dir: None,
                 agent_format: None,
+                config_dirs: &[".config/devin"],
             },
         }
     }
@@ -325,6 +343,13 @@ impl Platform {
     /// means skills-only.
     pub fn supports(self, kind: ArtifactKind) -> bool {
         kind == ArtifactKind::Skill || self.spec().agent_format.is_some()
+    }
+
+    /// The tool's own configuration folders, relative to `$HOME`. One of them
+    /// existing is a sign that the tool has run on this machine; see
+    /// [`crate::sharing::seen_platforms`].
+    pub fn config_dirs(self) -> &'static [&'static str] {
+        self.spec().config_dirs
     }
 
     /// The file extension for an installed agent on this platform.

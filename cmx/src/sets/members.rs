@@ -5,7 +5,6 @@ use std::collections::HashSet;
 
 use crate::config;
 use crate::context::AppContext;
-use crate::lockfile;
 use crate::scan_marketplace::{PluginScan, scan_marketplace_plugin};
 use crate::source_iter;
 use crate::types::{ArtifactKind, InstallScope, SetMember};
@@ -85,7 +84,7 @@ pub(super) fn resolve_member(arg: &str, ctx: &AppContext<'_>) -> Result<SetMembe
 
     let mut candidates: Vec<(ArtifactKind, String)> = Vec::new();
     for scope in InstallScope::ALL {
-        let lock = lockfile::load(scope, ctx.fs, ctx.paths)?;
+        let lock = crate::sharing::load_group_lock(scope, ctx)?;
         if let Some(entry) = lock.packages.get(name) {
             candidates.push((entry.artifact_type, entry.source.repo.clone()));
         }

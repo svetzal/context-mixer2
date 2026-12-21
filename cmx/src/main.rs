@@ -87,6 +87,7 @@ fn run(cli: Cli, ctx: &AppContext<'_>, paths: &ConfigPaths) -> Result<ExitCode> 
                 scope: scope_from(local),
                 force: Force::from_flag(force),
                 remove,
+                platform: selector,
                 output,
             },
             ctx,
@@ -182,6 +183,7 @@ struct InitArgs {
     scope: InstallScope,
     force: Force,
     remove: bool,
+    platform: Option<Platform>,
     output: OutputArgs,
 }
 
@@ -192,9 +194,9 @@ fn handle_init(args: InitArgs, ctx: &AppContext<'_>) -> Result<ExitCode> {
         InstallScope::Global => cmx_core::skill_install::Scope::Global,
     };
     let outcome = if args.remove {
-        cmx::init::run_remove(scope, ctx)?
+        cmx::init::run_remove(scope, args.platform, ctx)?
     } else {
-        cmx::init::run_init(scope, args.force, ctx)?
+        cmx::init::run_init(scope, args.force, args.platform, ctx)?
     };
     if args.output.json {
         print_json(&cmx::display::init::init_json(&outcome))?;
@@ -491,6 +493,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: false,
+            platform: None,
             output: no_json(),
         };
         let result = handle_init(args, &ctx);
@@ -506,6 +509,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: false,
+            platform: None,
             output: OutputArgs { json: true },
         };
         let result = handle_init(args, &ctx);
@@ -520,6 +524,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: false,
+            platform: None,
             output: no_json(),
         };
         assert!(handle_init(install, &ctx).is_ok());
@@ -527,6 +532,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: true,
+            platform: None,
             output: no_json(),
         };
         let result = handle_init(remove, &ctx);
@@ -545,6 +551,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::Yes,
             remove: false,
+            platform: None,
             output: no_json(),
         };
         let result = handle_init(args, &ctx);
@@ -559,6 +566,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: false,
+            platform: None,
             output: no_json(),
         };
         assert_eq!(handle_init(initial_args, &initial_ctx).unwrap(), ExitCode::SUCCESS);
@@ -576,6 +584,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: false,
+            platform: None,
             output: no_json(),
         };
         let result = handle_init(args, &ctx);
@@ -590,6 +599,7 @@ mod tests {
             scope: InstallScope::Global,
             force: Force::No,
             remove: false,
+            platform: None,
             output: no_json(),
         };
 

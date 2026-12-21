@@ -1,0 +1,1078 @@
+{
+  "schema_version": 1,
+  "groups": [
+    {
+      "name": "claude-agent-global",
+      "input": {
+        "platform": "claude",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "claude"
+        ]
+      }
+    },
+    {
+      "name": "copilot-agent-global",
+      "input": {
+        "platform": "copilot",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "copilot"
+        ]
+      }
+    },
+    {
+      "name": "cursor-agent-global",
+      "input": {
+        "platform": "cursor",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "cursor"
+        ]
+      }
+    },
+    {
+      "name": "windsurf-agent-global",
+      "input": {
+        "platform": "windsurf",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "windsurf"
+        ]
+      }
+    },
+    {
+      "name": "gemini-agent-global",
+      "input": {
+        "platform": "gemini",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "gemini"
+        ]
+      }
+    },
+    {
+      "name": "opencode-agent-global",
+      "input": {
+        "platform": "opencode",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode"
+        ]
+      }
+    },
+    {
+      "name": "codex-agent-global",
+      "input": {
+        "platform": "codex",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "codex"
+        ]
+      }
+    },
+    {
+      "name": "pi-agent-global",
+      "input": {
+        "platform": "pi",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "crush-agent-global",
+      "input": {
+        "platform": "crush",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "amp-agent-global",
+      "input": {
+        "platform": "amp",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "zed-agent-global",
+      "input": {
+        "platform": "zed",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "openhands-agent-global",
+      "input": {
+        "platform": "openhands",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "hermes-agent-global",
+      "input": {
+        "platform": "hermes",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "devin-agent-global",
+      "input": {
+        "platform": "devin",
+        "kind": "agent",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "claude-agent-local",
+      "input": {
+        "platform": "claude",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "claude"
+        ]
+      }
+    },
+    {
+      "name": "copilot-agent-local",
+      "input": {
+        "platform": "copilot",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "copilot"
+        ]
+      }
+    },
+    {
+      "name": "cursor-agent-local",
+      "input": {
+        "platform": "cursor",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "cursor"
+        ]
+      }
+    },
+    {
+      "name": "windsurf-agent-local",
+      "input": {
+        "platform": "windsurf",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "windsurf"
+        ]
+      }
+    },
+    {
+      "name": "gemini-agent-local",
+      "input": {
+        "platform": "gemini",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "gemini"
+        ]
+      }
+    },
+    {
+      "name": "opencode-agent-local",
+      "input": {
+        "platform": "opencode",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode"
+        ]
+      }
+    },
+    {
+      "name": "codex-agent-local",
+      "input": {
+        "platform": "codex",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "codex"
+        ]
+      }
+    },
+    {
+      "name": "pi-agent-local",
+      "input": {
+        "platform": "pi",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "crush-agent-local",
+      "input": {
+        "platform": "crush",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "amp-agent-local",
+      "input": {
+        "platform": "amp",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "zed-agent-local",
+      "input": {
+        "platform": "zed",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "openhands-agent-local",
+      "input": {
+        "platform": "openhands",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "hermes-agent-local",
+      "input": {
+        "platform": "hermes",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "devin-agent-local",
+      "input": {
+        "platform": "devin",
+        "kind": "agent",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": []
+      }
+    },
+    {
+      "name": "claude-skill-global",
+      "input": {
+        "platform": "claude",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "claude"
+        ]
+      }
+    },
+    {
+      "name": "copilot-skill-global",
+      "input": {
+        "platform": "copilot",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "copilot"
+        ]
+      }
+    },
+    {
+      "name": "cursor-skill-global",
+      "input": {
+        "platform": "cursor",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "cursor"
+        ]
+      }
+    },
+    {
+      "name": "windsurf-skill-global",
+      "input": {
+        "platform": "windsurf",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "windsurf"
+        ]
+      }
+    },
+    {
+      "name": "gemini-skill-global",
+      "input": {
+        "platform": "gemini",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "gemini"
+        ]
+      }
+    },
+    {
+      "name": "opencode-skill-global",
+      "input": {
+        "platform": "opencode",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "codex-skill-global",
+      "input": {
+        "platform": "codex",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "pi-skill-global",
+      "input": {
+        "platform": "pi",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "crush-skill-global",
+      "input": {
+        "platform": "crush",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "amp-skill-global",
+      "input": {
+        "platform": "amp",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "amp"
+        ]
+      }
+    },
+    {
+      "name": "zed-skill-global",
+      "input": {
+        "platform": "zed",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "openhands-skill-global",
+      "input": {
+        "platform": "openhands",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "hermes-skill-global",
+      "input": {
+        "platform": "hermes",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "hermes"
+        ]
+      }
+    },
+    {
+      "name": "devin-skill-global",
+      "input": {
+        "platform": "devin",
+        "kind": "skill",
+        "scope": "global"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "zed",
+          "openhands",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "claude-skill-local",
+      "input": {
+        "platform": "claude",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "claude"
+        ]
+      }
+    },
+    {
+      "name": "copilot-skill-local",
+      "input": {
+        "platform": "copilot",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "copilot"
+        ]
+      }
+    },
+    {
+      "name": "cursor-skill-local",
+      "input": {
+        "platform": "cursor",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "cursor"
+        ]
+      }
+    },
+    {
+      "name": "windsurf-skill-local",
+      "input": {
+        "platform": "windsurf",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "windsurf"
+        ]
+      }
+    },
+    {
+      "name": "gemini-skill-local",
+      "input": {
+        "platform": "gemini",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "gemini"
+        ]
+      }
+    },
+    {
+      "name": "opencode-skill-local",
+      "input": {
+        "platform": "opencode",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "codex-skill-local",
+      "input": {
+        "platform": "codex",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "pi-skill-local",
+      "input": {
+        "platform": "pi",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "crush-skill-local",
+      "input": {
+        "platform": "crush",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "amp-skill-local",
+      "input": {
+        "platform": "amp",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "zed-skill-local",
+      "input": {
+        "platform": "zed",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "openhands-skill-local",
+      "input": {
+        "platform": "openhands",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "hermes-skill-local",
+      "input": {
+        "platform": "hermes",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "devin-skill-local",
+      "input": {
+        "platform": "devin",
+        "kind": "skill",
+        "scope": "local"
+      },
+      "expected": {
+        "platforms": [
+          "opencode",
+          "codex",
+          "pi",
+          "crush",
+          "amp",
+          "zed",
+          "openhands",
+          "hermes",
+          "devin"
+        ]
+      }
+    }
+  ],
+  "seen": [
+    {
+      "name": "config-folders",
+      "description": "A tool's own configuration folder is a trace of it.",
+      "input": {
+        "config_platforms": [],
+        "home_dirs": [
+          ".codex",
+          ".local/share/opencode",
+          ".config/devin"
+        ],
+        "skill_dirs": [],
+        "records": []
+      },
+      "expected": {
+        "seen_platforms": [
+          "opencode",
+          "codex",
+          "devin"
+        ]
+      }
+    },
+    {
+      "name": "managed-and-recorded",
+      "description": "The managed list and a lock entry at either scope are traces too.",
+      "input": {
+        "config_platforms": [
+          "zed"
+        ],
+        "home_dirs": [],
+        "skill_dirs": [],
+        "records": [
+          {
+            "platform": "pi",
+            "kind": "skill",
+            "scope": "global"
+          },
+          {
+            "platform": "crush",
+            "kind": "skill",
+            "scope": "local"
+          }
+        ]
+      },
+      "expected": {
+        "seen_platforms": [
+          "pi",
+          "crush",
+          "zed"
+        ]
+      }
+    },
+    {
+      "name": "shared-folders-are-no-trace",
+      "description": "A folder that several tools read does not say which of them is present.",
+      "input": {
+        "config_platforms": [],
+        "home_dirs": [],
+        "skill_dirs": [
+          ".agents/skills",
+          ".config/agents/skills"
+        ],
+        "records": []
+      },
+      "expected": {
+        "seen_platforms": []
+      }
+    }
+  ],
+  "install": [
+    {
+      "name": "other-reader-with-an-entry-gets-the-new-one",
+      "description": "Pi recorded the older copy that Codex's install replaces. Zed only reads it.",
+      "selector": "codex",
+      "input": {
+        "config_platforms": [],
+        "home_dirs": [
+          ".config/zed"
+        ],
+        "skill_dirs": [
+          ".agents/skills"
+        ],
+        "records": [
+          {
+            "platform": "pi",
+            "kind": "skill",
+            "scope": "global"
+          }
+        ]
+      },
+      "expected": {
+        "named_platforms": [
+          "codex",
+          "pi",
+          "zed"
+        ],
+        "recorded_versions": {
+          "codex": "2.4.6",
+          "pi": "2.4.6"
+        }
+      }
+    },
+    {
+      "name": "an-agent-entry-of-the-same-name-is-kept",
+      "description": "The opencode entry is for an agent, so installing the skill leaves it.",
+      "selector": "codex",
+      "input": {
+        "config_platforms": [],
+        "home_dirs": [],
+        "skill_dirs": [],
+        "records": [
+          {
+            "platform": "opencode",
+            "kind": "agent",
+            "scope": "global"
+          }
+        ]
+      },
+      "expected": {
+        "named_platforms": [
+          "opencode",
+          "codex"
+        ],
+        "recorded_versions": {
+          "codex": "2.4.6",
+          "opencode": "1.0.0"
+        }
+      }
+    }
+  ],
+  "remove": [
+    {
+      "name": "every-reader-loses-its-entry",
+      "description": "Only Pi is managed, but Codex reads the same copy and recorded it.",
+      "selector": null,
+      "input": {
+        "config_platforms": [
+          "pi"
+        ],
+        "home_dirs": [
+          ".config/zed"
+        ],
+        "skill_dirs": [
+          ".agents/skills",
+          ".claude/skills"
+        ],
+        "records": [
+          {
+            "platform": "codex",
+            "kind": "skill",
+            "scope": "global"
+          },
+          {
+            "platform": "claude",
+            "kind": "skill",
+            "scope": "global"
+          }
+        ]
+      },
+      "expected": {
+        "removed_dirs": [
+          "/home/testuser/.agents/skills/fixture-tool"
+        ],
+        "platforms_cleared": [
+          "codex"
+        ],
+        "removed_for": [
+          "codex",
+          "pi",
+          "zed"
+        ],
+        "remaining_records": [
+          "claude"
+        ]
+      }
+    },
+    {
+      "name": "an-agent-of-the-same-name-stays-recorded",
+      "description": "The opencode entry is for an agent, so removing the skill leaves it.",
+      "selector": null,
+      "input": {
+        "config_platforms": [
+          "codex"
+        ],
+        "home_dirs": [],
+        "skill_dirs": [
+          ".agents/skills"
+        ],
+        "records": [
+          {
+            "platform": "opencode",
+            "kind": "agent",
+            "scope": "global"
+          },
+          {
+            "platform": "codex",
+            "kind": "skill",
+            "scope": "global"
+          }
+        ]
+      },
+      "expected": {
+        "removed_dirs": [
+          "/home/testuser/.agents/skills/fixture-tool"
+        ],
+        "platforms_cleared": [
+          "codex"
+        ],
+        "removed_for": [
+          "opencode",
+          "codex"
+        ],
+        "remaining_records": [
+          "opencode"
+        ]
+      }
+    },
+    {
+      "name": "a-selector-leaves-the-other-directories",
+      "description": "Pi is asked for, so Codex loses the copy it shares. Claude keeps its own.",
+      "selector": "pi",
+      "input": {
+        "config_platforms": [
+          "claude"
+        ],
+        "home_dirs": [],
+        "skill_dirs": [
+          ".agents/skills",
+          ".claude/skills"
+        ],
+        "records": [
+          {
+            "platform": "codex",
+            "kind": "skill",
+            "scope": "global"
+          },
+          {
+            "platform": "claude",
+            "kind": "skill",
+            "scope": "global"
+          }
+        ]
+      },
+      "expected": {
+        "removed_dirs": [
+          "/home/testuser/.agents/skills/fixture-tool"
+        ],
+        "platforms_cleared": [
+          "codex"
+        ],
+        "removed_for": [
+          "codex"
+        ],
+        "remaining_records": [
+          "claude"
+        ]
+      }
+    }
+  ]
+}

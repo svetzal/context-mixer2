@@ -9,8 +9,8 @@ use crate::checksum;
 use crate::config;
 use crate::context::AppContext;
 use crate::local_modification;
-use crate::lockfile;
 use crate::platform_iter;
+use crate::sharing;
 use crate::source_iter;
 use crate::types::{ArtifactKind, Deprecation, InstallScope};
 
@@ -192,7 +192,7 @@ pub(crate) fn gather_info(
     path: &Path,
     ctx: &AppContext<'_>,
 ) -> Result<ArtifactInfo> {
-    let lock = lockfile::load(scope, ctx.fs, ctx.paths)?;
+    let lock = sharing::load_group_lock(scope, ctx)?;
     let installed = config::installed_single_with_lock_data(name, &lock, kind);
     let lock_entry = installed.as_ref().and_then(|ia| ia.lock_entry);
 

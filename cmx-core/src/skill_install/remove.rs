@@ -2,18 +2,34 @@ use crate::artifact_remove::remove_artifact_across_platforms;
 use crate::config;
 use crate::context::AppContext;
 use crate::error::Result;
-use crate::types::ArtifactKind;
+use crate::platform::Platform;
+use crate::sharing;
+use crate::types::{ArtifactKind, InstallScope};
 
 use super::{RemoveReport, Scope, SkillInstaller};
 
 impl SkillInstaller {
     /// Remove this skill from all relevant platforms.
     pub fn remove(&self, scope: Scope, ctx: &AppContext<'_>) -> Result<RemoveReport> {
+        self.remove_for_platform(scope, None, ctx)
+    }
+
+    /// Remove this skill from one platform, and from those that read the same
+    /// directory, or from all relevant platforms when `platform` is `None`.
+    ///
+    /// With a platform, the bundled source stays registered while any platform
+    /// still has the skill recorded, at either scope.
+    pub fn remove_for_platform(
+        &self,
+        scope: Scope,
+        platform: Option<Platform>,
+        ctx: &AppContext<'_>,
+    ) -> Result<RemoveReport> {
         let install_scope = scope.to_install_scope();
-        let platform_targets = config::managed_or_all_platforms(ctx.fs, ctx.paths)?
-            .into_iter()
-            .filter(|p| p.supports(ArtifactKind::Skill))
-            .collect::<Vec<_>>();
+        let platform_targets = match platform {
+            Some(platform) => vec![platform],
+            None => config::managed_or_all_platforms(ctx.fs, ctx.paths)?,
+        };
 
         let removal = remove_artifact_across_platforms(
             &self.tool.name,
@@ -26,7 +42,10 @@ impl SkillInstaller {
         // Source unregistration is specific to bundled skills and not part of the
         // shared remove primitive.
         let source_name = format!("bundled:{}", self.tool.name);
-        let source_unregistered = if let Ok(sources) = config::load_sources(ctx.fs, ctx.paths) {
+        let source_in_use = platform.is_some() && self.is_recorded_anywhere(ctx)?;
+        let source_unregistered = if source_in_use {
+            false
+        } else if let Ok(sources) = config::load_sources(ctx.fs, ctx.paths) {
             if sources.sources.contains_key(&source_name) {
                 if let Some(entry) = sources.sources.get(&source_name)
                     && let Some(path) = &entry.path
@@ -52,10 +71,24 @@ impl SkillInstaller {
             scope: install_scope,
             removed_dirs: removal.removed_paths,
             platforms_cleared: removal.platforms_cleared,
+            removed_for: removal.removed_for,
             source_unregistered,
             was_on_disk: removal.was_on_disk,
             was_tracked: removal.was_tracked,
         })
+    }
+
+    /// Whether any platform's lock file, at either scope, records this skill.
+    fn is_recorded_anywhere(&self, ctx: &AppContext<'_>) -> Result<bool> {
+        for scope in InstallScope::ALL {
+            for platform in Platform::ALL {
+                let kind = ArtifactKind::Skill;
+                if !sharing::holders(platform, kind, &self.tool.name, scope, ctx)?.is_empty() {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 }
 
@@ -92,6 +125,32 @@ mod tests {
 
         let lock = lockfile::load(InstallScope::Global, &t.fs, &t.paths).unwrap();
         assert!(!lock.packages.contains_key("sample"));
+    }
+
+    #[test]
+    fn removing_for_one_platform_keeps_the_source_until_the_last_copy_goes() {
+        let t = TestContext::new();
+        let cfg = CmxConfig {
+            platforms: vec![Platform::Claude, Platform::Codex],
+            ..Default::default()
+        };
+        config::save_config(&cfg, &t.fs, &t.paths).unwrap();
+        let (tool, skill, ctx) = (installer("1.0.0"), sample_skill("1.0.0"), t.ctx());
+        let plan = tool.plan(&skill, Scope::Global, false, &ctx).unwrap();
+        tool.apply(&skill, &plan, &ctx).unwrap();
+        let registered = || {
+            let sources = config::load_sources(&t.fs, &t.paths).unwrap();
+            sources.sources.contains_key("bundled:sample")
+        };
+
+        // Pi reads Codex's copy, so asking for Pi removes it for Codex.
+        let first = tool.remove_for_platform(Scope::Global, Some(Platform::Pi), &ctx).unwrap();
+        assert_eq!(first.platforms_cleared, vec![Platform::Codex]);
+        assert!(!first.source_unregistered && registered());
+
+        let last = tool.remove_for_platform(Scope::Global, Some(Platform::Claude), &ctx).unwrap();
+        assert_eq!(last.platforms_cleared, vec![Platform::Claude]);
+        assert!(last.source_unregistered && !registered());
     }
 
     #[test]

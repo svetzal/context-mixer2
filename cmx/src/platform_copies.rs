@@ -9,7 +9,7 @@
 //! 2. Resolves the artifact's install path for each platform.
 //! 3. Skips platforms where the path does not exist on disk.
 //! 4. Collapses platforms that share the same physical path into one entry.
-//! 5. Calls `f(path, platforms)` once per distinct physical path, collecting
+//! 5. Calls `f(copy)` once per distinct physical path, collecting
 //!    the `Some(T)` values.
 //!
 //! Callers supply the closure that computes the per-copy result (checksum,
@@ -36,6 +36,7 @@ use std::path::PathBuf;
 use crate::context::AppContext;
 use crate::error::Result;
 use crate::platform::Platform;
+use crate::sharing;
 use crate::types::{ArtifactKind, InstallScope};
 
 /// The platform to name in a reconcile command (`--from <platform>`) for a copy
@@ -60,9 +61,30 @@ pub(crate) fn representative_platform(
         .or_else(|| platforms.first().copied())
 }
 
+/// One physical copy of an artifact and who reads it.
+pub struct PlatformCopy {
+    /// Where the copy is.
+    pub path: PathBuf,
+    /// Every platform that reads it, whether or not it was a candidate. Never
+    /// empty. Use this to decide which lock entries and `--from` platforms belong
+    /// to the copy.
+    pub readers: Vec<Platform>,
+    /// The readers to name in output: those seen on this machine. Can be empty.
+    pub named: Vec<Platform>,
+}
+
+/// The platforms to choose from when a command has to name one for a copy: the
+/// named ones, or any reader when none was seen.
+pub(crate) fn nameable<'a>(readers: &'a [Platform], named: &'a [Platform]) -> &'a [Platform] {
+    if named.is_empty() { readers } else { named }
+}
+
 /// Iterate distinct physical copies of `name` across `candidates`, collapsing
 /// platforms that share the same install directory into one entry, and call
-/// `f(path, platforms) -> Result<Option<T>>` for each.
+/// `f(copy) -> Result<Option<T>>` for each.
+///
+/// Any candidate brings in every platform that shares its directory, because
+/// what happens to the copy happens to all of them.
 ///
 /// Returns the collected `T`s for every `Some(T)` the closure returned.
 pub fn gather_platform_copies<F, T>(
@@ -74,7 +96,7 @@ pub fn gather_platform_copies<F, T>(
     mut f: F,
 ) -> Result<Vec<T>>
 where
-    F: FnMut(PathBuf, Vec<Platform>) -> Result<Option<T>>,
+    F: FnMut(PlatformCopy) -> Result<Option<T>>,
 {
     let mut by_path: BTreeMap<PathBuf, Vec<Platform>> = BTreeMap::new();
     for &platform in candidates {
@@ -92,8 +114,15 @@ where
     }
 
     let mut results = Vec::new();
-    for (path, platforms) in by_path {
-        if let Some(t) = f(path, platforms)? {
+    let seen = sharing::seen_platforms(ctx);
+    for (path, candidates) in by_path {
+        let readers = sharing::with_sharing(&candidates, kind, scope);
+        let named = readers.iter().copied().filter(|reader| seen.contains(reader)).collect();
+        if let Some(t) = f(PlatformCopy {
+            path,
+            readers,
+            named,
+        })? {
             results.push(t);
         }
     }
@@ -187,7 +216,7 @@ mod tests {
             "my-skill",
             InstallScope::Global,
             &ctx,
-            |path, platforms| Ok(Some((path, platforms))),
+            |copy| Ok(Some((copy.path, copy.readers))),
         )
         .unwrap();
 
@@ -220,7 +249,7 @@ mod tests {
             "my-skill",
             InstallScope::Global,
             &ctx,
-            |path, platforms| Ok(Some((path, platforms))),
+            |copy| Ok(Some((copy.path, copy.readers))),
         )
         .unwrap();
 
@@ -239,7 +268,7 @@ mod tests {
             "my-agent",
             InstallScope::Global,
             &ctx,
-            |path, platforms| Ok(Some((path, platforms))),
+            |copy| Ok(Some((copy.path, copy.readers))),
         )
         .unwrap();
         assert!(entries.is_empty(), "Pi must be skipped for agent kind");
@@ -257,7 +286,7 @@ mod tests {
             "missing-skill",
             InstallScope::Global,
             &ctx,
-            |path, platforms| Ok(Some((path, platforms))),
+            |copy| Ok(Some((copy.path, copy.readers))),
         )
         .unwrap();
         assert!(entries.is_empty(), "missing path must be skipped");

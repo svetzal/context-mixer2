@@ -5,6 +5,8 @@ cmx records installed state in JSON lock files.
 ## Locations
 
 Each platform has its own lock file so installations for different AI tools do not interfere.
+Tools that read one skills directory are the exception: an entry in any of their lock files
+counts for [all of them](platforms.md#the-shared-agents-skills-convention).
 
 | Scope | Claude Code | Other platforms |
 |-------|-------------|-----------------|

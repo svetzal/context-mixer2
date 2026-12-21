@@ -152,7 +152,7 @@ MUST stay behaviorally synchronized and share a version number.
 
 **The conformance suite is the contract, not a suggestion.** `cmx-core/SPEC.md`
 plus the shared golden fixtures under `cmx-core/conformance/` (checksum,
-frontmatter, agent-transform, declared-version, version-guard, paths, target-resolve, install-e2e)
+frontmatter, agent-transform, declared-version, version-guard, paths, sharing, target-resolve, install-e2e)
 define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
 fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance.rs` and the
@@ -259,8 +259,8 @@ Install/uninstall:
 - `cmx/src/promote.rs` — `cmx skill promote` / `cmx agent promote`: the mirror of `install::update` — copy the in-place-edited installed copy back into the canonical home and refresh `home`-provenance lock baselines (home target only; git-sourced and reformatted-agent copies rejected)
 - `cmx/src/promote/tests.rs` — promote integration tests
 - `cmx/src/copy.rs` — file copy helpers used by install
-- `cmx/src/platform_copies.rs` — shared primitives `gather_platform_copies` (iterates managed platforms filtered by `supports(kind)`, deduplicates by physical install path — collapsing e.g. Codex+Pi that share `.agents/skills` — and invokes a closure once per distinct copy; used by diff discovery, sync, promote, and set deactivation) and `representative_platform` (which platform to name in a reconcile command's suggested `--from <platform>` for a copy shared by several platforms; used by diff, sync, and promote)
-- `cmx/src/lock_baseline.rs` — shared primitive `refresh_baseline` that rewrites a lock entry's `installed_checksum`/`version`/`installed_at` (and, when given, `source_checksum`) across a set of platforms, skipping platforms with no existing entry; used by `promote::refresh_home_baselines` (which also refreshes `source_checksum`), `install`'s shared-directory sibling refresh and `sync::apply_winner` (which refresh `source_checksum` only for entries tracking the same source repo)
+- `cmx/src/platform_copies.rs` — shared primitives `gather_platform_copies` (iterates managed platforms filtered by `supports(kind)`, deduplicates by physical install path — collapsing e.g. Codex+Pi that share `.agents/skills` — and invokes a closure once per distinct copy, with every platform that reads it and the ones to name; used by diff discovery, sync, promote, and set deactivation) and `representative_platform` (which platform to name in a reconcile command's suggested `--from <platform>` for a copy shared by several platforms; used by diff, sync, and promote)
+- `cmx/src/lock_baseline.rs` — shared primitive `refresh_baseline` that rewrites a lock entry's `installed_checksum`/`version`/`installed_at` (and, when given, `source_checksum`) across a set of platforms, skipping platforms with no existing entry; used by `promote::refresh_home_baselines` (which also refreshes `source_checksum`) and `sync::apply_winner` (which refreshes `source_checksum` only for entries tracking the same source repo)
 - `cmx/src/home_provenance.rs` — shared primitives `lock_entries_for`/`home_tracked_entries` and the `HOME_SOURCE` constant answering one decision, "which platforms track this artifact from the canonical home?"; used by `promote`, `sync`, and `adopt`'s `unadopt` so the answer (and its error-handling policy) can't drift between call sites
 - `cmx/src/local_modification.rs` — shared primitives `for_artifact`/`for_path` answering one decision, "has this installed copy been hand-edited since it was installed?" (existence guard, then lock-entry-absent-is-clean, then checksum comparison, in that order); consolidates three call sites (`install.rs`, `outdated.rs`, `info/mod.rs`) that previously applied the same guard checks in inconsistent orders
 
@@ -322,13 +322,13 @@ Types:
 
 Re-exports from cmx-core:
 
-`cmx/src/lib.rs` re-exports the following modules from `cmx-core` so that `crate::` paths in cmx modules and tests resolve unchanged: `artifact_status`, `checksum`, `config`, `context`, `error_summary`, `fs_util`, `gateway`, `json_file`, `lockfile`, `paths`, `platform`, `platform_iter`, `targets`, `timestamp`, `types`. Any edits to these modules belong in `cmx-core/src/`, not `cmx/src/`. Creating a file in `cmx/src/` with the same name as one of these re-exports (e.g. a new paths module) would shadow the re-export and is a mistake.
+`cmx/src/lib.rs` re-exports the following modules from `cmx-core` so that `crate::` paths in cmx modules and tests resolve unchanged: `artifact_status`, `checksum`, `config`, `context`, `error_summary`, `fs_util`, `gateway`, `json_file`, `lockfile`, `paths`, `platform`, `platform_iter`, `sharing`, `targets`, `timestamp`, `types`. Any edits to these modules belong in `cmx-core/src/`, not `cmx/src/`. Creating a file in `cmx/src/` with the same name as one of these re-exports (e.g. a new paths module) would shadow the re-export and is a mistake.
 
 ## cmx-core — Embeddable Core Library
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -339,6 +339,7 @@ Types and platform:
 - `cmx-core/src/platform.rs` — target AI-coding-assistant platform enum used for install-directory resolution
 - `cmx-core/src/platform_iter.rs` — iterator over supported platforms
 - `cmx-core/src/targets.rs` — target resolution helpers
+- `cmx-core/src/sharing.rs` — platforms that read the same install directory are one group: who is in it, the one record they share (`load_group_lock`), who holds it (`holders`), and which members to name (`seen_platforms`: managed, recorded, or with a config folder). Being seen affects names only, never where files go or which entries change
 
 Paths and persistence:
 
@@ -372,7 +373,7 @@ Status and errors:
 
 - `cmx-core/src/error.rs` — typed domain errors (`CmxError`, `LlmError`, `GitOp`, `Result<T>`) returned by all public cmx-core APIs; stable `.code()` discriminants mirror in the TypeScript port
 - `cmx-core/src/artifact_status.rs` — artifact status determination: `source_outdated` (current/outdated/drifted logic) and `installed_is_newer` (semver guard for RefuseNewer behavior)
-- `cmx-core/src/artifact_remove.rs` — shared primitive `remove_artifact_across_platforms` that collects distinct physical paths to delete (deduping shared dirs) and clears per-platform lock entries; used by both `cmx/src/uninstall.rs` and `cmx-core/src/skill_install/remove.rs`
+- `cmx-core/src/artifact_remove.rs` — shared primitive `remove_artifact_across_platforms` that collects distinct physical paths to delete (deduping shared dirs) and clears the lock entry of every platform that reads one of them; used by both `cmx/src/uninstall.rs` and `cmx-core/src/skill_install/remove.rs`
 - `cmx-core/src/error_summary.rs` — structured error summary types
 
 Gateway (DI for testability):
@@ -398,6 +399,7 @@ TypeScript port additions mirror the Rust artifact API:
 
 - `cmx-core-ts/src/agent.ts` — Markdown-agent to Codex-TOML transformation
 - `cmx-core-ts/src/declared-version.ts` — the version an installed file declares, and whether it is the newest
+- `cmx-core-ts/src/sharing.ts` — platforms that read the same skills directory, and which of them to name
 - `cmx-core-ts/src/artifact-installer.ts` — generated agent/skill plan-and-apply API
 
 ## Spec

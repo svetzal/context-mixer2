@@ -10,9 +10,12 @@ import {
   canonicalFiles,
   checksumBundled,
   checksumBytes,
+  checksumDir,
   decideVersionGuardAction,
+  loadLockFile,
   lockFileName,
   markdownToCodexToml,
+  PLATFORM_VALUES,
   platformInstallSubpath,
   preservedFrontmatter,
   reconcileDocumentVersion,
@@ -21,6 +24,8 @@ import {
   SkillInstaller,
   saveConfig,
   saveLockFileTo,
+  seenPlatforms,
+  sharing,
   ToolIdentity,
   textSkillFile,
 } from "../src/index.ts";
@@ -108,6 +113,41 @@ const pathsManifest = await loadFixtureJson<{
     expected: { subpath: string; lockname: string };
   }>;
 }>(path.join(fixtureRoot, "paths/manifest.json"));
+interface MachineInput {
+  config_platforms: Platform[];
+  home_dirs: string[];
+  skill_dirs: string[];
+  records: Array<{ platform: Platform; kind: "agent" | "skill"; scope: InstallScope }>;
+}
+const sharingManifest = await loadFixtureJson<{
+  groups: Array<{
+    name: string;
+    input: { platform: Platform; kind: "agent" | "skill"; scope: InstallScope };
+    expected: { platforms: Platform[] };
+  }>;
+  seen: Array<{
+    name: string;
+    input: MachineInput;
+    expected: { seen_platforms: Platform[] };
+  }>;
+  install: Array<{
+    name: string;
+    selector: Platform;
+    input: MachineInput;
+    expected: { named_platforms: Platform[]; recorded_versions: Record<string, string | null> };
+  }>;
+  remove: Array<{
+    name: string;
+    selector: Platform | null;
+    input: MachineInput;
+    expected: {
+      removed_dirs: string[];
+      platforms_cleared: Platform[];
+      removed_for: Platform[];
+      remaining_records: Platform[];
+    };
+  }>;
+}>(path.join(fixtureRoot, "sharing/manifest.json"));
 const targetResolveManifest = await loadFixtureJson<{
   cases: Array<{
     name: string;
@@ -279,6 +319,141 @@ describe("paths fixtures", () => {
       expect(lockFileName(fixture.input.platform)).toBe(fixture.expected.lockname);
     });
   }
+});
+
+const fixtureEntry = (kind: "agent" | "skill", version = "1.0.0", checksum = "sha256:x") => ({
+  type: kind,
+  version,
+  installed_at: "2026-07-05T12:00:00+00:00",
+  source: { repo: "bundled:fixture-tool", path: "skills/fixture-tool" },
+  source_checksum: checksum,
+  installed_checksum: checksum,
+});
+
+const buildMachine = async (input: MachineInput) => {
+  const { fs, paths, cleanup } = await makeTempFilesystem();
+  cleanups.push(cleanup);
+  if (input.config_platforms.length > 0) {
+    await saveConfig({ ...defaultCmxConfig(), platforms: input.config_platforms }, fs, paths);
+  }
+  for (const dir of input.home_dirs) {
+    await fs.createDirAll(`${paths.homeDir}/${dir}`);
+  }
+  for (const dir of input.skill_dirs) {
+    await fs.createDirAll(`${paths.homeDir}/${dir}/fixture-tool`);
+    await fs.write(`${paths.homeDir}/${dir}/fixture-tool/SKILL.md`, "# Fixture skill\n");
+  }
+  for (const { platform, kind, scope } of input.records) {
+    await saveLockFileTo(
+      { version: 1, packages: { "fixture-tool": fixtureEntry(kind) } },
+      paths.withPlatform(platform).lockPath(scope),
+      fs,
+    );
+  }
+  return { fs, paths, clock: new FixedClock() };
+};
+
+const recordedVersions = async (
+  context: Awaited<ReturnType<typeof buildMachine>>,
+): Promise<Record<string, string | null>> => {
+  const versions: Record<string, string | null> = {};
+  for (const platform of PLATFORM_VALUES) {
+    const lock = await loadLockFile("global", context.fs, context.paths.withPlatform(platform));
+    const entry = lock.packages["fixture-tool"];
+    if (entry !== undefined) versions[platform] = entry.version ?? null;
+  }
+  return versions;
+};
+
+describe("sharing fixtures", () => {
+  for (const { name, input, expected } of sharingManifest.groups) {
+    test(name, () => {
+      expect(sharing(input.platform, input.kind, input.scope)).toEqual(expected.platforms);
+    });
+  }
+
+  for (const { name, input, expected } of sharingManifest.seen) {
+    test(`seen: ${name}`, async () => {
+      expect(await seenPlatforms(await buildMachine(input))).toEqual(expected.seen_platforms);
+    });
+  }
+
+  for (const { name, selector, input, expected } of sharingManifest.install) {
+    test(`install: ${name}`, async () => {
+      const context = await buildMachine(input);
+      const skill = BundledSkill.singleMd("---\nname: fixture-tool\n---\n# Fixture skill\n");
+      const installer = new SkillInstaller(new ToolIdentity("fixture-tool", "2.4.6"));
+      const plan = await installer.planForPlatform(skill, "global", false, selector, context);
+      await installer.apply(skill, plan, context);
+      expect({
+        named_platforms: plan.targets[0]?.named_platforms,
+        recorded_versions: await recordedVersions(context),
+      }).toEqual(expected);
+    });
+  }
+
+  for (const { name, selector, input, expected } of sharingManifest.remove) {
+    test(`remove: ${name}`, async () => {
+      const context = await buildMachine(input);
+      const installer = new SkillInstaller(new ToolIdentity("fixture-tool", "2.4.6"));
+      const report = await installer.removeForPlatform("global", selector ?? undefined, context);
+      expect({
+        removed_dirs: report.removed_dirs,
+        platforms_cleared: report.platforms_cleared,
+        removed_for: report.removed_for,
+        remaining_records: Object.keys(await recordedVersions(context)) as Platform[],
+      }).toEqual(expected);
+    });
+  }
+
+  test("removing for one platform keeps the source until the last copy goes", async () => {
+    const context = await buildMachine({
+      config_platforms: ["claude", "codex"],
+      home_dirs: [],
+      skill_dirs: [],
+      records: [],
+    });
+    const skill = BundledSkill.singleMd("---\nname: fixture-tool\n---\n# Fixture skill\n");
+    const installer = new SkillInstaller(new ToolIdentity("fixture-tool", "2.4.6"));
+    await installer.apply(skill, await installer.plan(skill, "global", false, context), context);
+
+    const first = await installer.removeForPlatform("global", "pi", context);
+    expect(first.platforms_cleared).toEqual(["codex"]);
+    expect(first.source_unregistered).toBe(false);
+
+    const last = await installer.removeForPlatform("global", "claude", context);
+    expect(last.platforms_cleared).toEqual(["claude"]);
+    expect(last.source_unregistered).toBe(true);
+  });
+
+  test("the record that matches the copy on disk speaks for the group", async () => {
+    const context = await buildMachine({
+      config_platforms: ["pi"],
+      home_dirs: [],
+      skill_dirs: [".agents/skills"],
+      records: [{ platform: "pi", kind: "skill", scope: "global" }],
+    });
+    const actual = await checksumDir("/home/testuser/.agents/skills/fixture-tool", context.fs);
+    await saveLockFileTo(
+      { version: 1, packages: { "fixture-tool": fixtureEntry("skill", "2.0.0", actual) } },
+      context.paths.withPlatform("codex").lockPath("global"),
+      context.fs,
+    );
+
+    const status = await new SkillInstaller(new ToolIdentity("fixture-tool", "2.4.6")).status(
+      "global",
+      context,
+    );
+    expect(status.targets).toEqual([
+      {
+        platform: "pi",
+        installed: true,
+        installed_version: "2.0.0",
+        drifted: false,
+        tracked: true,
+      },
+    ]);
+  });
 });
 
 describe("target resolve fixtures", () => {

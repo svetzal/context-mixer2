@@ -4,6 +4,7 @@
 use std::fmt;
 
 use crate::doctor::{DoctorArtifact, DoctorReport};
+use crate::platform::platforms_label;
 use crate::table::Table;
 
 use super::util;
@@ -57,7 +58,8 @@ fn doctor_platforms_cell(
             .into_iter()
             .flat_map(|member| {
                 if member.platforms.is_empty() {
-                    vec![platform_version_label(None, member.version.as_deref())]
+                    let version = util::version_label(member.version.as_deref());
+                    vec![format!("{}@{version}", member.directory)]
                 } else {
                     member
                         .platforms
@@ -111,7 +113,7 @@ fn doctor_artifact_table(
 /// Build the "Missing" table from lock entries with no file on disk.
 fn doctor_missing_table(report: &DoctorReport) -> Table {
     Table {
-        headers: vec!["Type", "Name", "Scope", "Platform"],
+        headers: vec!["Type", "Name", "Scope", "Platforms"],
         padded_cols: 4,
         rows: report
             .missing
@@ -121,7 +123,7 @@ fn doctor_missing_table(report: &DoctorReport) -> Table {
                     m.kind.to_string(),
                     m.name.clone(),
                     m.scope.label().to_string(),
-                    m.platform.to_string(),
+                    platforms_label(&m.platforms),
                 ]
             })
             .collect(),
@@ -249,7 +251,7 @@ impl fmt::Display for DoctorReport {
         let platform_note = if self.scoped_to_managed {
             format!("{} managed platform(s) surveyed", self.surveyed_platforms)
         } else {
-            format!("{} platforms surveyed", self.surveyed_platforms)
+            "every supported platform surveyed".to_string()
         };
         writeln!(f, "cmx doctor — {scope_desc}, {platform_note}.\n")?;
 
@@ -349,6 +351,7 @@ mod tests {
             name: name.to_string(),
             scope: InstallScope::Global,
             location: PathBuf::from(location),
+            named_platforms: platforms.clone(),
             platforms,
             tracked_for: vec![],
             state,
@@ -481,7 +484,7 @@ mod tests {
                 kind: ArtifactKind::Skill,
                 name: "ghost".to_string(),
                 scope: InstallScope::Global,
-                platform: Platform::Pi,
+                platforms: vec![Platform::Pi],
             }],
             included_local: true,
             surveyed_platforms: 13,

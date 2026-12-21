@@ -301,3 +301,20 @@ fn failed_promote_keeps_the_home_copy() {
     assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
     assert!(t.fs.read_to_string(&home_skill_md(&t, "pf")).unwrap().contains("first"));
 }
+
+// --- tools that share a directory ---
+
+#[test]
+fn promote_accepts_any_tool_that_reads_the_shared_copy() {
+    // Codex holds the record. Pi reads the same directory, so it is the same copy.
+    let t = TestContext::new();
+    place_skill(&t, Platform::Codex, "pf", "edited in place");
+    track_from_home(&t, Platform::Codex, "pf");
+
+    let r =
+        promote("pf", ArtifactKind::Skill, Some(Platform::Pi), RunMode::Apply, &t.ctx()).unwrap();
+
+    assert_eq!(r.retracked, vec![Platform::Codex]);
+    let home_md = home_skill_md(&t, "pf");
+    assert!(t.fs.read_to_string(&home_md).unwrap().contains("edited in place"));
+}

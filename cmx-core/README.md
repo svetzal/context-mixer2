@@ -79,6 +79,9 @@ platform lock file(s). It intentionally leaves the shared `cmx-lock.json` file o
 — that file is shared with other tools and cmx itself. The `RemoveReport` display
 output notes this explicitly.
 
+`remove_for_platform()` does the same for one platform and the platforms that share its
+skills directory. The others keep their copies.
+
 ## Multi-file bundles
 
 Skills with more than one file build the bundle from `SkillFile::text` entries; relative paths (including subdirectories) are preserved under the installed skill directory:

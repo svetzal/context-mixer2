@@ -19,7 +19,7 @@ mod discovery;
 mod reconcile;
 mod structural;
 
-use crate::platform_copies::representative_platform;
+use crate::platform_copies::{nameable, representative_platform};
 use discovery::{CopyEval, discover_copies, evaluate_copies};
 use reconcile::{focus_lock_state, reconciliations};
 pub(crate) use structural::file_changes_between;
@@ -82,8 +82,8 @@ pub struct DiffOutput {
 /// One installed copy of the artifact and how it compares to the source.
 #[derive(Debug, Clone)]
 pub struct CopyStatus {
-    /// The platforms whose install directory resolves to this copy (a shared
-    /// `.agents/skills` copy lists several).
+    /// The platforms to name for this copy: those seen on this machine that read
+    /// it (a shared `.agents/skills` copy can list several, or none).
     pub platforms: Vec<Platform>,
     /// Filesystem path of this installed copy.
     pub path: PathBuf,
@@ -240,9 +240,9 @@ pub(crate) fn gather_diff_with(
 
     let multi = copies.len() > 1;
     let managed = config::managed_platforms(ctx.fs, ctx.paths)?;
+    let focus_names = nameable(&evals[focus_idx].copy.readers, &evals[focus_idx].copy.named);
     let focus_platform =
-        representative_platform(&evals[focus_idx].copy.platforms, active, managed.as_deref())
-            .unwrap_or(active);
+        representative_platform(focus_names, active, managed.as_deref()).unwrap_or(active);
     // The two labels the whole output uses: `home`/<repo> on the `−` side, the
     // platform name on the `+` side.
     let changed_label = focus_platform.to_string();
@@ -290,7 +290,7 @@ pub(crate) fn gather_diff_with(
 fn select_focus(evals: &[CopyEval], active: Platform) -> Option<usize> {
     evals
         .iter()
-        .position(|e| !e.matches && e.copy.platforms.contains(&active))
+        .position(|e| !e.matches && e.copy.readers.contains(&active))
         .or_else(|| evals.iter().position(|e| !e.matches))
 }
 
@@ -301,7 +301,7 @@ fn build_copy_statuses(evals: &[CopyEval], focus: Option<usize>) -> Vec<CopyStat
         .iter()
         .enumerate()
         .map(|(i, e)| CopyStatus {
-            platforms: e.copy.platforms.clone(),
+            platforms: e.copy.named.clone(),
             path: e.copy.path.clone(),
             matches: e.matches,
             added: e.added,
@@ -427,7 +427,8 @@ mod tests {
         fn make_eval(platforms: Vec<Platform>, matches: bool) -> CopyEval {
             CopyEval {
                 copy: InstalledCopy {
-                    platforms,
+                    named: platforms.clone(),
+                    readers: platforms,
                     path: PathBuf::from("/test"),
                     checksum: "sha256:test".to_string(),
                 },

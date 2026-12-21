@@ -20,10 +20,11 @@ use crate::checksum;
 use crate::context::AppContext;
 use crate::copy;
 use crate::diff::{FileChange, file_changes_between};
+use crate::display::util::names_or;
 use crate::flags::RunMode;
 use crate::home_provenance;
 use crate::lockfile::LockRollback;
-use crate::platform::{Platform, platforms_label};
+use crate::platform::Platform;
 use crate::replace::{Existing, Replacements};
 use crate::types::{ArtifactKind, InstallScope};
 
@@ -34,7 +35,7 @@ use crate::types::{ArtifactKind, InstallScope};
 /// One install location to be brought into line with the winner.
 #[derive(Debug)]
 pub struct SyncTarget {
-    /// Platforms whose install directory resolves to this location.
+    /// The platforms to name for this location: those seen that read it.
     pub platforms: Vec<Platform>,
     /// Directory this install location resolves to on disk.
     pub location: PathBuf,
@@ -55,7 +56,7 @@ pub struct SyncResult {
     pub apply: bool,
     /// `true` when at least one copy matched an `external` config rule.
     pub external: bool,
-    /// Platforms that provided the winning copy.
+    /// The platforms to name for the winning copy: those seen that read it.
     pub winner_platforms: Vec<Platform>,
     /// Path to the winning copy that other locations were synced from.
     pub winner_path: PathBuf,
@@ -73,8 +74,10 @@ pub struct SyncResult {
 
 #[derive(Debug, Clone)]
 struct Copy {
-    /// Every candidate platform whose install dir resolves to this location.
-    platforms: Vec<Platform>,
+    /// Every platform that reads this location.
+    readers: Vec<Platform>,
+    /// The readers to name: those seen on this machine.
+    named: Vec<Platform>,
     /// The install directory (the copy lives at `dir/<name>`).
     dir: PathBuf,
     /// The installed skill path (its directory).
@@ -86,7 +89,7 @@ struct Copy {
 impl Copy {
     fn as_target(&self, winner: &Copy, ctx: &AppContext<'_>) -> Result<SyncTarget> {
         Ok(SyncTarget {
-            platforms: self.platforms.clone(),
+            platforms: self.named.clone(),
             location: self.dir.clone(),
             artifact_path: self.path.clone(),
             from_version: self.version.clone(),
@@ -144,7 +147,7 @@ fn cmp_versions(a: Option<&str>, b: Option<&str>) -> Ordering {
 fn pick_from(copies: &[Copy], p: Platform) -> Result<&Copy> {
     copies
         .iter()
-        .find(|c| c.platforms.contains(&p))
+        .find(|c| c.readers.contains(&p))
         .ok_or_else(|| CliError::SyncNoCopy {
             platform: p.to_string(),
         })
@@ -184,8 +187,7 @@ fn is_home_tracked(
     copies: &[Copy],
     ctx: &AppContext<'_>,
 ) -> Result<bool> {
-    let candidates: Vec<Platform> =
-        copies.iter().flat_map(|c| c.platforms.iter().copied()).collect();
+    let candidates: Vec<Platform> = copies.iter().flat_map(|c| c.readers.iter().copied()).collect();
     Ok(
         !home_provenance::home_tracked_entries(name, ArtifactKind::Skill, scope, &candidates, ctx)?
             .is_empty(),
@@ -212,7 +214,7 @@ fn ambiguity_error(
         let _ = writeln!(
             msg,
             "  {}  {}  ({})",
-            platforms_label(&c.platforms),
+            names_or(&c.named, "no tool seen"),
             c.dir.display(),
             human_size(size)
         );
@@ -223,7 +225,7 @@ fn ambiguity_error(
     let _ = writeln!(msg, "Choose which copy wins:");
     for c in copies {
         if let Some(p) = crate::platform_copies::representative_platform(
-            &c.platforms,
+            crate::platform_copies::nameable(&c.readers, &c.named),
             ctx.paths.platform,
             managed,
         ) {
@@ -250,26 +252,21 @@ fn gather_copies(
     ctx: &AppContext<'_>,
 ) -> Result<Vec<Copy>> {
     let candidates = crate::config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
-    crate::platform_copies::gather_platform_copies(
-        &candidates,
-        kind,
-        name,
-        scope,
-        ctx,
-        |path, platforms| {
-            let dir = path.parent().map_or_else(|| path.clone(), std::borrow::ToOwned::to_owned);
-            let content = ctx.fs.read_to_string(&kind.content_path(&path)).ok();
-            let version = content.as_deref().and_then(crate::scan::extract_version_from_content);
-            let checksum = checksum::checksum_artifact(&path, kind, ctx.fs)?;
-            Ok(Some(Copy {
-                platforms,
-                dir,
-                path,
-                version,
-                checksum,
-            }))
-        },
-    )
+    crate::platform_copies::gather_platform_copies(&candidates, kind, name, scope, ctx, |copy| {
+        let path = copy.path;
+        let dir = path.parent().map_or_else(|| path.clone(), std::borrow::ToOwned::to_owned);
+        let content = ctx.fs.read_to_string(&kind.content_path(&path)).ok();
+        let version = content.as_deref().and_then(crate::scan::extract_version_from_content);
+        let checksum = checksum::checksum_artifact(&path, kind, ctx.fs)?;
+        Ok(Some(Copy {
+            readers: copy.readers,
+            named: copy.named,
+            dir,
+            path,
+            version,
+            checksum,
+        }))
+    })
 }
 
 /// Overwrite each diverging copy with the winner's content, then refresh every
@@ -294,7 +291,7 @@ fn apply_winner(
     let platforms: Vec<Platform> = targets
         .iter()
         .chain(std::iter::once(&winner))
-        .flat_map(|copy_| copy_.platforms.iter().copied())
+        .flat_map(|copy_| copy_.readers.iter().copied())
         .collect();
     // Both guards undo their part if any later step fails.
     let locks = LockRollback::capture(scope, platforms.iter().copied(), ctx.fs, ctx.paths);
@@ -353,7 +350,7 @@ fn winner_source_baseline(
     ctx: &AppContext<'_>,
 ) -> Result<Option<(String, String)>> {
     let mut baselines = std::collections::BTreeSet::new();
-    for &platform in &winner.platforms {
+    for &platform in &winner.readers {
         if let Some(entry) = lock_entry(name, kind, scope, platform, ctx)? {
             baselines.insert((entry.source.repo, entry.source_checksum));
         }
@@ -420,7 +417,7 @@ pub fn sync(
             name: name.to_string(),
             apply: mode.is_apply(),
             external,
-            winner_platforms: copies[0].platforms.clone(),
+            winner_platforms: copies[0].named.clone(),
             winner_path: copies[0].path.clone(),
             winner_version: copies[0].version.clone(),
             already_synced: true,
@@ -444,7 +441,7 @@ pub fn sync(
         name: name.to_string(),
         apply: mode.is_apply(),
         external,
-        winner_platforms: winner.platforms.clone(),
+        winner_platforms: winner.named.clone(),
         winner_path: winner.path.clone(),
         winner_version: winner.version.clone(),
         already_synced: false,

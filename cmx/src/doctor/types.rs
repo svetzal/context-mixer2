@@ -76,12 +76,17 @@ pub struct DoctorRow {
     pub scope: InstallScope,
     /// The resolved install directory the artifact was found in.
     pub location: PathBuf,
-    /// Every platform that reads this location (more than one for the shared
-    /// `.agents/skills` cohort). Used by adopt to record provenance.
+    /// Every surveyed platform that reads this location (more than one for the
+    /// shared `.agents/skills` cohort). Never empty. Not for output: it includes
+    /// tools that may not be in use here.
     pub platforms: Vec<Platform>,
-    /// The platforms whose lock file actually records this artifact — i.e. the
-    /// tools cmx *manages* it for, a subset of `platforms`. Empty for artifacts
-    /// with no lock entry (orphaned/untracked/external).
+    /// The platforms to name for this location: those seen on this machine that
+    /// read it. Can be empty.
+    pub named_platforms: Vec<Platform>,
+    /// The platforms cmx *manages* this artifact for: `named_platforms` when any
+    /// reader of the location has a lock entry for it, because one record speaks
+    /// for the copy. Empty for artifacts with no lock entry
+    /// (orphaned/untracked/external).
     pub tracked_for: Vec<Platform>,
     /// This location's classification relative to the lock files that should track it.
     pub state: ArtifactState,
@@ -138,9 +143,9 @@ pub struct DoctorArtifact {
     /// when copies agree; several when they diverge — lets the display name the
     /// skew (e.g. `3.2.0 / 3.3.0`) instead of an opaque `-`.
     pub versions: Vec<String>,
-    /// The platforms cmx *manages* this artifact for (has a lock entry), unioned
-    /// across its locations. Not every tool that merely reads a shared directory
-    /// — only those cmx tracks it for. Empty when nothing tracks it.
+    /// The platforms cmx *manages* this artifact for, unioned across its locations:
+    /// the tools seen on this machine that read a recorded copy. Empty when nothing
+    /// tracks it.
     pub tools: Vec<Platform>,
     /// The source it came from (lock provenance), when all copies agree.
     pub source: Option<String>,
@@ -177,8 +182,9 @@ pub struct MissingRow {
     pub name: String,
     /// Whether the missing lock entry is global (user-wide) or local (project-scoped).
     pub scope: InstallScope,
-    /// The platform whose lock file records this artifact as installed.
-    pub platform: Platform,
+    /// The platforms to name for the missing copy: those seen on this machine that
+    /// would read it. Never empty, because the one with the lock entry counts.
+    pub platforms: Vec<Platform>,
 }
 
 /// The full read-only survey result.

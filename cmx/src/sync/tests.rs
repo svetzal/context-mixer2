@@ -425,3 +425,28 @@ fn sync_that_fails_on_a_later_copy_leaves_every_copy_as_it_was() {
     assert!(err.to_string().contains("injected rename failure"), "unexpected: {err}");
     assert_eq!(t.fs.snapshot_files(), before);
 }
+
+// --- tools that share a directory ---
+
+#[test]
+fn sync_from_accepts_any_tool_that_reads_the_shared_copy() {
+    // Codex holds the record. Pi reads the same directory, so it is the same copy,
+    // but the result names only the tool there is a trace of.
+    let t = TestContext::new();
+    place_skill(&t, Platform::Claude, "s", "2.0.0");
+    place_skill(&t, Platform::Codex, "s", "1.0.0");
+    track_from(&t, Platform::Codex, "s", "guidelines", "sha256:src");
+
+    let r = sync(
+        "s",
+        ArtifactKind::Skill,
+        InstallScope::Global,
+        Some(Platform::Pi),
+        RunMode::Apply,
+        &t.ctx(),
+    )
+    .unwrap();
+
+    assert_eq!(r.winner_platforms, vec![Platform::Codex]);
+    assert!(read_skill(&t, Platform::Claude, "s").contains("version: 1.0.0"));
+}

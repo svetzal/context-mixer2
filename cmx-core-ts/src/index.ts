@@ -9,6 +9,7 @@ export * from "./lockfile.ts";
 export * from "./paths.ts";
 export * from "./platform.ts";
 export * from "./replace.ts";
+export * from "./sharing.ts";
 export * from "./skill-fs.ts";
 export * from "./skill-installer.ts";
 export * from "./targets.ts";

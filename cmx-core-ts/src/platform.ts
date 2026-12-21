@@ -27,6 +27,8 @@ interface PlatformSpec {
   };
   supportsAgent: boolean;
   agentExtension: "md" | "toml";
+  /** The tool's own configuration folders under the home directory, never a shared one. */
+  configDirs: readonly string[];
 }
 
 const sharedAgentsSkills = ".agents/skills";
@@ -37,18 +39,21 @@ const PLATFORM_SPECS = {
     skillSubpath: { global: ".claude/skills", local: ".claude/skills" },
     supportsAgent: true,
     agentExtension: "md",
+    configDirs: [".claude"],
   },
   copilot: {
     slug: "copilot",
     skillSubpath: { global: ".copilot/skills", local: ".github/skills" },
     supportsAgent: true,
     agentExtension: "md",
+    configDirs: [".copilot"],
   },
   cursor: {
     slug: "cursor",
     skillSubpath: { global: ".cursor/skills", local: ".cursor/skills" },
     supportsAgent: true,
     agentExtension: "md",
+    configDirs: [".cursor"],
   },
   windsurf: {
     slug: "windsurf",
@@ -58,66 +63,77 @@ const PLATFORM_SPECS = {
     },
     supportsAgent: true,
     agentExtension: "md",
+    configDirs: [".codeium/windsurf"],
   },
   gemini: {
     slug: "gemini",
     skillSubpath: { global: ".gemini/skills", local: ".gemini/skills" },
     supportsAgent: true,
     agentExtension: "md",
+    configDirs: [".gemini"],
   },
   opencode: {
     slug: "opencode",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: true,
     agentExtension: "md",
+    configDirs: [".config/opencode", ".local/share/opencode"],
   },
   codex: {
     slug: "codex",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: true,
     agentExtension: "toml",
+    configDirs: [".codex"],
   },
   pi: {
     slug: "pi",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".pi"],
   },
   crush: {
     slug: "crush",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".config/crush", ".local/share/crush"],
   },
   amp: {
     slug: "amp",
     skillSubpath: { global: ".config/agents/skills", local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".config/amp"],
   },
   zed: {
     slug: "zed",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".config/zed", ".local/share/zed"],
   },
   openhands: {
     slug: "openhands",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".openhands"],
   },
   hermes: {
     slug: "hermes",
     skillSubpath: { global: ".hermes/skills", local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".hermes"],
   },
   devin: {
     slug: "devin",
     skillSubpath: { global: sharedAgentsSkills, local: sharedAgentsSkills },
     supportsAgent: false,
     agentExtension: "md",
+    configDirs: [".config/devin"],
   },
 } as const satisfies Record<Platform, PlatformSpec>;
 
@@ -161,6 +177,10 @@ export const platformInstallSubpath = (
 
 export const supportsArtifact = (platform: Platform, kind: ArtifactKind): boolean =>
   kind === "skill" || PLATFORM_SPECS[platform].supportsAgent;
+
+/** The tool's own configuration folders, relative to the home directory. */
+export const platformConfigDirs = (platform: Platform): readonly string[] =>
+  PLATFORM_SPECS[platform].configDirs;
 
 export const agentExtension = (platform: Platform): "md" | "toml" =>
   PLATFORM_SPECS[platform].agentExtension;

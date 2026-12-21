@@ -1,3 +1,5 @@
+use crate::platform::platforms_label;
+
 use super::{InstallPlan, RemoveReport, Report, TargetAction};
 
 impl std::fmt::Display for InstallPlan {
@@ -5,11 +7,11 @@ impl std::fmt::Display for InstallPlan {
         writeln!(f, "Install plan for {} v{}", self.tool.name, self.tool.version)?;
         writeln!(f, "  scope: {}", self.scope.label())?;
         writeln!(f, "  checksum: {}", self.source_checksum)?;
-        for target in &self.targets {
+        for target in self.copies() {
             writeln!(
                 f,
                 "  {} → {} ({})",
-                target.platform,
+                platforms_label(&target.named_platforms),
                 target.dest_dir.display(),
                 format_action(&target.action)
             )?;
@@ -44,11 +46,11 @@ impl std::fmt::Display for Report {
             self.tool.version,
             self.scope.label()
         )?;
-        for outcome in &self.targets {
+        for outcome in self.copies() {
             writeln!(
                 f,
                 "  {} → {} ({})",
-                outcome.platform,
+                platforms_label(&outcome.named_platforms),
                 outcome.dest_dir.display(),
                 format_action(&outcome.action)
             )?;
@@ -63,8 +65,8 @@ impl std::fmt::Display for Report {
 impl std::fmt::Display for RemoveReport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "Removed {} ({})", self.tool_name, self.scope.label())?;
-        for platform in &self.platforms_cleared {
-            writeln!(f, "  {platform} lock entry cleared")?;
+        if !self.removed_for.is_empty() {
+            writeln!(f, "  for: {}", platforms_label(&self.removed_for))?;
         }
         for dir in &self.removed_dirs {
             writeln!(f, "  removed: {}", dir.display())?;
@@ -84,12 +86,12 @@ impl std::fmt::Display for RemoveReport {
 #[cfg(test)]
 mod tests {
     use super::super::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    use crate::config;
     use crate::platform::Platform;
     use crate::skill_fs;
     use crate::skill_fs::SkillFile;
     use crate::test_support::TestContext;
-    use crate::types::ArtifactKind;
-    use crate::types::{InstallScope, LockEntry, LockSource};
+    use crate::types::{ArtifactKind, CmxConfig, InstallScope, LockEntry, LockSource};
 
     fn make_file(rel: &str, content: &str) -> SkillFile {
         SkillFile {
@@ -186,6 +188,29 @@ mod tests {
             "up-to-date skip and drifted skip must produce different display output"
         );
         let _ = up_to_date_text;
+    }
+
+    #[test]
+    fn a_shared_copy_is_one_line_naming_the_tools_seen() {
+        let t = TestContext::new();
+        t.fs.add_file(t.paths.home_dir.join(".config/zed/settings.json"), "{}");
+        let cfg = CmxConfig {
+            platforms: vec![Platform::Codex, Platform::Pi],
+            ..Default::default()
+        };
+        config::save_config(&cfg, &t.fs, &t.paths).unwrap();
+        let skill = sample_skill("1.0.0");
+        let ctx = t.ctx();
+        let tool = installer("1.0.0");
+        let line = "  codex, pi, zed → /home/testuser/.agents/skills/sample (install)\n";
+
+        let plan = tool.plan(&skill, Scope::Global, false, &ctx).unwrap();
+        assert_eq!(plan.to_string().matches(line).count(), 1, "{plan}");
+        assert_eq!(plan.to_string().matches('→').count(), 1, "{plan}");
+        let report = tool.apply(&skill, &plan, &ctx).unwrap();
+        assert!(report.to_string().contains(line), "{report}");
+        let removed = tool.remove(Scope::Global, &ctx).unwrap().to_string();
+        assert!(removed.contains("  for: codex, pi, zed\n"), "{removed}");
     }
 
     #[test]

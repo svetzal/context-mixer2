@@ -1,7 +1,7 @@
 use crate::checksum;
 use crate::context::AppContext;
 use crate::error::Result;
-use crate::lockfile;
+use crate::sharing;
 use crate::targets;
 use crate::types::ArtifactKind;
 
@@ -23,8 +23,11 @@ impl SkillInstaller {
 
             let installed = skill_dir.as_ref().is_some_and(|d| ctx.fs.exists(d));
 
-            let lock = lockfile::load(install_scope, ctx.fs, &pv)?;
-            let lock_entry = lock.packages.get(&self.tool.name);
+            let lock = sharing::load_group_lock(install_scope, &ctx.with_paths(&pv))?;
+            let lock_entry = lock
+                .packages
+                .get(&self.tool.name)
+                .filter(|entry| entry.artifact_type == ArtifactKind::Skill);
             let tracked = lock_entry.is_some();
             let installed_version = lock_entry.and_then(|e| e.version.clone());
 
@@ -65,9 +68,11 @@ impl SkillInstaller {
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{installer, sample_skill};
+    use crate::config;
+    use crate::platform::Platform;
     use crate::skill_install::Scope;
     use crate::test_support::TestContext;
-    use crate::types::ArtifactKind;
+    use crate::types::{ArtifactKind, CmxConfig};
 
     #[test]
     fn not_installed_on_fresh_machine() {
@@ -91,6 +96,28 @@ mod tests {
         assert!(status.targets[0].tracked);
         assert_eq!(status.targets[0].installed_version.as_deref(), Some("1.0.0"));
         assert!(!status.targets[0].drifted);
+    }
+
+    #[test]
+    fn a_shared_copy_is_tracked_whichever_reader_recorded_it() {
+        let t = TestContext::new();
+        let tool = installer("1.0.0");
+        let ctx = t.ctx();
+        let skill = sample_skill("1.0.0");
+        let plan = tool
+            .plan_for_platform(&skill, Scope::Global, false, Some(Platform::Codex), &ctx)
+            .unwrap();
+        tool.apply(&skill, &plan, &ctx).unwrap();
+        let cfg = CmxConfig {
+            platforms: vec![Platform::Pi],
+            ..Default::default()
+        };
+        config::save_config(&cfg, &t.fs, &t.paths).unwrap();
+
+        let status = tool.status(Scope::Global, &ctx).unwrap();
+        assert_eq!(status.targets[0].platform, Platform::Pi);
+        assert!(status.targets[0].tracked && !status.targets[0].drifted);
+        assert_eq!(status.targets[0].installed_version.as_deref(), Some("1.0.0"));
     }
 
     #[test]

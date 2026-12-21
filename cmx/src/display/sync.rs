@@ -3,10 +3,9 @@
 
 use std::fmt;
 
-use crate::platform::platforms_label;
 use crate::sync::SyncResult;
 
-use super::util::{APPLY_HINT, change_counts, version_label, write_change_lines};
+use super::util::{APPLY_HINT, change_counts, names_or, version_label, write_change_lines};
 
 impl fmt::Display for SyncResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -22,7 +21,7 @@ impl fmt::Display for SyncResult {
             return writeln!(f, "'{}' is already in sync across its install locations.", self.name);
         }
 
-        let winner = platforms_label(&self.winner_platforms);
+        let winner = names_or(&self.winner_platforms, "the copy below");
         let winner_v = version_label(self.winner_version.as_deref());
         if !self.apply {
             writeln!(f, "Plan to reconcile '{}' from {winner} ({winner_v}):", self.name)?;
@@ -34,7 +33,7 @@ impl fmt::Display for SyncResult {
                     "  {} -> {}  [{}]  ({} -> {})",
                     self.winner_path.display(),
                     target.artifact_path.display(),
-                    platforms_label(&target.platforms),
+                    names_or(&target.platforms, "no tool seen"),
                     version_label(target.from_version.as_deref()),
                     winner_v,
                 )?;
@@ -57,7 +56,7 @@ impl fmt::Display for SyncResult {
                 f,
                 "  updated {} [{}]",
                 target.artifact_path.display(),
-                platforms_label(&target.platforms),
+                names_or(&target.platforms, "no tool seen"),
             )?;
         }
         Ok(())

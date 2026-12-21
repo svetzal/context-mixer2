@@ -15,7 +15,10 @@ use super::structural::ArtifactDiff;
 
 /// A distinct physical install of the artifact, shared by ≥1 platform.
 pub(super) struct InstalledCopy {
-    pub(super) platforms: Vec<Platform>,
+    /// Every platform that reads this copy.
+    pub(super) readers: Vec<Platform>,
+    /// The readers to name: those seen on this machine.
+    pub(super) named: Vec<Platform>,
     pub(super) path: PathBuf,
     pub(super) checksum: String,
 }
@@ -47,7 +50,8 @@ pub(super) fn discover_copies(
                 let checksum = checksum::checksum_artifact(&path, kind, ctx.fs)?;
                 Ok((
                     vec![InstalledCopy {
-                        platforms: vec![ctx.paths.platform],
+                        readers: vec![ctx.paths.platform],
+                        named: vec![ctx.paths.platform],
                         path,
                         checksum,
                     }],
@@ -76,11 +80,12 @@ fn gather_skill_copies(
     ctx: &AppContext<'_>,
 ) -> Result<Vec<InstalledCopy>> {
     let candidates = config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
-    gather_platform_copies(&candidates, ArtifactKind::Skill, name, scope, ctx, |path, platforms| {
-        let checksum = checksum::checksum_artifact(&path, ArtifactKind::Skill, ctx.fs)?;
+    gather_platform_copies(&candidates, ArtifactKind::Skill, name, scope, ctx, |copy| {
+        let checksum = checksum::checksum_artifact(&copy.path, ArtifactKind::Skill, ctx.fs)?;
         Ok(Some(InstalledCopy {
-            platforms,
-            path,
+            readers: copy.readers,
+            named: copy.named,
+            path: copy.path,
             checksum,
         }))
     })
@@ -141,7 +146,7 @@ mod tests {
         let (copies, scope) = discover_copies("my-agent", ArtifactKind::Agent, &ctx).unwrap();
 
         assert_eq!(copies.len(), 1, "exactly one copy for an installed agent");
-        assert_eq!(copies[0].platforms, vec![Platform::Claude], "active platform assigned");
+        assert_eq!(copies[0].readers, vec![Platform::Claude], "active platform assigned");
         assert_eq!(scope, InstallScope::Global);
     }
 
@@ -195,8 +200,8 @@ mod tests {
 
         assert_eq!(copies.len(), 1, "shared dir collapses to one copy");
         assert_eq!(scope, InstallScope::Global);
-        assert!(copies[0].platforms.contains(&Platform::Codex));
-        assert!(copies[0].platforms.contains(&Platform::Pi));
+        assert!(copies[0].readers.contains(&Platform::Codex));
+        assert!(copies[0].readers.contains(&Platform::Pi));
     }
 
     #[test]
@@ -253,7 +258,8 @@ mod tests {
         let installed_path = std::path::PathBuf::from("/installed/my-agent.md");
 
         let copy = InstalledCopy {
-            platforms: vec![Platform::Claude],
+            readers: vec![Platform::Claude],
+            named: vec![Platform::Claude],
             path: installed_path,
             checksum: source_checksum.clone(),
         };
@@ -290,7 +296,8 @@ mod tests {
             checksum::checksum_artifact(&installed_path, ArtifactKind::Agent, &t.fs).unwrap();
 
         let copy = InstalledCopy {
-            platforms: vec![Platform::Claude],
+            readers: vec![Platform::Claude],
+            named: vec![Platform::Claude],
             path: installed_path,
             checksum: installed_checksum,
         };

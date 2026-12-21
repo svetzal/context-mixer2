@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use crate::platform::Platform;
+use crate::sharing;
 
 use super::types::{DoctorArtifact, DoctorRow};
 
@@ -11,10 +12,13 @@ use super::types::{DoctorArtifact, DoctorRow};
 pub struct DivergenceMember {
     /// Install directory this copy lives in.
     pub location: PathBuf,
+    /// `location` the way a person writes it (`~/.agents/skills`), shown when no
+    /// tool that reads it has been seen.
+    pub directory: String,
     /// A deterministic representative for the location, used by
     /// `doctor --json`'s singular `platform` field.
     pub platform: Option<Platform>,
-    /// Every surveyed platform that reads this install location. The human
+    /// The platforms seen on this machine that read this install location. The human
     /// doctor table renders one `platform@version` pair per entry here.
     pub platforms: Vec<Platform>,
     /// Version recorded for this copy, if any.
@@ -49,8 +53,10 @@ pub fn location_members(artifact: &DoctorArtifact, rows: &[DoctorRow]) -> Vec<Di
         .into_iter()
         .map(|r| DivergenceMember {
             location: r.location.clone(),
-            platform: r.platforms.first().copied(),
-            platforms: r.platforms.clone(),
+            directory: sharing::directory_shorthand(r.platforms[0], r.kind, r.scope)
+                .unwrap_or_else(|| r.location.display().to_string()),
+            platform: r.named_platforms.first().copied(),
+            platforms: r.named_platforms.clone(),
             version: r.version.clone(),
             state_label: r.state.label(),
         })
@@ -151,15 +157,17 @@ mod tests {
     }
 
     #[test]
-    fn location_members_platform_is_first_of_platforms() {
+    fn location_members_name_only_the_platforms_seen() {
         let mut row = make_row(ArtifactKind::Skill, "alpha", ArtifactState::Tracked, "sha256:x");
-        row.platforms = vec![Platform::Claude, Platform::Codex];
+        row.platforms = vec![Platform::Codex, Platform::Pi, Platform::Zed];
+        row.named_platforms = vec![Platform::Codex, Platform::Zed];
 
         let artifact = make_artifact(ArtifactKind::Skill, "alpha", false, ArtifactState::Tracked);
         let members = location_members(&artifact, &[row]);
 
-        assert_eq!(members[0].platform, Some(Platform::Claude));
-        assert_eq!(members[0].platforms, vec![Platform::Claude, Platform::Codex]);
+        assert_eq!(members[0].platform, Some(Platform::Codex));
+        assert_eq!(members[0].platforms, vec![Platform::Codex, Platform::Zed]);
+        assert_eq!(members[0].directory, "~/.agents/skills");
     }
 
     // -----------------------------------------------------------------------

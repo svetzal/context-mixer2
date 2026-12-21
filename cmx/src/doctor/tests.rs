@@ -378,7 +378,7 @@ fn missing_skill_in_lock_but_not_on_disk() {
         .find(|m| m.name == "ghost")
         .expect("missing entry reported");
     assert_eq!(m.kind, ArtifactKind::Skill);
-    assert_eq!(m.platform, Platform::Claude);
+    assert_eq!(m.platforms, vec![Platform::Claude]);
     assert!(report.has_issues());
 }
 
@@ -442,6 +442,37 @@ fn shared_cohort_skill_lists_only_tools_it_is_tracked_for() {
         !arts[0].tools.contains(&Platform::Crush) && !arts[0].tools.contains(&Platform::Zed),
         "cohort readers without a lock entry are not listed as tracked-for tools"
     );
+}
+
+#[test]
+fn untracked_shared_skill_names_only_the_tools_seen_on_this_machine() {
+    let t = TestContext::new();
+    install_skill(&t, Platform::Pi, "stray", "1.0.0", InstallScope::Global);
+    t.fs.add_file(t.paths.home_dir.join(".config/zed/settings.json"), "{}");
+
+    let report = survey(SurveyScope::GlobalOnly, &t.ctx()).unwrap();
+    let row = report.rows.iter().find(|r| r.name == "stray").unwrap();
+    assert_eq!(row.named_platforms, vec![Platform::Zed]);
+}
+
+#[test]
+fn a_shared_copy_that_is_gone_is_reported_missing_once() {
+    let t = TestContext::new();
+    for platform in [Platform::Codex, Platform::Pi] {
+        let entry =
+            make_lock_entry_with_checksum(ArtifactKind::Skill, Some("1.0.0"), "home", "gone", "x");
+        save_lock_with_entry(
+            &t.fs,
+            &t.paths.with_platform(platform),
+            "gone",
+            entry,
+            InstallScope::Global,
+        );
+    }
+
+    let report = survey(SurveyScope::GlobalOnly, &t.ctx()).unwrap();
+    assert_eq!(report.missing.len(), 1, "one copy, one row");
+    assert_eq!(report.missing[0].platforms, vec![Platform::Codex, Platform::Pi]);
 }
 
 // --- agent version: artifact content first, lock entry as backup ---
@@ -684,6 +715,7 @@ pub(crate) fn make_row(
         scope: InstallScope::Global,
         location: std::path::PathBuf::from("/home/testuser/.claude/skills"),
         platforms: vec![Platform::Claude],
+        named_platforms: vec![Platform::Claude],
         tracked_for: vec![Platform::Claude],
         state,
         version: None,
@@ -721,6 +753,7 @@ fn make_doctor_row(name: &str, loc: &str, ver: &str, state: ArtifactState) -> Do
         scope: InstallScope::Global,
         location: std::path::PathBuf::from(loc),
         platforms: vec![Platform::Claude],
+        named_platforms: vec![Platform::Claude],
         tracked_for: vec![],
         state,
         version: Some(ver.to_string()),
@@ -934,6 +967,7 @@ fn group_rows_tools_is_union_of_tracked_for() {
             scope: InstallScope::Global,
             location: std::path::PathBuf::from("/a"),
             platforms: vec![Platform::Claude],
+            named_platforms: vec![Platform::Claude],
             tracked_for: vec![Platform::Claude],
             state: ArtifactState::Tracked,
             version: Some("1.0.0".to_string()),
@@ -949,6 +983,7 @@ fn group_rows_tools_is_union_of_tracked_for() {
             scope: InstallScope::Global,
             location: std::path::PathBuf::from("/b"),
             platforms: vec![Platform::Pi],
+            named_platforms: vec![Platform::Pi],
             tracked_for: vec![Platform::Pi],
             state: ArtifactState::Tracked,
             version: Some("1.0.0".to_string()),
@@ -973,6 +1008,7 @@ fn group_rows_source_joins_distinct_provenance() {
             scope: InstallScope::Global,
             location: std::path::PathBuf::from("/a"),
             platforms: vec![Platform::Claude],
+            named_platforms: vec![Platform::Claude],
             tracked_for: vec![],
             state: ArtifactState::Tracked,
             version: Some("1.0.0".to_string()),
@@ -988,6 +1024,7 @@ fn group_rows_source_joins_distinct_provenance() {
             scope: InstallScope::Global,
             location: std::path::PathBuf::from("/b"),
             platforms: vec![Platform::Pi],
+            named_platforms: vec![Platform::Pi],
             tracked_for: vec![],
             state: ArtifactState::Tracked,
             version: Some("1.0.0".to_string()),
@@ -1203,7 +1240,7 @@ fn collect_missing_reports_lock_entry_with_no_on_disk_artifact() {
     let missing = collect_missing(&locks, &t.ctx());
     let m = missing.iter().find(|r| r.name == "ghost").expect("ghost reported as missing");
     assert_eq!(m.kind, ArtifactKind::Skill);
-    assert_eq!(m.platform, Platform::Claude);
+    assert_eq!(m.platforms, vec![Platform::Claude]);
     assert_eq!(m.scope, InstallScope::Global);
 }
 

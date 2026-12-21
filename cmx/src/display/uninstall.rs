@@ -13,9 +13,10 @@ impl fmt::Display for UninstallResult {
         let tools = platforms_label(&self.platforms);
         if self.was_on_disk {
             writeln!(f, "Uninstalled {} ({}) from {} scope.", self.name, self.kind, self.scope)?;
-            if self.was_tracked {
-                writeln!(f, "  Cleared lock entries for: {tools}")?;
-            } else {
+            if !self.platforms.is_empty() {
+                writeln!(f, "  Removed for: {tools}")?;
+            }
+            if !self.was_tracked {
                 writeln!(f, "  (no lock file entry found — artifact was untracked)")?;
             }
         } else {

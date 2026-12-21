@@ -13,6 +13,7 @@ use std::path::PathBuf;
 
 use crate::context::AppContext;
 use crate::platform::Platform;
+use crate::sharing;
 use crate::types::{InstallScope, LockFile};
 
 use super::types::{ArtifactState, DoctorArtifact, DoctorRow, MissingRow, Representation};
@@ -157,27 +158,32 @@ fn fold_group(members: &[&DoctorRow]) -> DoctorArtifact {
     }
 }
 
-/// Collect lock entries whose artifact file is gone from disk.
+/// Collect lock entries whose artifact file is gone from disk, one row for each
+/// missing copy however many platforms would read it.
 pub(crate) fn collect_missing(
     locks: &HashMap<(Platform, InstallScope), LockFile>,
     ctx: &AppContext<'_>,
 ) -> Vec<MissingRow> {
-    let mut missing = Vec::new();
+    let seen = sharing::seen_platforms(ctx);
+    let mut missing: BTreeMap<PathBuf, MissingRow> = BTreeMap::new();
     for ((platform, scope), lock) in locks {
         let pv = ctx.paths.with_platform(*platform);
         for (name, entry) in &lock.packages {
             let kind = entry.artifact_type;
-            if !pv.is_installed(kind, name, *scope, ctx.fs) {
-                missing.push(MissingRow {
+            let Some(path) = pv.installed_artifact_path(kind, name, *scope) else {
+                continue;
+            };
+            if !ctx.fs.exists(&path) {
+                missing.entry(path).or_insert_with(|| MissingRow {
                     kind,
                     name: name.clone(),
                     scope: *scope,
-                    platform: *platform,
+                    platforms: sharing::seen_sharing(*platform, kind, *scope, &seen),
                 });
             }
         }
     }
-    missing
+    missing.into_values().collect()
 }
 
 pub(crate) fn sort_rows(rows: &mut [DoctorRow]) {
@@ -198,7 +204,11 @@ pub(crate) fn sort_missing(missing: &mut [MissingRow]) {
             .cmp(&b.kind.to_string())
             .then(a.scope.cmp(&b.scope))
             .then(a.name.cmp(&b.name))
-            .then(a.platform.slug().cmp(b.platform.slug()))
+            .then_with(|| {
+                let slugs =
+                    |row: &MissingRow| row.platforms.iter().map(|p| p.slug()).collect::<Vec<_>>();
+                slugs(a).cmp(&slugs(b))
+            })
     });
 }
 

@@ -4,7 +4,7 @@
 use std::fmt;
 use std::path::Path;
 
-use cmx_core::platform::Platform;
+use cmx_core::platform::{Platform, platforms_label};
 use cmx_core::skill_install::{InstallPlan, Report, TargetAction};
 use cmx_core::types::InstallScope;
 use serde::Serialize;
@@ -58,10 +58,10 @@ impl fmt::Display for InitOutcome {
 }
 
 fn render_report(f: &mut fmt::Formatter<'_>, report: &Report) -> fmt::Result {
-    let counts = ActionCounts::from_actions(report.targets.iter().map(|target| &target.action));
+    let counts = ActionCounts::from_actions(report.copies().iter().map(|target| &target.action));
     write_discarded_paths(
         f,
-        report.targets.iter().flat_map(|target| target.discarded_paths.iter()),
+        report.copies().into_iter().flat_map(|target| target.discarded_paths.iter()),
     )?;
     writeln!(f, "{}", report_summary(&counts))?;
     if counts.skipped_up_to_date > 0
@@ -73,11 +73,11 @@ fn render_report(f: &mut fmt::Formatter<'_>, report: &Report) -> fmt::Result {
             count_label(counts.skipped_up_to_date, "copy", "copies")
         )?;
     }
-    for target in &report.targets {
+    for target in report.copies() {
         writeln!(
             f,
             "  {} → {} ({})",
-            target.platform,
+            platforms_label(&target.named_platforms),
             target.dest_dir.display(),
             describe_action(&target.action)
         )?;
@@ -93,7 +93,7 @@ fn render_blocked(
     plan: &InstallPlan,
     reasons: &[String],
 ) -> fmt::Result {
-    let counts = ActionCounts::from_actions(plan.targets.iter().map(|target| &target.action));
+    let counts = ActionCounts::from_actions(plan.copies().iter().map(|target| &target.action));
     writeln!(f, "cmx init blocked.")?;
     if counts.skipped_newer > 0 {
         writeln!(
@@ -102,11 +102,11 @@ fn render_blocked(
             count_label(counts.skipped_newer, "newer copy", "newer copies")
         )?;
     }
-    for target in &plan.targets {
+    for target in plan.copies() {
         writeln!(
             f,
             "  {} → {} ({})",
-            target.platform,
+            platforms_label(&target.named_platforms),
             target.dest_dir.display(),
             describe_action(&target.action)
         )?;
@@ -251,6 +251,7 @@ struct InitRemovedJson {
     scope: &'static str,
     removed_dirs: Vec<String>,
     platforms_cleared: Vec<String>,
+    removed_for: Vec<String>,
     source_unregistered: bool,
     was_on_disk: bool,
     was_tracked: bool,
@@ -301,6 +302,7 @@ pub fn init_json(outcome: &InitOutcome) -> Value {
             scope: scope_label(report.scope),
             removed_dirs: report.removed_dirs.iter().map(|d| d.display().to_string()).collect(),
             platforms_cleared: report.platforms_cleared.iter().map(ToString::to_string).collect(),
+            removed_for: report.removed_for.iter().map(ToString::to_string).collect(),
             source_unregistered: report.source_unregistered,
             was_on_disk: report.was_on_disk,
             was_tracked: report.was_tracked,
@@ -341,6 +343,7 @@ mod tests {
             scope: InstallScope::Global,
             targets: vec![TargetOutcome {
                 platform: Platform::Claude,
+                named_platforms: vec![Platform::Claude],
                 dest_dir: PathBuf::from("/home/u/.claude/skills/cmx"),
                 action,
                 files_written,
@@ -360,6 +363,7 @@ mod tests {
             force: false,
             targets: vec![TargetPlan {
                 platform: Platform::Claude,
+                named_platforms: vec![Platform::Claude],
                 scope: InstallScope::Global,
                 dest_dir: PathBuf::from("/home/u/.claude/skills/cmx"),
                 files: vec![PlannedFile {

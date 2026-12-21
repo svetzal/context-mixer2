@@ -15,7 +15,10 @@
           "will_write": true,
           "blocked": false
         },
-        "cmx_managed": false
+        "cmx_managed": false,
+        "named_platforms": [
+          "claude"
+        ]
       }
     ]
   },
@@ -41,6 +44,9 @@
           "installed_checksum": "sha256:ca26a0bd0260bb482b16ac09d3acd6b00353ef9558e1ed735bf4c5c5b7813622",
           "discarded_paths": [
             "/home/testuser/.claude/skills/fixture-tool/SKILL.md"
+          ],
+          "named_platforms": [
+            "claude"
           ]
         }
       ]

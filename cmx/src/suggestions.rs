@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::config;
 use crate::context::AppContext;
-use crate::lockfile;
 use crate::platform::Platform;
+use crate::sharing;
 use crate::source_iter;
 use crate::types::{ArtifactKind, InstallScope};
 
@@ -141,10 +141,12 @@ fn installed_candidates(
     ctx: &AppContext<'_>,
 ) -> crate::error::Result<TrackedLocations> {
     let mut tracked = TrackedLocations::new();
-    for platform in config::managed_or_all_platforms(ctx.fs, ctx.paths)? {
+    let seen = sharing::seen_platforms(ctx);
+    let platforms = config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
+    for platform in platforms.into_iter().filter(|platform| seen.contains(platform)) {
         let paths = ctx.paths.with_platform(platform);
         for scope in InstallScope::ALL {
-            let lock = lockfile::load(scope, ctx.fs, &paths)?;
+            let lock = sharing::load_group_lock(scope, &ctx.with_paths(&paths))?;
             for (name, entry) in lock.packages {
                 if kind.is_none_or(|expected| entry.artifact_type == expected) {
                     tracked.entry(name).or_default().push((platform, scope));

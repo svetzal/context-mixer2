@@ -2,7 +2,6 @@
 //! `cmx/src/display/mod.rs`.
 
 use crate::diff::{DiffOutput, FileStatus};
-use crate::platform::platforms_label;
 use std::fmt;
 
 use super::util;
@@ -38,7 +37,7 @@ impl DiffOutput {
                 writeln!(
                     f,
                     "  {:<10}  {}   {status}{marker}",
-                    platforms_label(&c.platforms),
+                    util::names_or(&c.platforms, "no tool seen"),
                     c.path.display()
                 )?;
             }

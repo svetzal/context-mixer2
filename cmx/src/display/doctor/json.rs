@@ -158,6 +158,7 @@ mod tests {
             name: name.to_string(),
             scope: InstallScope::Global,
             location: PathBuf::from(location),
+            named_platforms: platforms.clone(),
             platforms,
             tracked_for: vec![],
             state,

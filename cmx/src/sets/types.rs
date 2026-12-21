@@ -124,8 +124,9 @@ pub enum MemberActivateOutcome {
 /// activating a set member.
 #[derive(Debug)]
 pub struct MemberActivateTarget {
-    /// Platform this target installs to.
-    pub platform: Platform,
+    /// The platforms to name for this target: the install targets that read it,
+    /// and the others seen on this machine that do.
+    pub platforms: Vec<Platform>,
     /// Path the artifact would be copied from.
     pub source_path: PathBuf,
     /// Path the artifact would be copied to.
@@ -179,7 +180,7 @@ pub enum MemberDeactivateOutcome {
 /// the same path.
 #[derive(Debug)]
 pub struct MemberDeactivateTarget {
-    /// All platforms whose install directory resolves to `artifact_path`.
+    /// The platforms to name for `artifact_path`: those seen that read it.
     pub platforms: Vec<Platform>,
     /// Physical path the artifact is (or was) installed at.
     pub artifact_path: PathBuf,

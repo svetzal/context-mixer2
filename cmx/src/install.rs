@@ -10,11 +10,11 @@ use crate::context::AppContext;
 use crate::copy;
 use crate::diff::file_changes_between;
 use crate::local_modification;
-use crate::lock_baseline::{BaselineUpdate, refresh_baseline};
 use crate::lockfile::{self, LockRollback};
 use crate::paths::ConfigPaths;
 use crate::platform::Platform;
 use crate::replace::{self, Existing, Replacements};
+use crate::sharing;
 use crate::source_iter;
 use crate::types::{self, ArtifactKind, InstallScope, LockEntry, LockSource, SourcesFile};
 
@@ -37,6 +37,9 @@ pub struct InstallResult {
     pub dest_dir: PathBuf,
     /// The platform this copy was installed for.
     pub platform: Platform,
+    /// The platforms to name for this copy: `platform` and the others seen on
+    /// this machine that read the same directory.
+    pub platforms: Vec<Platform>,
     /// Concrete target files whose local changes were discarded by `--force`.
     pub discarded_paths: Vec<PathBuf>,
 }
@@ -105,15 +108,18 @@ pub fn install(
 ) -> Result<InstallResult> {
     let sources = crate::config::load_sources(ctx.fs, ctx.paths)?;
     let (source_name, artifact_name) = parse_name_with_sources(name, &sources);
-    install_resolved(source_name, artifact_name, kind, scope, force, ctx)
+    install_resolved(source_name, artifact_name, kind, scope, force, &[], ctx)
 }
 
+/// Install onto the active platform and record it for `also_record` too: the
+/// other requested platforms that read the same copy.
 fn install_resolved(
     source_name: Option<&str>,
     artifact_name: &str,
     kind: ArtifactKind,
     scope: InstallScope,
     force: Force,
+    also_record: &[Platform],
     ctx: &AppContext<'_>,
 ) -> Result<InstallResult> {
     ctx.paths.ensure_supports(kind)?;
@@ -137,7 +143,7 @@ fn install_resolved(
 
     // Version guard: refuse to downgrade a newer-installed copy unless forced.
     if facts.already_installed && !force.is_yes() {
-        let lock = lockfile::load(scope, ctx.fs, ctx.paths)?;
+        let lock = sharing::load_group_lock(scope, ctx)?;
         if let Some(entry) = lock.packages.get(artifact_name) {
             if artifact_status::installed_is_newer(
                 entry.version.as_deref(),
@@ -170,7 +176,19 @@ fn install_resolved(
         Vec::new()
     };
 
-    commit_install(&plan, kind, scope, &found.artifact.path, &source_checksum, &decision, ctx)?;
+    let mut recorded = sharing::holders(ctx.paths.platform, kind, artifact_name, scope, ctx)?;
+    for platform in also_record.iter().copied().chain([ctx.paths.platform]) {
+        if !recorded.contains(&platform) {
+            recorded.push(platform);
+        }
+    }
+    let new_copy = NewCopy {
+        source_path: &found.artifact.path,
+        source_checksum: &source_checksum,
+        recorded: &recorded,
+    };
+    commit_install(&plan, kind, scope, &new_copy, &decision, ctx)?;
+    let seen = sharing::seen_platforms(ctx);
 
     Ok(InstallResult {
         artifact_name: artifact_name.to_string(),
@@ -179,6 +197,7 @@ fn install_resolved(
         source_name: plan.source_name,
         dest_dir: plan.dest_dir,
         platform: ctx.paths.platform,
+        platforms: sharing::seen_sharing(ctx.paths.platform, kind, scope, &seen),
         discarded_paths,
     })
 }
@@ -205,6 +224,24 @@ pub fn resolve_targets(
     Ok(crate::targets::resolve_targets(selector, kind, scope, ctx)?)
 }
 
+/// `targets` with the platforms that read one directory gathered together, so a
+/// shared copy is written once. Order follows the first of each group.
+pub(crate) fn group_targets(
+    targets: &[Platform],
+    kind: ArtifactKind,
+    scope: InstallScope,
+) -> Vec<Vec<Platform>> {
+    let mut groups: Vec<Vec<Platform>> = Vec::new();
+    for &target in targets {
+        let sharing = sharing::sharing(target, kind, scope);
+        match groups.iter_mut().find(|group| sharing.contains(&group[0])) {
+            Some(group) => group.push(target),
+            None => groups.push(vec![target]),
+        }
+    }
+    groups
+}
+
 /// Install several named artifacts in one pass, into each of `targets`.
 ///
 /// Best-effort along two axes: each name is installed independently, and each
@@ -222,15 +259,26 @@ pub fn install_many(
     targets: &[Platform],
     ctx: &AppContext<'_>,
 ) -> Result<InstallManyResult> {
+    let sources = crate::config::load_sources(ctx.fs, ctx.paths)?;
+    let groups = group_targets(targets, kind, scope);
     let mut installed = Vec::new();
     let mut failed = Vec::new();
     for name in names {
+        let (source_name, artifact_name) = parse_name_with_sources(name, &sources);
         let mut landed = false;
         let mut last_err: Option<String> = None;
-        for &platform in targets {
-            let pv = ctx.paths.with_platform(platform);
+        for group in &groups {
+            let pv = ctx.paths.with_platform(group[0]);
             let pctx = ctx.with_paths(&pv);
-            match install(name, kind, scope, force, &pctx) {
+            match install_resolved(
+                source_name,
+                artifact_name,
+                kind,
+                scope,
+                force,
+                &group[1..],
+                &pctx,
+            ) {
                 Ok(r) => {
                     landed = true;
                     installed.push(r);
@@ -261,7 +309,7 @@ pub fn update(
     force: Force,
     ctx: &AppContext<'_>,
 ) -> Result<UpdateResult> {
-    let Some((entry, scope)) = lockfile::find_entry(name, ctx.fs, ctx.paths)? else {
+    let Some((entry, scope)) = find_group_entry(name, kind, ctx)? else {
         return Err(CliError::ArtifactNotInstalled {
             kind,
             name: name.to_string(),
@@ -273,12 +321,29 @@ pub fn update(
             ),
         });
     };
-    let updated = install_resolved(Some(&entry.source.repo), name, kind, scope, force, ctx)?;
+    let updated = install_resolved(Some(&entry.source.repo), name, kind, scope, force, &[], ctx)?;
     let sibling_drifted_platforms = drifted_sibling_platforms(name, kind, scope, &updated, ctx)?;
     Ok(UpdateResult {
         updated,
         sibling_drifted_platforms,
     })
+}
+
+/// The record of `kind` `name` the active platform reads, global scope first,
+/// whichever platform sharing its directory holds it.
+fn find_group_entry(
+    name: &str,
+    kind: ArtifactKind,
+    ctx: &AppContext<'_>,
+) -> Result<Option<(LockEntry, InstallScope)>> {
+    for scope in InstallScope::ALL {
+        let mut lock = sharing::load_group_lock(scope, ctx)?;
+        if let Some(entry) = lock.packages.remove(name).filter(|entry| entry.artifact_type == kind)
+        {
+            return Ok(Some((entry, scope)));
+        }
+    }
+    Ok(None)
 }
 
 /// Install every available artifact of `kind` from the sources into each of
@@ -291,10 +356,10 @@ pub fn install_all(
     ctx: &AppContext<'_>,
 ) -> Result<BatchInstallResult> {
     let mut items = Vec::new();
-    for &platform in targets {
-        let pv = ctx.paths.with_platform(platform);
+    for group in group_targets(targets, kind, scope) {
+        let pv = ctx.paths.with_platform(group[0]);
         let pctx = ctx.with_paths(&pv);
-        items.extend(install_all_one(kind, scope, force, &pctx)?.items);
+        items.extend(install_all_one(kind, scope, force, &group[1..], &pctx)?.items);
     }
     Ok(BatchInstallResult {
         items,
@@ -307,11 +372,12 @@ fn install_all_one(
     kind: ArtifactKind,
     scope: InstallScope,
     force: Force,
+    also_record: &[Platform],
     ctx: &AppContext<'_>,
 ) -> Result<BatchInstallResult> {
     ctx.paths.ensure_supports(kind)?;
 
-    let lock = lockfile::load(scope, ctx.fs, ctx.paths)?;
+    let lock = sharing::load_group_lock(scope, ctx)?;
     let mut installed = Vec::new();
 
     for sa in source_iter::all_artifacts(ctx)? {
@@ -329,8 +395,15 @@ fn install_all_one(
                 continue;
             }
         }
-        let result =
-            install_resolved(Some(&sa.source_name), &sa.artifact.name, kind, scope, force, ctx)?;
+        let result = install_resolved(
+            Some(&sa.source_name),
+            &sa.artifact.name,
+            kind,
+            scope,
+            force,
+            also_record,
+            ctx,
+        )?;
         installed.push(result);
     }
 
@@ -354,8 +427,8 @@ pub fn update_all(
     let all_source_info = source_iter::all_with_checksums(ctx)?;
     let mut updated = Vec::new();
 
-    let locks = lockfile::load_both(ctx.fs, ctx.paths)?;
-    for (scope, lock) in &locks {
+    for scope in InstallScope::ALL {
+        let lock = sharing::load_group_lock(scope, ctx)?;
         for (name, entry) in &lock.packages {
             if entry.artifact_type != kind {
                 continue;
@@ -371,8 +444,8 @@ pub fn update_all(
                         )
                 })
             {
-                let result =
-                    install_resolved(Some(&entry.source.repo), name, kind, *scope, force, ctx)?;
+                let source = Some(entry.source.repo.as_str());
+                let result = install_resolved(source, name, kind, scope, force, &[], ctx)?;
                 updated.push(result);
             }
         }
@@ -400,8 +473,9 @@ pub(crate) struct InstallFacts {
     pub(crate) locally_modified: bool,
     /// Something is on disk at the artifact's install path.
     pub(crate) already_installed: bool,
-    /// The active platform's lock file at this scope records this artifact
-    /// (of this kind) — a known baseline the on-disk copy was checked against.
+    /// A lock file at this scope records this artifact (of this kind) for the
+    /// active platform or one sharing its directory — a known baseline the on-disk
+    /// copy was checked against.
     pub(crate) tracked: bool,
 }
 
@@ -420,7 +494,7 @@ pub(crate) fn gather_install_facts(
     install_checksum: Option<&str>,
     ctx: &AppContext<'_>,
 ) -> Result<InstallFacts> {
-    let lock = lockfile::load(scope, ctx.fs, ctx.paths)?;
+    let lock = sharing::load_group_lock(scope, ctx)?;
     let lock_entry = lock.packages.get(artifact_name);
     let locally_modified =
         local_modification::for_artifact(artifact_name, kind, scope, lock_entry, ctx)?
@@ -433,8 +507,17 @@ pub(crate) fn gather_install_facts(
     })
 }
 
-/// Put the new copy in place and record it in the lock files: the active
-/// platform's, and those of the platforms that share the copy.
+/// What an install puts in place, and which lock files record it.
+struct NewCopy<'a> {
+    source_path: &'a Path,
+    source_checksum: &'a str,
+    /// The active platform, the other requested ones that read the copy, and every
+    /// one that reads it and had an entry. A copy has one record, so they all get
+    /// the same entry, whatever source an older one named.
+    recorded: &'a [Platform],
+}
+
+/// Put the new copy in place and record it in the lock files.
 ///
 /// Either all of it happens or none: until both guards are released at the end,
 /// an error restores the previous copy (or removes a fresh one) and the lock
@@ -443,14 +526,11 @@ fn commit_install(
     plan: &InstallPlan,
     kind: ArtifactKind,
     scope: InstallScope,
-    source_path: &std::path::Path,
-    source_checksum: &str,
+    new_copy: &NewCopy<'_>,
     decision: &InstallDecision,
     ctx: &AppContext<'_>,
 ) -> Result<()> {
-    let mut recorded = crate::config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
-    recorded.push(ctx.paths.platform);
-    let locks = LockRollback::capture(scope, recorded, ctx.fs, ctx.paths);
+    let locks = LockRollback::capture(scope, new_copy.recorded.iter().copied(), ctx.fs, ctx.paths);
     let mut copies = Replacements::new(ctx.fs);
 
     let dest_path = installed_copy_path(plan, kind, ctx.paths.platform);
@@ -460,90 +540,22 @@ fn commit_install(
         Existing::Keep
     };
     copies.replace(&dest_path, existing, |staging| {
-        copy::copy_artifact(source_path, staging, kind, &plan.artifact_name, ctx)
+        copy::copy_artifact(new_copy.source_path, staging, kind, &plan.artifact_name, ctx)
     })?;
     let installed_checksum = checksum::checksum_artifact(&dest_path, kind, ctx.fs)?;
     let now = crate::timestamp::to_rfc3339(ctx.clock.now());
 
-    lockfile::mutate(scope, ctx.fs, ctx.paths, |lock| {
-        lock.packages.insert(
-            plan.artifact_name.clone(),
-            build_lock_entry(
-                plan,
-                kind,
-                source_checksum.to_string(),
-                installed_checksum.clone(),
-                now.clone(),
-            ),
-        );
-    })?;
-    refresh_shared_copy_baselines(
-        plan,
-        kind,
-        scope,
-        &BaselineUpdate {
-            checksum: &installed_checksum,
-            version: plan.version.as_deref(),
-            source_checksum: Some(source_checksum),
-            now: &now,
-        },
-        ctx,
-    )?;
+    let entry =
+        build_lock_entry(plan, kind, new_copy.source_checksum.to_string(), installed_checksum, now);
+    for &platform in new_copy.recorded {
+        lockfile::mutate(scope, ctx.fs, &ctx.paths.with_platform(platform), |lock| {
+            lock.packages.insert(plan.artifact_name.clone(), entry.clone());
+        })?;
+    }
 
     locks.keep();
     copies.commit();
     Ok(())
-}
-
-/// After installing onto the active platform, refresh the lock baseline of
-/// every other managed platform that reads the **same physical copy** (e.g.
-/// Codex and Hermes both install local skills to `.agents/skills`) and already
-/// tracks this artifact at `scope` from the same source — its files were just
-/// rewritten under it, so its baseline must follow or its next update would
-/// refuse the copy as locally modified.
-///
-/// A sibling whose lock entry names a different source repo is left alone:
-/// rewriting its baseline would silently launder a cross-source overwrite into
-/// "clean". It stays drifted, which `update` then reports.
-fn refresh_shared_copy_baselines(
-    plan: &InstallPlan,
-    kind: ArtifactKind,
-    scope: InstallScope,
-    update: &BaselineUpdate<'_>,
-    ctx: &AppContext<'_>,
-) -> Result<()> {
-    let active = ctx.paths.platform;
-    let mut candidates = crate::config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
-    if !candidates.contains(&active) {
-        candidates.push(active);
-    }
-    let siblings: Vec<Platform> = crate::platform_copies::gather_platform_copies(
-        &candidates,
-        kind,
-        &plan.artifact_name,
-        scope,
-        ctx,
-        |_, platforms| {
-            Ok(platforms.contains(&active).then(|| {
-                platforms.into_iter().filter(|&platform| platform != active).collect::<Vec<_>>()
-            }))
-        },
-    )?
-    .into_iter()
-    .flatten()
-    .collect();
-
-    let mut same_source = Vec::new();
-    for platform in siblings {
-        let pv = ctx.paths.with_platform(platform);
-        if let Some(entry) = lockfile::load(scope, ctx.fs, &pv)?.packages.get(&plan.artifact_name)
-            && entry.artifact_type == kind
-            && entry.source.repo == plan.source_name
-        {
-            same_source.push(platform);
-        }
-    }
-    refresh_baseline(&plan.artifact_name, scope, &same_source, update, ctx)
 }
 
 /// Where `plan`'s artifact lives once installed on `platform`: the file or
@@ -621,9 +633,10 @@ fn drifted_sibling_platforms(
         None
     };
 
+    let same_copy = sharing::sharing(updated.platform, kind, scope);
     let candidates: Vec<Platform> = crate::config::managed_or_all_platforms(ctx.fs, ctx.paths)?
         .into_iter()
-        .filter(|&platform| platform != updated.platform)
+        .filter(|platform| !same_copy.contains(platform))
         .collect();
 
     let drifted = crate::platform_copies::gather_platform_copies(
@@ -632,28 +645,20 @@ fn drifted_sibling_platforms(
         artifact_name,
         scope,
         ctx,
-        |path, platforms| {
-            let mut tracked_platforms = Vec::new();
-            let mut lock_entry = None;
-            for platform in platforms {
-                let pv = ctx.paths.with_platform(platform);
-                if let Some(entry) = lockfile::load(scope, ctx.fs, &pv)?.packages.get(artifact_name)
-                    && entry.artifact_type == kind
-                {
-                    tracked_platforms.push(platform);
-                    lock_entry.get_or_insert_with(|| entry.clone());
-                }
-            }
-            if tracked_platforms.is_empty() {
+        |copy| {
+            let pv = ctx.paths.with_platform(copy.readers[0]);
+            let lock = sharing::load_group_lock(scope, &ctx.with_paths(&pv))?;
+            let Some(entry) =
+                lock.packages.get(artifact_name).filter(|entry| entry.artifact_type == kind)
+            else {
                 return Ok(None);
-            }
+            };
 
-            let sibling_checksum = checksum::checksum_artifact(&path, kind, ctx.fs)?;
-            let lock_drifted =
-                lock_entry.is_some_and(|entry| entry.installed_checksum != sibling_checksum);
+            let sibling_checksum = checksum::checksum_artifact(&copy.path, kind, ctx.fs)?;
+            let lock_drifted = entry.installed_checksum != sibling_checksum;
             let diverged_from_updated =
                 updated_checksum.as_ref().is_some_and(|checksum| checksum != &sibling_checksum);
-            Ok((lock_drifted || diverged_from_updated).then_some(tracked_platforms))
+            Ok((lock_drifted || diverged_from_updated).then_some(copy.named))
         },
     )?
     .into_iter()

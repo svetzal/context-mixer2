@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 
 use crate::config;
 use crate::gateway::{Clock, Filesystem, GitClient, LlmClient};
-use crate::lockfile;
 use crate::paths::ConfigPaths;
+use crate::sharing;
 use crate::types::{InstallScope, LockFile, SourcesFile};
 
 /// Bundles all I/O gateway dependencies for a command invocation.
@@ -79,9 +79,15 @@ pub struct LoadedState {
 
 impl LoadedState {
     /// Load `sources.json` and both scopes' lock files via `ctx`'s gateways.
+    ///
+    /// Each lock file includes what the platforms sharing the active platform's
+    /// skills directory record (see [`sharing::load_group_lock`]).
     pub fn load(ctx: &AppContext<'_>) -> Result<Self> {
         let sources = config::load_sources(ctx.fs, ctx.paths)?;
-        let locks = lockfile::load_both(ctx.fs, ctx.paths)?;
+        let mut locks = BTreeMap::new();
+        for scope in InstallScope::ALL {
+            locks.insert(scope, sharing::load_group_lock(scope, ctx)?);
+        }
         Ok(Self { sources, locks })
     }
 

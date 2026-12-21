@@ -29,7 +29,8 @@ pub struct UninstallResult {
     /// Whether any physical copy was removed. `false` with `was_tracked` means we
     /// only reconciled stale lock entries (the files were already gone).
     pub was_on_disk: bool,
-    /// The platforms whose lock entry was cleared.
+    /// The platforms to name as no longer having the artifact: those whose lock
+    /// entry was cleared, and those seen on this machine that read a removed copy.
     pub platforms: Vec<Platform>,
 }
 
@@ -83,7 +84,8 @@ fn candidate_platforms(selector: Option<Platform>, ctx: &AppContext<'_>) -> Resu
 /// too: removing a skill deletes every physical copy and clears every platform's
 /// lock entry for it. Because skills-only tools share one `.agents/skills`
 /// directory, a single physical copy may be read by several tools; it is deleted
-/// once, and each platform that *tracked* it has its lock entry cleared.
+/// once, and each platform that *tracked* it has its lock entry cleared, even when
+/// `candidates` names only one of them.
 fn uninstall_one(
     name: &str,
     kind: ArtifactKind,
@@ -97,16 +99,13 @@ fn uninstall_one(
         return Ok(None);
     }
 
-    let mut platforms = removal.platforms_cleared;
-    platforms.sort_by_key(|p| p.slug());
-    platforms.dedup();
     Ok(Some(UninstallResult {
         name: name.to_string(),
         kind,
         scope: scope.label(),
         was_tracked: removal.was_tracked,
         was_on_disk: removal.was_on_disk,
-        platforms,
+        platforms: removal.removed_for,
     }))
 }
 
@@ -186,6 +185,7 @@ mod tests {
     use crate::test_support::{
         TestContext, fixed_now, make_ctx, sample_lock_entry, test_paths_for,
     };
+    use crate::types::LockEntry;
     use crate::types::{ArtifactKind, InstallScope, LockFile};
     use std::collections::BTreeMap;
 
@@ -208,7 +208,7 @@ mod tests {
         let t = TestContext::new();
 
         let mut packages = BTreeMap::new();
-        packages.insert("skill-writing".to_string(), sample_lock_entry());
+        packages.insert("skill-writing".to_string(), skill_lock_entry());
         let lock = LockFile {
             version: 1,
             packages,
@@ -450,6 +450,40 @@ mod tests {
         assert!(!t.fs.file_exists(&skills_dir.join("web-artifacts-builder").join("SKILL.md")));
     }
 
+    fn skill_lock_entry() -> LockEntry {
+        LockEntry {
+            artifact_type: ArtifactKind::Skill,
+            ..sample_lock_entry()
+        }
+    }
+
+    #[test]
+    fn uninstalling_a_shared_skill_for_one_platform_leaves_nothing_missing() {
+        // Codex recorded it; Pi reads the same directory. Removing it for Pi used to
+        // leave Codex's entry behind, which `doctor` then reported as missing.
+        let t = TestContext::new();
+        let codex = t.paths.with_platform(Platform::Codex);
+        let copy = t.paths.home_dir.join(".agents/skills/slack-gif/SKILL.md");
+        t.fs.add_file(copy, "---\n---\n");
+        crate::test_support::save_lock_with_entry(
+            &t.fs,
+            &codex,
+            "slack-gif",
+            skill_lock_entry(),
+            InstallScope::Global,
+        );
+
+        let only = Some(Platform::Pi);
+        let result =
+            uninstall("slack-gif", ArtifactKind::Skill, InstallScope::Global, only, &t.ctx())
+                .unwrap();
+
+        assert_eq!(result.platforms, vec![Platform::Codex]);
+        let report =
+            crate::doctor::survey(crate::flags::SurveyScope::GlobalOnly, &t.ctx()).unwrap();
+        assert!(!report.has_issues(), "{report}");
+    }
+
     #[test]
     fn uninstall_removes_skill_tracked_for_another_platform() {
         // The slack-gif-creator case: a skill in the shared .agents/skills dir,
@@ -463,7 +497,7 @@ mod tests {
             .join("slack-gif");
         t.fs.add_file(skill_dir.join("SKILL.md"), "---\n---\n");
         let mut packages = BTreeMap::new();
-        packages.insert("slack-gif".to_string(), sample_lock_entry());
+        packages.insert("slack-gif".to_string(), skill_lock_entry());
         lockfile::save(
             &LockFile {
                 version: 1,

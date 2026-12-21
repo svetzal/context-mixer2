@@ -9,6 +9,7 @@ use crate::context::AppContext;
 use crate::install;
 use crate::platform::Platform;
 use crate::platform_copies::gather_platform_copies;
+use crate::sharing;
 use crate::source_iter;
 use crate::types::{ArtifactKind, InstallScope, SetMember, SetState, SetsFile, SourcesFile};
 use crate::uninstall;
@@ -284,12 +285,17 @@ fn build_activation_targets(
 ) -> Result<Vec<MemberActivateTarget>> {
     let found = source_iter::find_unique(&member.name, member.kind, member.source.as_deref(), ctx)?;
     let mut plans = Vec::new();
-    for &platform in targets {
+    let seen = sharing::seen_platforms(ctx);
+    for group in install::group_targets(targets, member.kind, scope) {
+        let platform = group[0];
         let pv = ctx.paths.with_platform(platform);
         let plan = install::plan_install(&member.name, member.kind, scope, &found, &pv)?;
         let target_path = install::installed_copy_path(&plan, member.kind, platform);
         plans.push(MemberActivateTarget {
-            platform,
+            platforms: sharing::sharing(platform, member.kind, scope)
+                .into_iter()
+                .filter(|reader| seen.contains(reader) || group.contains(reader))
+                .collect(),
             source_path: found.artifact.path.clone(),
             target_path,
             version: found.artifact.version.clone(),
@@ -309,47 +315,41 @@ fn member_deactivate_targets(
     });
     // Use the first platform in each shared-dir group to probe install facts;
     // platforms sharing a dir share the same physical files, so one probe suffices.
-    gather_platform_copies(
-        &candidates,
-        member.kind,
-        &member.name,
-        scope,
-        ctx,
-        |artifact_path, platforms| {
-            let platform_paths = ctx.paths.with_platform(platforms[0]);
-            let pctx = ctx.with_paths(&platform_paths);
-            let facts = install::gather_install_facts(
-                &member.name,
-                member.kind,
-                scope,
-                Force::No,
-                None,
-                &pctx,
-            )?;
-            if !facts.already_installed {
-                return Ok(None);
-            }
-            let discarded_paths = if facts.locally_modified {
-                if let Some(source_artifact) = &source_artifact {
-                    install::collect_discarded_paths(
-                        member.kind,
-                        &artifact_path,
-                        &source_artifact.artifact.path,
-                        &pctx,
-                    )?
-                } else {
-                    vec![artifact_path.clone()]
-                }
+    gather_platform_copies(&candidates, member.kind, &member.name, scope, ctx, |copy| {
+        let artifact_path = copy.path;
+        let platform_paths = ctx.paths.with_platform(copy.readers[0]);
+        let pctx = ctx.with_paths(&platform_paths);
+        let facts = install::gather_install_facts(
+            &member.name,
+            member.kind,
+            scope,
+            Force::No,
+            None,
+            &pctx,
+        )?;
+        if !facts.already_installed {
+            return Ok(None);
+        }
+        let discarded_paths = if facts.locally_modified {
+            if let Some(source_artifact) = &source_artifact {
+                install::collect_discarded_paths(
+                    member.kind,
+                    &artifact_path,
+                    &source_artifact.artifact.path,
+                    &pctx,
+                )?
             } else {
-                Vec::new()
-            };
-            Ok(Some(MemberDeactivateTarget {
-                platforms,
-                artifact_path,
-                discarded_paths,
-            }))
-        },
-    )
+                vec![artifact_path.clone()]
+            }
+        } else {
+            Vec::new()
+        };
+        Ok(Some(MemberDeactivateTarget {
+            platforms: copy.named,
+            artifact_path,
+            discarded_paths,
+        }))
+    })
 }
 
 /// The name of another `Active` set that still claims `(kind, member_name)`,
@@ -593,7 +593,7 @@ mod tests {
         let result = activate("rust-work", RunMode::Plan, InstallScope::Global, &ctx).unwrap();
 
         let target = &result.members[0].targets[0];
-        assert_eq!(target.platform, Platform::Codex);
+        assert_eq!(target.platforms, vec![Platform::Codex]);
         assert_eq!(
             target.target_path,
             std::path::PathBuf::from("/home/testuser/.codex/agents/rust-craftsperson.toml")

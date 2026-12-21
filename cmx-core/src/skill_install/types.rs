@@ -163,6 +163,10 @@ pub struct TargetPlan {
     pub action: TargetAction,
     /// Whether this platform is in the cmx-managed set.
     pub cmx_managed: bool,
+    /// The platforms to name for the copy in `dest_dir`: this plan's targets that
+    /// read it, and the others that read it and were seen on this machine (see
+    /// [`crate::sharing::seen_platforms`]).
+    pub named_platforms: Vec<Platform>,
 }
 
 /// The full installation plan — computed from source metadata, with no writes.
@@ -193,6 +197,12 @@ impl InstallPlan {
     pub fn write_count(&self) -> usize {
         self.targets.iter().filter(|t| t.action.will_write()).count()
     }
+
+    /// One target for each copy on disk. Platforms that share a directory have
+    /// one plan each but read one copy; use this to show or count copies.
+    pub fn copies(&self) -> Vec<&TargetPlan> {
+        one_per_copy(&self.targets, |target| (&target.dest_dir, &target.action))
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -219,6 +229,8 @@ pub struct TargetOutcome {
     pub installed_checksum: Option<String>,
     /// Concrete target files whose local changes were discarded by `--force`.
     pub discarded_paths: Vec<PathBuf>,
+    /// The platforms to name for this copy (see [`TargetPlan::named_platforms`]).
+    pub named_platforms: Vec<Platform>,
 }
 
 /// The full report returned by [`crate::skill_install::SkillInstaller::apply`].
@@ -249,6 +261,35 @@ impl Report {
     pub fn skipped(&self) -> impl Iterator<Item = &TargetOutcome> {
         self.targets.iter().filter(|o| !o.action.will_write())
     }
+
+    /// One outcome for each copy on disk (see [`InstallPlan::copies`]).
+    pub fn copies(&self) -> Vec<&TargetOutcome> {
+        one_per_copy(&self.targets, |target| (&target.dest_dir, &target.action))
+    }
+}
+
+/// The target that speaks for each distinct directory, in target order.
+///
+/// Targets that share a directory can differ in their action, because one of them
+/// may only need its lock entry written. The action that says most about the copy
+/// wins: a refusal, then a write, then kept local edits.
+fn one_per_copy<T>(targets: &[T], describe: impl Fn(&T) -> (&PathBuf, &TargetAction)) -> Vec<&T> {
+    let weight = |action: &TargetAction| match action {
+        TargetAction::RefuseNewer { .. } => 3,
+        TargetAction::Install | TargetAction::Update { .. } | TargetAction::Downgrade { .. } => 2,
+        TargetAction::DriftedSkip { .. } => 1,
+        TargetAction::Skip => 0,
+    };
+    let mut copies: Vec<&T> = Vec::new();
+    for target in targets {
+        let (dir, action) = describe(target);
+        match copies.iter_mut().find(|kept| describe(kept).0 == dir) {
+            None => copies.push(target),
+            Some(kept) if weight(action) > weight(describe(kept).1) => *kept = target,
+            Some(_) => {}
+        }
+    }
+    copies
 }
 
 /// Internal helper: tracks which dirs need writing and which of them are
@@ -276,7 +317,8 @@ pub struct TargetStatus {
     /// Whether the installed content diverges from what the lock entry's
     /// checksum expects.
     pub drifted: bool,
-    /// Whether this platform has a lock entry for the skill.
+    /// Whether a lock entry records the skill for this platform: its own, or that
+    /// of a platform reading the same directory.
     pub tracked: bool,
 }
 
@@ -306,6 +348,10 @@ pub struct RemoveReport {
     pub removed_dirs: Vec<PathBuf>,
     /// The platforms whose lock entry for this artifact was cleared.
     pub platforms_cleared: Vec<Platform>,
+    /// The platforms to name as no longer having the skill: those whose lock entry
+    /// was cleared, and those that read a deleted copy and were seen on this
+    /// machine.
+    pub removed_for: Vec<Platform>,
     /// Whether the `bundled:<name>` source (and its materialized home copy) was
     /// unregistered.
     pub source_unregistered: bool,

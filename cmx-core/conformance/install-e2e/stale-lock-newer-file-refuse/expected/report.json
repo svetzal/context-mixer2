@@ -15,7 +15,10 @@
           "will_write": false,
           "blocked": true
         },
-        "cmx_managed": false
+        "cmx_managed": false,
+        "named_platforms": [
+          "claude"
+        ]
       }
     ]
   },

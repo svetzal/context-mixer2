@@ -12,6 +12,7 @@ use crate::fs_util;
 use crate::lockfile;
 use crate::platform::Platform;
 use crate::platform_iter;
+use crate::sharing;
 use crate::skill_fs::{self, SkillFile};
 use crate::targets;
 use crate::types::{ArtifactKind, LockEntry, LockSource};
@@ -76,6 +77,7 @@ impl SkillInstaller {
             )
         };
 
+        let seen = sharing::seen_platforms(ctx);
         let mut target_plans = Vec::new();
 
         for &platform in &platform_targets {
@@ -102,6 +104,10 @@ impl SkillInstaller {
                 files: planned_files,
                 action,
                 cmx_managed,
+                named_platforms: sharing::sharing(platform, ArtifactKind::Skill, install_scope)
+                    .into_iter()
+                    .filter(|member| seen.contains(member) || platform_targets.contains(member))
+                    .collect(),
             });
         }
 
@@ -148,7 +154,7 @@ impl SkillInstaller {
                 ctx,
             )
         };
-        if let Some(sharing) = self.entry_sharing_dir(entry, platform, skill_dest, scope, ctx)? {
+        if let Some(sharing) = self.entry_sharing_dir(entry, platform, scope, ctx)? {
             let action = decide(&sharing)?;
             if !matches!(action, TargetAction::Install | TargetAction::Skip) {
                 return Ok(action);
@@ -159,8 +165,8 @@ impl SkillInstaller {
         entry.map_or(Ok(TargetAction::Install), decide)
     }
 
-    /// The lock entry of another platform that decides for the copy in
-    /// `skill_dest`, because `own` is absent or older than the bundle and the
+    /// The lock entry of another platform that decides for the copy `platform`
+    /// reads, because `own` is absent or older than the bundle and the
     /// other entry is not.
     ///
     /// Several platforms read one skills directory. Each has its own lock file, so
@@ -170,7 +176,6 @@ impl SkillInstaller {
         &self,
         own: Option<&LockEntry>,
         platform: Platform,
-        skill_dest: &Path,
         scope: Scope,
         ctx: &AppContext<'_>,
     ) -> Result<Option<LockEntry>> {
@@ -181,20 +186,18 @@ impl SkillInstaller {
         }
 
         let install_scope = scope.to_install_scope();
-        let others = platform_iter::all().filter(|&other| other != platform);
+        let others = sharing::sharing(platform, ArtifactKind::Skill, install_scope)
+            .into_iter()
+            .filter(|&other| other != platform);
         let mut equal = None;
         for view in platform_iter::views_for(ctx.paths, others, ArtifactKind::Skill) {
-            let shares_dir = view
-                .paths
-                .install_dir(ArtifactKind::Skill, install_scope)
-                .is_some_and(|dir| dir.join(&self.tool.name) == skill_dest);
-            if !shares_dir {
-                continue;
-            }
             let mut lock = lockfile::load(install_scope, ctx.fs, &view.paths)?;
             let Some(entry) = lock.packages.remove(&self.tool.name) else {
                 continue;
             };
+            if entry.artifact_type != ArtifactKind::Skill {
+                continue;
+            }
             match against_bundle(&entry) {
                 Ordering::Greater => return Ok(Some(entry)),
                 Ordering::Equal if equal.is_none() => equal = Some(entry),
@@ -424,6 +427,7 @@ mod tests {
                 files: vec![],
                 action,
                 cmx_managed: false,
+                named_platforms: vec![Platform::Claude],
             }],
         }
     }

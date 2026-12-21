@@ -11,9 +11,9 @@ use std::path::PathBuf;
 use crate::context::AppContext;
 use crate::error::Result;
 use crate::flags::SurveyScope;
-use crate::lockfile;
 use crate::platform::Platform;
 use crate::scope_alias;
+use crate::sharing;
 use crate::source_iter;
 use crate::types::{ArtifactKind, InstallScope, LockFile};
 
@@ -76,8 +76,9 @@ pub(crate) fn build_locations(
     Ok(locations)
 }
 
-/// Pre-load every `(platform, scope)` lock file once, so classification does no
-/// repeated lock I/O.
+/// Pre-load what every `(platform, scope)` has on record once, so classification
+/// does no repeated lock I/O. Platforms that share a skills directory each see the
+/// skills any of them records (see [`sharing::load_group_lock`]).
 pub(crate) fn load_all_locks(
     ctx: &AppContext<'_>,
     scopes: &[InstallScope],
@@ -87,7 +88,7 @@ pub(crate) fn load_all_locks(
     for &platform in platforms {
         let pv = ctx.paths.with_platform(platform);
         for &scope in scopes {
-            locks.insert((platform, scope), lockfile::load(scope, ctx.fs, &pv)?);
+            locks.insert((platform, scope), sharing::load_group_lock(scope, &ctx.with_paths(&pv))?);
         }
     }
     Ok(locks)

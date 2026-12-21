@@ -137,9 +137,10 @@ Notes:
 - **Hermes** is global-centric: its auto-read source of truth is
   `~/.hermes/skills/`. It reads `.agents/skills/` only if you add it to
   `skills.external_dirs` in `~/.hermes/config.yaml`.
-- **Shared-directory caveat:** because `.agents/skills/` is shared, uninstalling
-  a skill under one of these platforms removes the directory for *all* tools that
-  read it (each platform still keeps its own lockfile).
+- **The tools that share a directory are one group.** A skill in
+  `.agents/skills/` is installed, updated and uninstalled for all of them. An entry
+  in any one of their lockfiles is the record. Output names only the tools seen on
+  the machine, because a list of nine tools that most people do not use is noise.
 
 ## The abstraction we considered (and why the lean version won)
 

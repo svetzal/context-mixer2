@@ -1712,9 +1712,9 @@ fn update_proceeds_over_a_stale_baseline_whose_files_already_match_the_source() 
 }
 
 #[test]
-fn baseline_refresh_leaves_a_sibling_tracking_a_different_source_alone() {
-    // Hermes tracks the shared copy from another source: silently re-pointing
-    // its baseline would launder a cross-source overwrite into "clean".
+fn a_shared_copy_has_one_record_even_when_an_older_entry_names_another_source() {
+    // There is one copy, so its two entries cannot come from two sources. The
+    // update says where it came from for both.
     let t = TestContext::new();
     install_shared_local_skill(&t, "shared-skill");
     let hermes_paths = t.paths.with_platform(Platform::Hermes);
@@ -1724,7 +1724,7 @@ fn baseline_refresh_leaves_a_sibling_tracking_a_different_source_alone() {
         &t.fs,
         &hermes_paths,
         "shared-skill",
-        foreign.clone(),
+        foreign,
         InstallScope::Local,
     );
     bump_source_skill(&t, "shared-skill", "2.0.0");
@@ -1739,15 +1739,17 @@ fn baseline_refresh_leaves_a_sibling_tracking_a_different_source_alone() {
     .unwrap();
 
     let after = local_lock_entry(&t, Platform::Hermes, "shared-skill");
-    assert_eq!(after.installed_checksum, foreign.installed_checksum);
-    assert_eq!(after.source_checksum, foreign.source_checksum);
-    assert_eq!(after.version, foreign.version);
-    assert_eq!(after.installed_at, foreign.installed_at);
-    assert!(result.sibling_drifted_platforms.contains(&Platform::Hermes), "{result:?}");
+    let codex = local_lock_entry(&t, Platform::Codex, "shared-skill");
+    assert_eq!(after.installed_checksum, codex.installed_checksum);
+    assert_eq!(after.source_checksum, codex.source_checksum);
+    assert_eq!(after.version, codex.version);
+    assert_eq!(after.source.repo, codex.source.repo);
+    assert_ne!(after.source.repo, "other-source");
+    assert!(result.sibling_drifted_platforms.is_empty(), "{result:?}");
 }
 
 #[test]
-fn install_many_across_platforms_sharing_a_dir_updates_both_without_force() {
+fn install_many_writes_a_shared_copy_once_and_records_every_target() {
     let t = TestContext::new();
     install_shared_local_skill(&t, "shared-skill");
     bump_source_skill(&t, "shared-skill", "2.0.0");
@@ -1763,7 +1765,56 @@ fn install_many_across_platforms_sharing_a_dir_updates_both_without_force() {
     .unwrap();
 
     assert!(result.failed.is_empty(), "{:?}", result.failed);
-    assert_eq!(result.installed.len(), 2);
+    assert_eq!(result.installed.len(), 1, "one copy, one result");
+    assert_eq!(result.installed[0].platforms, vec![Platform::Codex, Platform::Hermes]);
+    for platform in [Platform::Codex, Platform::Hermes] {
+        let entry = local_lock_entry(&t, platform, "shared-skill");
+        assert_eq!(entry.version.as_deref(), Some("2.0.0"));
+    }
+}
+
+#[test]
+fn any_platform_sharing_the_directory_can_update_what_another_installed() {
+    let t = TestContext::new();
+    install_shared_local_skill(&t, "shared-skill");
+    bump_source_skill(&t, "shared-skill", "2.0.0");
+    t.fs.add_file(t.paths.home_dir.join(".config/zed/settings.json"), "{}");
+
+    let pi = t.paths.with_platform(Platform::Pi);
+    let result =
+        update("shared-skill", ArtifactKind::Skill, Force::No, &t.ctx().with_paths(&pi)).unwrap();
+
+    assert_eq!(
+        result.updated.platforms,
+        vec![
+            Platform::Codex,
+            Platform::Pi,
+            Platform::Zed,
+            Platform::Hermes
+        ],
+        "names who has a record or a config folder, nobody else"
+    );
+    assert_eq!(result.sibling_drifted_platforms, []);
+    let codex = local_lock_entry(&t, Platform::Codex, "shared-skill");
+    assert_eq!(codex.version.as_deref(), Some("2.0.0"));
+}
+
+#[test]
+fn targets_that_read_one_directory_are_one_group() {
+    let targets = [
+        Platform::Codex,
+        Platform::Claude,
+        Platform::Pi,
+        Platform::Amp,
+    ];
+    assert_eq!(
+        group_targets(&targets, ArtifactKind::Skill, InstallScope::Global),
+        vec![
+            vec![Platform::Codex, Platform::Pi],
+            vec![Platform::Claude],
+            vec![Platform::Amp]
+        ]
+    );
 }
 
 // --- Not-found hint when the artifact is tracked on another platform ---

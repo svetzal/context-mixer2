@@ -17,6 +17,7 @@ import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { ConfigPaths } from "./paths.ts";
 import { PLATFORM_VALUES, type Platform } from "./platform.ts";
 import { discardLeftovers, Replacements } from "./replace.ts";
+import { holders, loadGroupLock, seenPlatforms, sharing, withSharing } from "./sharing.ts";
 import {
   canonicalFiles,
   checksumBundled,
@@ -81,6 +82,11 @@ export interface TargetPlan {
   files: PlannedFile[];
   action: TargetAction;
   cmx_managed: boolean;
+  /**
+   * The platforms to name for the copy in `dest_dir`: this plan's targets that
+   * read it, and the others that read it and were seen on this machine.
+   */
+  named_platforms: Platform[];
 }
 
 export interface InstallPlan {
@@ -99,6 +105,8 @@ export interface TargetOutcome {
   files_written: number;
   installed_checksum: string | null;
   discarded_paths: string[];
+  /** The platforms to name for this copy (see `TargetPlan.named_platforms`). */
+  named_platforms: Platform[];
 }
 
 export interface Report {
@@ -127,6 +135,11 @@ export interface RemoveReport {
   scope: InstallScope;
   removed_dirs: string[];
   platforms_cleared: Platform[];
+  /**
+   * The platforms to name as no longer having the skill: those whose lock entry
+   * was cleared, and those that read a deleted copy and were seen on this machine.
+   */
+  removed_for: Platform[];
   source_unregistered: boolean;
   was_on_disk: boolean;
   was_tracked: boolean;
@@ -349,6 +362,7 @@ export class SkillInstaller {
         )
       ).some(Boolean);
 
+    const seen = await seenPlatforms(context);
     const targetPlans: TargetPlan[] = [];
     for (const platform of targets) {
       const platformPaths = context.paths.withPlatform(platform);
@@ -359,13 +373,13 @@ export class SkillInstaller {
       }));
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
       const entry = lockFile.packages[this.tool.name];
-      const sharing = await this.entrySharingDir(entry, platform, skillDest, scope, context);
+      const mate = await this.entrySharingDir(entry, platform, scope, context);
       const guard = {
         bundledVersion: this.tool.version,
         declaredVersion: await readDeclaredVersion(path.join(skillDest, "SKILL.md"), context.fs),
         // Only a tracked copy is compared, so an untracked one is not read whole.
         diskState:
-          entry === undefined && sharing === undefined
+          entry === undefined && mate === undefined
             ? ("missing" as const)
             : await computeDiskState(skillDest, sourceChecksum, context.fs),
         force,
@@ -376,7 +390,7 @@ export class SkillInstaller {
           tracked: locked !== undefined,
           installedVersion: locked?.version ?? null,
         });
-      const shared = sharing === undefined ? undefined : decide(sharing);
+      const shared = mate === undefined ? undefined : decide(mate);
       const action =
         shared === undefined || shared.kind === "install" || shared.kind === "skip"
           ? decide(entry)
@@ -389,6 +403,9 @@ export class SkillInstaller {
         files: plannedFiles,
         action,
         cmx_managed: cmxManaged,
+        named_platforms: sharing(platform, "skill", scope).filter(
+          (member) => seen.includes(member) || targets.includes(member),
+        ),
       });
     }
 
@@ -403,7 +420,7 @@ export class SkillInstaller {
   }
 
   /**
-   * The lock entry of another platform that decides for the copy in `skillDest`,
+   * The lock entry of another platform that decides for the copy `platform` reads,
    * because `own` is absent or older than the bundle and the other entry is not.
    *
    * Several platforms read one skills directory. Each has its own lock file, so
@@ -413,7 +430,6 @@ export class SkillInstaller {
   private async entrySharingDir(
     own: LockEntry | undefined,
     platform: Platform,
-    skillDest: string,
     scope: Scope,
     context: InstallerContext,
   ): Promise<LockEntry | undefined> {
@@ -422,12 +438,11 @@ export class SkillInstaller {
     if (own !== undefined && againstBundle(own) >= 0) return undefined;
 
     let equal: LockEntry | undefined;
-    for (const other of PLATFORM_VALUES) {
+    for (const other of sharing(platform, "skill", scope)) {
+      if (other === platform) continue;
       const paths = context.paths.withPlatform(other);
-      const dir = path.join(paths.requireInstallDir("skill", scope), this.tool.name);
-      if (other === platform || dir !== skillDest) continue;
       const entry = (await loadLockFile(scope, context.fs, paths)).packages[this.tool.name];
-      if (entry === undefined) continue;
+      if (entry?.type !== "skill") continue;
       const comparison = againstBundle(entry);
       if (comparison > 0) return entry;
       if (comparison === 0) equal ??= entry;
@@ -477,7 +492,11 @@ export class SkillInstaller {
 
     const locks = await LockRollback.capture(
       plan.scope,
-      plan.targets.map((target) => target.platform),
+      withSharing(
+        plan.targets.map((target) => target.platform),
+        "skill",
+        plan.scope,
+      ),
       context.fs,
       context.paths,
     );
@@ -519,22 +538,31 @@ export class SkillInstaller {
           files_written: 0,
           installed_checksum: null,
           discarded_paths: [],
+          named_platforms: target.named_platforms,
         });
         continue;
       }
 
-      await mutateLockFile(
-        scopeFromPlan(target.scope),
-        context.fs,
-        context.paths.withPlatform(target.platform),
-        (lockFile) => {
-          lockFile.packages[this.tool.name] = buildLockEntry(
-            this.tool,
-            installedChecksum,
-            installedAt,
-          );
-        },
-      );
+      // A platform that shares the directory and has an entry gets the new one
+      // too: its copy was just rewritten.
+      const recorded = new Set([
+        ...(await holders(target.platform, "skill", this.tool.name, target.scope, context)),
+        target.platform,
+      ]);
+      for (const platform of recorded) {
+        await mutateLockFile(
+          scopeFromPlan(target.scope),
+          context.fs,
+          context.paths.withPlatform(platform),
+          (lockFile) => {
+            lockFile.packages[this.tool.name] = buildLockEntry(
+              this.tool,
+              installedChecksum,
+              installedAt,
+            );
+          },
+        );
+      }
 
       targets.push({
         platform: target.platform,
@@ -543,6 +571,7 @@ export class SkillInstaller {
         files_written: target.files.length,
         installed_checksum: installedChecksum,
         discarded_paths: discardedByDir.get(target.dest_dir) ?? [],
+        named_platforms: target.named_platforms,
       });
     }
 
@@ -567,8 +596,9 @@ export class SkillInstaller {
       const platformPaths = context.paths.withPlatform(platform);
       const skillDir = path.join(platformPaths.requireInstallDir("skill", scope), this.tool.name);
       const installed = await context.fs.exists(skillDir);
-      const lockFile = await loadLockFile(scope, context.fs, platformPaths);
-      const entry = lockFile.packages[this.tool.name];
+      const lockFile = await loadGroupLock(scope, { fs: context.fs, paths: platformPaths });
+      const locked = lockFile.packages[this.tool.name];
+      const entry = locked?.type === "skill" ? locked : undefined;
       const tracked = entry !== undefined;
       const drifted =
         installed && tracked
@@ -592,30 +622,50 @@ export class SkillInstaller {
   }
 
   public async remove(scope: Scope, context: InstallerContext): Promise<RemoveReport> {
-    const platforms = (await managedOrAllPlatforms(context.fs, context.paths)).filter(
-      (platform) => platform !== undefined,
-    ) as Platform[];
-    const skillPlatforms = platforms;
+    return this.removeForPlatform(scope, undefined, context);
+  }
+
+  /**
+   * Remove this skill from one platform, and from those that read the same
+   * directory, or from all relevant platforms when `platform` is undefined.
+   *
+   * With a platform, the bundled source stays registered while any platform
+   * still has the skill recorded, at either scope.
+   */
+  public async removeForPlatform(
+    scope: Scope,
+    platform: Platform | undefined,
+    context: InstallerContext,
+  ): Promise<RemoveReport> {
+    const targets =
+      platform === undefined ? await managedOrAllPlatforms(context.fs, context.paths) : [platform];
+    // Removing a copy removes it for every platform that reads it.
+    const platforms = withSharing(targets, "skill", scope);
+    // Before anything is cleared: a lock entry is one of the traces.
+    const seen = await seenPlatforms(context);
+    const removedFor = new Set<Platform>();
     const dirsToDelete = new Set<string>();
     const platformsCleared: Platform[] = [];
     let wasTracked = false;
 
-    for (const platform of skillPlatforms) {
-      const platformPaths = context.paths.withPlatform(platform);
+    for (const reader of platforms) {
+      const platformPaths = context.paths.withPlatform(reader);
       const skillDir = path.join(platformPaths.requireInstallDir("skill", scope), this.tool.name);
       if (await context.fs.exists(skillDir)) {
         dirsToDelete.add(skillDir);
+        if (seen.includes(reader)) removedFor.add(reader);
       }
       // Otherwise a copy that an interrupted install set aside would come back
       // with the next install.
       await discardLeftovers(skillDir, context.fs);
 
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
-      if (lockFile.packages[this.tool.name] !== undefined) {
+      if (lockFile.packages[this.tool.name]?.type === "skill") {
         await mutateLockFile(scope, context.fs, platformPaths, (mutableLock) => {
           delete mutableLock.packages[this.tool.name];
         });
-        platformsCleared.push(platform);
+        platformsCleared.push(reader);
+        removedFor.add(reader);
         wasTracked = true;
       }
     }
@@ -626,10 +676,11 @@ export class SkillInstaller {
     }
 
     const sourceName = `bundled:${this.tool.name}`;
+    const sourceInUse = platform !== undefined && (await this.isRecordedAnywhere(context));
     let sourceUnregistered = false;
     try {
       const sources = await loadSources(context.fs, context.paths);
-      const entry = sources.sources[sourceName];
+      const entry = sourceInUse ? undefined : sources.sources[sourceName];
       if (entry !== undefined) {
         if (entry.path !== undefined && (await context.fs.exists(entry.path))) {
           await context.fs.removeDirAll(entry.path);
@@ -649,10 +700,22 @@ export class SkillInstaller {
       scope,
       removed_dirs: removedDirs,
       platforms_cleared: platformsCleared,
+      removed_for: PLATFORM_VALUES.filter((reader) => removedFor.has(reader)),
       source_unregistered: sourceUnregistered,
       was_on_disk: removedDirs.length > 0,
       was_tracked: wasTracked,
     };
+  }
+
+  /** Whether any platform's lock file, at either scope, records this skill. */
+  private async isRecordedAnywhere(context: InstallerContext): Promise<boolean> {
+    for (const scope of ["global", "local"] as const) {
+      for (const platform of PLATFORM_VALUES) {
+        const lock = await loadLockFile(scope, context.fs, context.paths.withPlatform(platform));
+        if (lock.packages[this.tool.name]?.type === "skill") return true;
+      }
+    }
+    return false;
   }
 
   private async registerManagedSource(

@@ -31,6 +31,7 @@ cmx-core/conformance/
   declared-version/
   version-guard/
   paths/
+  sharing/
   target-resolve/
   install-e2e/
 ```
@@ -222,6 +223,17 @@ Schema:
 ```
 
 This category covers every platform in `Platform::ALL` at both scopes.
+
+### `sharing/manifest.json`
+
+Four lists of cases:
+
+- `groups`: for a platform, kind, and scope, `expected.platforms` is every platform that installs into the same directory, itself included, in platform order. Empty when the platform does not support the kind.
+- `seen`: `expected.seen_platforms` is the platforms there is a trace of on the machine in `input`.
+- `install`: `fixture-tool` 2.4.6 is installed for the `selector` platform at global scope, without force. `expected` is the platforms its plan names and the version each lock file then records for `fixture-tool`.
+- `remove`: `fixture-tool` is removed at global scope for the `selector` platform, or for the default targets when it is `null`. `expected` is what the installer reports, and the platforms that still have an entry for `fixture-tool` afterwards.
+
+The machine in `input`: `config_platforms` is the managed list, `home_dirs` are empty folders under the home directory, `skill_dirs` are the folders under the home directory that hold a copy of `fixture-tool`, and `records` are the lock files that have a version 1.0.0 entry named `fixture-tool`.
 
 ### `target-resolve/manifest.json`
 

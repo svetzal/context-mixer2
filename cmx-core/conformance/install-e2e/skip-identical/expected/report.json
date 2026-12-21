@@ -15,7 +15,10 @@
           "will_write": false,
           "blocked": false
         },
-        "cmx_managed": false
+        "cmx_managed": false,
+        "named_platforms": [
+          "claude"
+        ]
       }
     ]
   },
@@ -39,7 +42,10 @@
           },
           "files_written": 0,
           "installed_checksum": null,
-          "discarded_paths": []
+          "discarded_paths": [],
+          "named_platforms": [
+            "claude"
+          ]
         }
       ]
     }

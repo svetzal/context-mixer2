@@ -34,13 +34,15 @@ use crate::error::Result;
 use crate::lockfile;
 use crate::platform::Platform;
 use crate::platform_iter;
+use crate::sharing;
 use crate::types::{ArtifactKind, InstallScope, LockEntry};
 
 /// The canonical source name under which the home is registered.
 pub const HOME_SOURCE: &str = "home";
 
 /// Every `(platform, lock entry)` pair for `name` at `scope`, across the
-/// `candidates` filtered to platforms that support `kind`. A platform with no
+/// `candidates` filtered to platforms that support `kind`, and the platforms that
+/// share a directory with one of them. A platform with no
 /// lock entry for `name` (or no lock file at all) is simply absent from the
 /// result — that is not an error. A lock file that exists but fails to parse
 /// *does* propagate as `Err`, so a corrupt lock file never silently drops a
@@ -53,9 +55,14 @@ pub(crate) fn lock_entries_for(
     ctx: &AppContext<'_>,
 ) -> Result<Vec<(Platform, LockEntry)>> {
     let mut entries = Vec::new();
-    for view in platform_iter::views_for(ctx.paths, candidates.iter().copied(), kind) {
-        if let Some(entry) = lockfile::load(scope, ctx.fs, &view.paths)?.packages.get(name) {
-            entries.push((view.platform, entry.clone()));
+    let candidates = sharing::with_sharing(candidates, kind, scope);
+    for view in platform_iter::views_for(ctx.paths, candidates, kind) {
+        if let Some(entry) = lockfile::load(scope, ctx.fs, &view.paths)?
+            .packages
+            .remove(name)
+            .filter(|entry| entry.artifact_type == kind)
+        {
+            entries.push((view.platform, entry));
         }
     }
     Ok(entries)

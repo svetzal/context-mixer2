@@ -6,9 +6,11 @@ use crate::context::AppContext;
 use crate::error::CmxError;
 use crate::frontmatter;
 use crate::lockfile;
+use crate::platform::Platform;
 use crate::replace::{Existing, Replacements};
+use crate::sharing;
 use crate::skill_fs;
-use crate::types::{SourceEntry, SourceType};
+use crate::types::{ArtifactKind, SourceEntry, SourceType};
 
 use super::plan::{build_lock_entry, prepare_writes};
 use super::types::PreparedWrites;
@@ -54,9 +56,10 @@ impl SkillInstaller {
         } = prepare_writes(plan, &files, ctx)?;
 
         // Both guards undo their part if any later step fails.
+        let targeted: Vec<Platform> = plan.targets.iter().map(|target| target.platform).collect();
         let locks = lockfile::LockRollback::capture(
             plan.scope,
-            plan.targets.iter().map(|target| target.platform),
+            sharing::with_sharing(&targeted, ArtifactKind::Skill, plan.scope),
             ctx.fs,
             ctx.paths,
         );
@@ -96,6 +99,10 @@ impl SkillInstaller {
 
     /// Write lock entries for every target that will write files and collect
     /// the per-target outcomes (both written and skipped).
+    ///
+    /// A platform that shares the directory and already has an entry gets the new
+    /// one too: its copy was just rewritten, so its old entry no longer describes
+    /// what is on disk.
     fn write_target_outcomes(
         &self,
         plan: &InstallPlan,
@@ -114,17 +121,30 @@ impl SkillInstaller {
                     files_written: 0,
                     installed_checksum: None,
                     discarded_paths: Vec::new(),
+                    named_platforms: target.named_platforms.clone(),
                 });
                 continue;
             }
 
-            let pv = ctx.paths.with_platform(target.platform);
-            lockfile::mutate(target.scope, ctx.fs, &pv, |lock| {
-                lock.packages.insert(
-                    self.tool.name.clone(),
-                    build_lock_entry(&self.tool, installed_checksum, installed_at),
-                );
-            })?;
+            let mut recorded = sharing::holders(
+                target.platform,
+                ArtifactKind::Skill,
+                &self.tool.name,
+                target.scope,
+                ctx,
+            )?;
+            if !recorded.contains(&target.platform) {
+                recorded.push(target.platform);
+            }
+            for platform in recorded {
+                let pv = ctx.paths.with_platform(platform);
+                lockfile::mutate(target.scope, ctx.fs, &pv, |lock| {
+                    lock.packages.insert(
+                        self.tool.name.clone(),
+                        build_lock_entry(&self.tool, installed_checksum, installed_at),
+                    );
+                })?;
+            }
 
             targets.push(TargetOutcome {
                 platform: target.platform,
@@ -136,6 +156,7 @@ impl SkillInstaller {
                     .get(&target.dest_dir)
                     .cloned()
                     .unwrap_or_default(),
+                named_platforms: target.named_platforms.clone(),
             });
         }
         Ok(targets)

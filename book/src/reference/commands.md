@@ -57,18 +57,18 @@ lands the artifact on every platform already in use (falling back to Claude when
 nothing is tracked yet), and `uninstall` sweeps every platform — removing each
 physical copy and clearing every platform's lock entry. Pass `--platform <tool>`
 to scope either to one platform: install onboards just that tool, uninstall
-removes from just that one and leaves the others intact.
+removes from just that one and leaves the others intact. The exception is a skill
+in a directory that several tools read, such as `.agents/skills`. Those tools are
+[one group](platforms.md#the-shared-agents-skills-convention), so install and
+uninstall act for all of them.
 
 `update` is intentionally different: without `--platform`, it targets only the
 default platform (Claude). `cmx <kind> update --all` means all tracked artifacts
 on that one platform, not all platforms.
 
 An update **replaces** a tracked installed copy with the source's, so files the
-source has dropped are removed rather than left behind. Platforms that share one
-install directory (for example Codex and Hermes, which both use `.agents/skills`
-at project scope) are kept in step: updating on one refreshes the others' lock
-entries, so the next platform's update doesn't mistake the shared files for
-local edits.
+source has dropped are removed rather than left behind. An update of a skill in a
+shared directory is an update for every tool in the group.
 
 ## Skill management
 
@@ -455,6 +455,7 @@ companion skills.
 | *(none)* | Install/update at **global scope** (`~/.claude/skills/cmx/`) — the default, since a companion skill describes the tool, not one project |
 | `--local` | Install into the current project (`.claude/skills/cmx/`) instead |
 | `--force` | Overwrite even if the installed copy is a *newer* version than the bundled one (otherwise refused) |
+| `--platform <tool>` | Act for that tool only (and the tools that [share its skills directory](platforms.md#the-shared-agents-skills-convention)). Without it, install goes to your managed platforms, or the ones already in use, or Claude |
 | `--remove` | Uninstall — removes the skill directory and clears its lock entry (leaves the shared `cmx-lock.json` in place) |
 | `--json` | Emit a machine-readable report instead of human text — the only `cmx` command that does, today |
 | `--global` | Accepted as a no-op alias; global is already the default |
@@ -490,8 +491,9 @@ skills while leaving another tool's bundled-skill directory untouched).
 
 **Adoption copies, never moves.** It places a verbatim copy of the orphan in the
 home, registers the home as a source, and records provenance (`source: home`,
-with the artifact's checksum) in the lock file of every platform that reads the
-orphan's location — so the original reclassifies from *orphaned* to *tracked*.
+with the artifact's checksum) in the lock file of the platform that reads the
+orphan's location. When several platforms read it, cmx records it for the ones it
+has [seen on your machine](platforms.md#the-shared-agents-skills-convention) — so the original reclassifies from *orphaned* to *tracked*.
 The original file is left exactly where it was.
 
 ### Migrating a private skill set between tools

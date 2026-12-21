@@ -15,7 +15,11 @@
           "will_write": true,
           "blocked": false
         },
-        "cmx_managed": false
+        "cmx_managed": false,
+        "named_platforms": [
+          "codex",
+          "pi"
+        ]
       },
       {
         "platform": "pi",
@@ -27,7 +31,11 @@
           "will_write": true,
           "blocked": false
         },
-        "cmx_managed": false
+        "cmx_managed": false,
+        "named_platforms": [
+          "codex",
+          "pi"
+        ]
       }
     ]
   },
@@ -53,6 +61,10 @@
           "installed_checksum": "sha256:ca26a0bd0260bb482b16ac09d3acd6b00353ef9558e1ed735bf4c5c5b7813622",
           "discarded_paths": [
             "/home/testuser/.agents/skills/fixture-tool/scripts/tool.py"
+          ],
+          "named_platforms": [
+            "codex",
+            "pi"
           ]
         },
         {
@@ -69,6 +81,10 @@
           "installed_checksum": "sha256:ca26a0bd0260bb482b16ac09d3acd6b00353ef9558e1ed735bf4c5c5b7813622",
           "discarded_paths": [
             "/home/testuser/.agents/skills/fixture-tool/scripts/tool.py"
+          ],
+          "named_platforms": [
+            "codex",
+            "pi"
           ]
         }
       ]

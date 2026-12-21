@@ -83,18 +83,34 @@ emerging cross-tool standard — the [agentskills.io](https://agentskills.io)
 `SKILL.md` format. opencode, Codex, Pi, Crush, Zed, OpenHands, and Devin all read
 it natively, so cmx installs skills there for the whole cohort. (Amp and Hermes read
 the project `.agents/skills/` too but resolve user-scoped skills elsewhere — see
-notes ³ and ⁴.) This is a **shared directory**: a skill installed under one of
-these platforms is visible to the others.
+notes ³ and ⁴.)
 
-A practical consequence: because each platform keeps its own lock file (below),
-uninstalling a skill with one of these platforms removes the underlying
-`.agents/skills/<name>` directory for *all* tools that read it. Reinstall it
-under the other platform if you only meant to stop tracking it for one.
+Because they read one directory, cmx treats these tools as **one group**. If one
+of them gets a skill, they all get it:
+
+- `cmx skill install <name> --platform codex` installs it for all of them.
+- `update`, `list`, `info`, `diff` and `outdated` work with any of them, whichever
+  one you installed it with.
+- `cmx skill uninstall <name> --platform pi` removes it for all of them. There is
+  no way to keep the shared copy for only some of the tools.
+
+Output does not list all of these tools. It names only the ones that cmx has seen
+on your machine. cmx has seen a tool when any of these is true:
+
+- The configuration folder of the tool exists, such as `~/.codex` or
+  `~/.config/zed`.
+- cmx has a lock file entry for the tool.
+- The tool is in your [managed platforms](commands.md#managed-platforms).
+
+If cmx has seen none of them, output shows the directory instead. This affects
+names only. The skill still works in a tool that you install later.
 
 ## Per-platform lock files
 
 Each platform maintains its own lock file so installations for different tools
-do not interfere with each other.
+do not interfere with each other. For a skill in a [shared
+directory](#the-shared-agents-skills-convention), an entry in any one of the
+group's lock files counts for the whole group.
 
 | Platform | Global lock file | Local lock file |
 |----------|-----------------|-----------------|

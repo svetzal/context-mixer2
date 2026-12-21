@@ -49,7 +49,7 @@ pub struct PromoteResult {
     pub kind: ArtifactKind,
     /// The installed copy selected as the source of truth.
     pub source_path: PathBuf,
-    /// Platforms whose install directory resolves to `source_path`.
+    /// The platforms to name for `source_path`: those seen that read it.
     pub source_platforms: Vec<Platform>,
     /// Where the canonical copy now lives in the home.
     pub home_path: PathBuf,
@@ -62,8 +62,8 @@ pub struct PromoteResult {
     pub version: Option<String>,
     /// Per-file changes the home will receive (or received).
     pub file_changes: Vec<FileChange>,
-    /// Platforms whose `home`-provenance lock baseline was refreshed to the
-    /// promoted content.
+    /// The platforms to name for the copies whose `home`-provenance lock baseline
+    /// was refreshed to the promoted content.
     pub retracked: Vec<Platform>,
     /// Platforms that still track this artifact from `home` but whose installed
     /// copy differs from what was just promoted — they now read as drifted and
@@ -112,7 +112,13 @@ pub fn promote(
     // Agents are reformatted per platform, so a cross-platform byte comparison is
     // meaningless — they stay single-copy on the active platform. Skills can live
     // on several platforms, so we choose by drift.
-    let (installed_path, source_platforms, scope, home_tracked) = match kind {
+    let Selection {
+        path: installed_path,
+        source_platforms,
+        scope,
+        holders: home_tracked,
+        named,
+    } = match kind {
         ArtifactKind::Agent => select_agent_copy(name, ctx)?,
         ArtifactKind::Skill => select_skill_copy(name, selector, home_cs.as_deref(), ctx)?,
     };
@@ -153,8 +159,7 @@ pub fn promote(
         })?;
     }
 
-    let still_divergent =
-        planned_still_divergent(name, kind, scope, &home_tracked, &installed_cs, ctx)?;
+    let still_divergent = planned_still_divergent(name, kind, scope, &named, &installed_cs, ctx)?;
     if mode.is_apply() {
         refresh_home_baselines(name, scope, &home_tracked, &installed_cs, version.as_deref(), ctx)?;
     }
@@ -171,7 +176,7 @@ pub fn promote(
         already_current: false,
         version,
         file_changes,
-        retracked: home_tracked,
+        retracked: named,
         still_divergent,
     })
 }
@@ -180,22 +185,36 @@ pub fn promote(
 // Copy selection
 // ---------------------------------------------------------------------------
 
+/// The copy to promote and the platforms that promoting it concerns.
+struct Selection {
+    path: PathBuf,
+    source_platforms: Vec<Platform>,
+    scope: InstallScope,
+    /// The platforms whose lock file tracks the artifact from the home.
+    holders: Vec<Platform>,
+    /// The platforms to name for every copy tracked from the home.
+    named: Vec<Platform>,
+}
+
 /// One physical skill copy tracked from the home, shared by ≥1 platform.
 #[derive(Clone)]
 struct HomeCopy {
     path: PathBuf,
     checksum: String,
-    platforms: Vec<Platform>,
+    /// Every platform that reads this copy.
+    readers: Vec<Platform>,
+    /// The readers to name. Never empty: a tracked copy has a platform with a
+    /// lock entry, and that counts as seen.
+    named: Vec<Platform>,
+    /// The readers whose lock file tracks it from the home.
+    holders: Vec<Platform>,
     /// The installed bytes differ from the lock baseline — edited in place.
     drifted: bool,
 }
 
 /// Single-copy selection for agents: the active platform's copy. Agents are
 /// reformatted per platform, so there is no meaningful cross-platform copy set.
-fn select_agent_copy(
-    name: &str,
-    ctx: &AppContext<'_>,
-) -> Result<(PathBuf, Vec<Platform>, InstallScope, Vec<Platform>)> {
+fn select_agent_copy(name: &str, ctx: &AppContext<'_>) -> Result<Selection> {
     let (installed_path, scope) =
         config::find_installed_path(name, ArtifactKind::Agent, ctx.fs, ctx.paths).ok_or_else(
             || CliError::ArtifactNotInstalledOnDisk {
@@ -213,7 +232,13 @@ fn select_agent_copy(
     if home_tracked.is_empty() {
         return Err(CliError::Message(non_home_guidance(name, ArtifactKind::Agent, scope, ctx)?));
     }
-    Ok((installed_path, vec![ctx.paths.platform], scope, home_tracked))
+    Ok(Selection {
+        path: installed_path,
+        source_platforms: vec![ctx.paths.platform],
+        scope,
+        named: home_tracked.clone(),
+        holders: home_tracked,
+    })
 }
 
 /// Drift-aware selection for skills across every home-tracked platform.
@@ -222,7 +247,7 @@ fn select_skill_copy(
     selector: Option<Platform>,
     home_cs: Option<&str>,
     ctx: &AppContext<'_>,
-) -> Result<(PathBuf, Vec<Platform>, InstallScope, Vec<Platform>)> {
+) -> Result<Selection> {
     let (scope, copies) = resolve_home_copies(name, ctx)?;
     if copies.is_empty() {
         // Installed-but-not-home-tracked, or not installed at all: reuse the
@@ -242,8 +267,16 @@ fn select_skill_copy(
         return Err(CliError::Message(non_home_guidance(name, ArtifactKind::Skill, s, ctx)?));
     }
     let selected = choose_copy(name, selector, &copies, home_cs, ctx)?;
-    let home_tracked = copies.iter().flat_map(|c| c.platforms.iter().copied()).collect();
-    Ok((selected.path, selected.platforms, scope, home_tracked))
+    let all = |of: fn(&HomeCopy) -> &Vec<Platform>| {
+        copies.iter().flat_map(|copy| of(copy).iter().copied()).collect()
+    };
+    Ok(Selection {
+        path: selected.path,
+        source_platforms: selected.named,
+        scope,
+        holders: all(|copy| &copy.holders),
+        named: all(|copy| &copy.named),
+    })
 }
 
 /// The scope the skill lives at, plus one [`HomeCopy`] per distinct install
@@ -271,16 +304,24 @@ fn resolve_home_copies(name: &str, ctx: &AppContext<'_>) -> Result<(InstallScope
             name,
             scope,
             ctx,
-            |path, platforms| {
-                let checksum = checksum::checksum_artifact(&path, ArtifactKind::Skill, ctx.fs)?;
-                let drifted = platforms
+            |copy| {
+                let checksum =
+                    checksum::checksum_artifact(&copy.path, ArtifactKind::Skill, ctx.fs)?;
+                let holders: Vec<Platform> = copy
+                    .readers
                     .iter()
-                    .filter_map(|p| by_platform.get(p))
-                    .any(|installed_checksum| checksum != *installed_checksum);
+                    .copied()
+                    .filter(|reader| by_platform.contains_key(reader))
+                    .collect();
+                // One copy has one record: an entry that matches the bytes on disk
+                // speaks for it, whatever a stale one beside it says.
+                let drifted = !holders.iter().any(|holder| by_platform[holder] == checksum);
                 Ok(Some(HomeCopy {
-                    path,
+                    path: copy.path,
                     checksum,
-                    platforms,
+                    readers: copy.readers,
+                    named: copy.named,
+                    holders,
                     drifted,
                 }))
             },
@@ -304,7 +345,7 @@ fn choose_copy(
     ctx: &AppContext<'_>,
 ) -> Result<HomeCopy> {
     if let Some(p) = selector {
-        return copies.iter().find(|c| c.platforms.contains(&p)).cloned().ok_or_else(|| {
+        return copies.iter().find(|c| c.readers.contains(&p)).cloned().ok_or_else(|| {
             CliError::Message(format!(
                 "'{name}' isn't installed and home-tracked on platform '{p}'. It's \
                      home-tracked on: {}. Promote from one of those, or drop --from to \
@@ -348,14 +389,14 @@ fn choose_copy(
 /// content-selection semantics (and vice versa) — so they stay separate on
 /// purpose.
 fn active_copy(copies: &[HomeCopy], active: Platform) -> &HomeCopy {
-    copies.iter().find(|c| c.platforms.contains(&active)).unwrap_or(&copies[0])
+    copies.iter().find(|c| c.readers.contains(&active)).unwrap_or(&copies[0])
 }
 
 /// Comma-joined platform names across all copies, for guidance messages.
 fn platform_list(copies: &[HomeCopy]) -> String {
     copies
         .iter()
-        .flat_map(|c| c.platforms.iter())
+        .flat_map(|c| c.named.iter())
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(", ")
@@ -368,7 +409,7 @@ fn platform_list(copies: &[HomeCopy]) -> String {
 fn drifted_labels(drifted: &[&HomeCopy], active: Platform) -> String {
     drifted
         .iter()
-        .filter_map(|c| crate::platform_copies::representative_platform(&c.platforms, active, None))
+        .filter_map(|c| crate::platform_copies::representative_platform(&c.named, active, None))
         .map(|p| p.to_string())
         .collect::<Vec<_>>()
         .join(", ")

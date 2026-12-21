@@ -4,6 +4,7 @@
 use std::fmt;
 
 use crate::diff::{FileChange, FileStatus};
+use crate::platform::{Platform, platforms_label};
 
 /// Format an optional version string, falling back to `"unversioned"`.
 pub(crate) fn version_label(version: Option<&str>) -> &str {
@@ -79,6 +80,16 @@ pub(super) fn write_each<T: std::fmt::Display>(
         write!(f, "{item}")?;
     }
     Ok(())
+}
+
+/// The platforms' names, or `otherwise` when there is none to name because no
+/// tool that reads the copy was seen on this machine.
+pub(crate) fn names_or(platforms: &[Platform], otherwise: &str) -> String {
+    if platforms.is_empty() {
+        otherwise.to_string()
+    } else {
+        platforms_label(platforms)
+    }
 }
 
 #[cfg(test)]

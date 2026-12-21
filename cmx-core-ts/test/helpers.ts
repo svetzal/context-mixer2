@@ -237,6 +237,7 @@ const planTargetSnapshot = (target: TargetPlan): Record<string, unknown> => ({
   dest_dir: normalizedPathString(target.dest_dir),
   action: actionSnapshot(target.action),
   cmx_managed: target.cmx_managed,
+  named_platforms: target.named_platforms,
 });
 
 const reportTargetSnapshot = (target: TargetOutcome): Record<string, unknown> => ({
@@ -246,6 +247,7 @@ const reportTargetSnapshot = (target: TargetOutcome): Record<string, unknown> =>
   files_written: target.files_written,
   installed_checksum: target.installed_checksum,
   discarded_paths: target.discarded_paths.map(normalizedPathString),
+  named_platforms: target.named_platforms,
 });
 
 export const snapshotPlan = (plan: InstallPlan): Record<string, unknown> => ({

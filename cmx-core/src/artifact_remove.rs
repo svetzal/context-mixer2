@@ -14,6 +14,7 @@ use crate::error::Result;
 use crate::lockfile;
 use crate::platform::Platform;
 use crate::replace;
+use crate::sharing;
 use crate::types::{ArtifactKind, InstallScope};
 
 // ---------------------------------------------------------------------------
@@ -27,6 +28,10 @@ pub struct RemoveArtifactResult {
     pub removed_paths: Vec<PathBuf>,
     /// Platforms whose lock entry for the artifact was cleared.
     pub platforms_cleared: Vec<Platform>,
+    /// The platforms to name as no longer having the artifact: those whose lock
+    /// entry was cleared, and those that read a deleted copy and were seen on this
+    /// machine. Tools there is no trace of are not mentioned.
+    pub removed_for: Vec<Platform>,
     /// `true` when at least one physical path was removed.
     pub was_on_disk: bool,
     /// `true` when at least one lock entry was removed.
@@ -38,13 +43,15 @@ pub struct RemoveArtifactResult {
 // ---------------------------------------------------------------------------
 
 /// Remove all physical copies of `name` across `candidates` (filtered to those
-/// that support `kind`) and clear each platform's lock entry for it.
+/// that support `kind`) and clear the lock entry of every platform that reads
+/// one of them.
 ///
-/// **Shared-directory dedup:** platforms sharing the same physical install
-/// directory (e.g. `.agents/skills` for Codex + Pi) resolve to the same path;
-/// the path is collected once and deleted once.  Lock entries are cleared
-/// per-platform regardless of disk presence, so stale entries (file already
-/// gone) are also reconciled.
+/// **Shared directories:** platforms that read the same install directory (e.g.
+/// `.agents/skills` for Codex and Pi) read the same copy, so removing it removes
+/// it for all of them. The path is deleted once, and each of those platforms
+/// loses its entry even when `candidates` names only one. Entries are cleared
+/// whether or not the copy is on disk, so stale ones are reconciled too. An entry
+/// of the other kind under the same name is left alone.
 pub fn remove_artifact_across_platforms(
     name: &str,
     kind: ArtifactKind,
@@ -55,9 +62,12 @@ pub fn remove_artifact_across_platforms(
     let mut paths_to_delete: BTreeSet<PathBuf> = BTreeSet::new();
     let mut install_paths: BTreeSet<PathBuf> = BTreeSet::new();
     let mut platforms_cleared: Vec<Platform> = Vec::new();
+    let mut removed_for: Vec<Platform> = Vec::new();
     let mut was_tracked = false;
+    // Before anything is cleared: a lock entry is one of the traces.
+    let seen = sharing::seen_platforms(ctx);
 
-    for &platform in candidates {
+    for platform in sharing::with_sharing(candidates, kind, scope) {
         if !platform.supports(kind) {
             continue;
         }
@@ -65,17 +75,23 @@ pub fn remove_artifact_across_platforms(
 
         if let Some(path) = pv.installed_artifact_path(kind, name, scope) {
             if ctx.fs.exists(&path) {
+                if seen.contains(&platform) {
+                    removed_for.push(platform);
+                }
                 paths_to_delete.insert(path.clone());
             }
             install_paths.insert(path);
         }
 
         let lock = lockfile::load(scope, ctx.fs, &pv)?;
-        if lock.packages.contains_key(name) {
+        if lock.packages.get(name).is_some_and(|entry| entry.artifact_type == kind) {
             lockfile::mutate(scope, ctx.fs, &pv, |l| {
                 l.packages.remove(name);
             })?;
             platforms_cleared.push(platform);
+            if !removed_for.contains(&platform) {
+                removed_for.push(platform);
+            }
             was_tracked = true;
         }
     }
@@ -94,9 +110,12 @@ pub fn remove_artifact_across_platforms(
         replace::discard_leftovers(path, ctx.fs)?;
     }
 
+    removed_for.sort_by_key(|platform| Platform::ALL.iter().position(|p| p == platform));
+
     Ok(RemoveArtifactResult {
         removed_paths,
         platforms_cleared,
+        removed_for,
         was_on_disk,
         was_tracked,
     })
@@ -112,7 +131,7 @@ mod tests {
     use crate::config;
     use crate::lockfile;
     use crate::platform::Platform;
-    use crate::test_support::{TestContext, make_lock_entry_with_checksum};
+    use crate::test_support::{TestContext, make_lock_entry_with_checksum, save_lock_with_entry};
     use crate::types::{ArtifactKind, CmxConfig, InstallScope, LockFile};
     use std::collections::BTreeMap;
 
@@ -206,6 +225,59 @@ mod tests {
         assert_eq!(r.removed_paths.len(), 1, "only one physical dir deleted");
         assert!(r.platforms_cleared.contains(&Platform::Codex));
         assert!(r.platforms_cleared.contains(&Platform::Pi));
+    }
+
+    #[test]
+    fn removing_a_shared_copy_for_one_platform_clears_every_reader() {
+        let t = TestContext::new();
+        add_skill(&t, Platform::Codex, "my-skill");
+        seed_lock(&t, Platform::Codex, "my-skill");
+        seed_lock(&t, Platform::Claude, "my-skill");
+
+        let r = remove_artifact_across_platforms(
+            "my-skill",
+            ArtifactKind::Skill,
+            InstallScope::Global,
+            &[Platform::Pi],
+            &t.ctx(),
+        )
+        .unwrap();
+
+        assert_eq!(r.platforms_cleared, vec![Platform::Codex]);
+        assert_eq!(r.removed_for, vec![Platform::Codex], "nothing shows that pi is in use");
+        assert!(r.was_on_disk);
+    }
+
+    #[test]
+    fn an_agent_of_the_same_name_keeps_its_entry() {
+        let t = TestContext::new();
+        add_skill(&t, Platform::Codex, "twin");
+        let opencode = t.paths.with_platform(Platform::Opencode);
+        let agent = make_lock_entry_with_checksum(
+            ArtifactKind::Agent,
+            Some("1.0.0"),
+            "home",
+            "agents/twin.md",
+            "sha256:abc",
+        );
+        save_lock_with_entry(&t.fs, &opencode, "twin", agent, InstallScope::Global);
+
+        let r = remove_artifact_across_platforms(
+            "twin",
+            ArtifactKind::Skill,
+            InstallScope::Global,
+            &[Platform::Codex],
+            &t.ctx(),
+        )
+        .unwrap();
+
+        assert!(r.platforms_cleared.is_empty(), "{:?}", r.platforms_cleared);
+        assert!(
+            lockfile::load(InstallScope::Global, &t.fs, &opencode)
+                .unwrap()
+                .packages
+                .contains_key("twin")
+        );
     }
 
     #[test]

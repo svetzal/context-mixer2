@@ -178,9 +178,9 @@ Each platform writes its own lockfile, named by the platform **slug**:
 
 Slugs are the lowercase platform names (§4). A single install that targets N
 platforms writes N lockfiles (one per platform), even when several platforms
-**share** an install directory (e.g. codex + pi both use `.agents/skills`): the
-files are written once per shared dir, but each platform's lock entry is written
-to its own lockfile.
+**share** an install directory (e.g. codex + pi both use `.agents/skills`). The
+files are written once per shared directory. An entry in any one of those
+lockfiles is a record of the copy for every platform that shares it (§4.1).
 
 ### 3.3 Serialization
 
@@ -227,12 +227,65 @@ Notes that are **contract**:
 - Amp and Hermes diverge **only at global scope**; local is the shared
   `.agents/skills`.
 - The nine `.agents`-standard tools share `.agents/skills` — a single physical
-  directory. Installing to two of them writes the dir once, both lockfiles.
+  directory. Installing to two of them writes the dir once, both lockfiles. They
+  are one group (§4.1).
 - A skill installs to a **directory named after the artifact** under the subpath:
   `<subpath>/<name>/` containing `SKILL.md` and any bundled files.
 
 Platform name serializes lowercase and round-trips with the `--platform` token
 and the `config.json` `platforms` list.
+
+### 4.1 Platforms that share a directory
+
+The platforms that install a kind into the same directory at a scope are a
+**group**. The directory decides who is in it: Amp and Hermes are in the
+`.agents/skills` group at local scope only. No two platforms share an agent
+directory, so this matters for skills only.
+
+A copy in a shared directory is a copy for the whole group, whichever platform
+was asked for:
+
+- **One record.** An entry of any member speaks for the copy. A reader looks at
+  its own entry first, then at the others in the order of §4. When the entry found
+  that way does not match the copy on disk and another member's does, the matching
+  entry is the record. The `status` operation reads entries this way.
+- **Install.** `apply` writes the lock entry of each targeted platform, and
+  replaces the entry of each other member that already has one. It does not add
+  entries for members that were neither targeted nor recorded.
+- **Remove.** Removing the copy clears the entry of every member (§8.3).
+- An entry counts only when its `type` is the kind in question.
+
+**Names.** A report does not list the whole group, because most of its members are
+tools the person does not use. It names the members that were **seen** on the
+machine. A platform is seen when any of these is true:
+
+- it is in the `platforms` list in `config.json`;
+- its lockfile at either scope has an entry;
+- one of its own configuration folders exists under `$HOME`:
+
+| Platform | Folders |
+| -------- | ------- |
+| claude | `.claude` |
+| copilot | `.copilot` |
+| cursor | `.cursor` |
+| windsurf | `.codeium/windsurf` |
+| gemini | `.gemini` |
+| opencode | `.config/opencode`, `.local/share/opencode` |
+| codex | `.codex` |
+| pi | `.pi` |
+| crush | `.config/crush`, `.local/share/crush` |
+| amp | `.config/amp` |
+| zed | `.config/zed`, `.local/share/zed` |
+| openhands | `.openhands` |
+| hermes | `.hermes` |
+| devin | `.config/devin` |
+
+An unreadable lockfile counts as no trace. Being seen affects names only. It never
+decides where a file goes, or which lock entry is read, written or cleared.
+
+A plan or report names, in `named_platforms`, the members that were seen or
+targeted. A remove report names, in `removed_for`, the platforms whose entry was
+cleared, and the seen ones that read a deleted copy.
 
 ---
 
@@ -392,7 +445,8 @@ reports the lock's version.
 - **Failure.** A file that is missing, unreadable, not UTF-8, or malformed
   declares no version. It never makes `plan` fail.
 
-`status` is not changed by this: its installed version is the lock entry's.
+`status` is not changed by this: its installed version is that of the record
+(§4.1).
 
 ### 7.2 Platforms that share a skill directory
 
@@ -425,7 +479,8 @@ Agents are not affected: no two platforms share an agent file.
 both agent and skill bundles. An explicit Codex selector targets Codex alone,
 even when the configured managed set names other platforms. Planning does not
 write files; applying that plan installs a Codex agent as TOML or a Codex skill
-under `.agents/skills`, and records only the selected platform's lock entry.
+under `.agents/skills`. It records the selected platform's lock entry, and
+replaces the entry of each platform in its group that already has one (§4.1).
 The same version, drift, and source-checksum guards apply to explicit plans.
 
 When the selector is omitted, `plan` and `plan_for_platform` / `planForPlatform`
@@ -460,12 +515,19 @@ while still "just working" without cmx.
 ### 8.3 Remove
 
 `remove` considers the **managed-or-all** platform set (managed set if
-configured, else all 14), filtered to skill-supporting. For each: delete the
-skill directory if present, and clear the tool's entry from that platform's
-lockfile. It **leaves `cmx-lock.json` (the Claude/shared lock file) on disk** even
-when emptied — that file is shared with other tools and cmx itself. It also
-unregisters the `bundled:<name>` source and removes the materialized home copy if
-present. Siblings left by an interrupted install (§9.1) go as well.
+configured, else all 14), filtered to skill-supporting, plus every platform that
+shares a directory with one of them (§4.1). For each: delete the skill directory
+if present, and clear the tool's entry from that platform's lockfile. So a managed
+set that names one member of a group leaves no entry behind for the others. It **leaves `cmx-lock.json` (the
+Claude/shared lock file) on disk** even when emptied — that file is shared with
+other tools and cmx itself. It also unregisters the `bundled:<name>` source and
+removes the materialized home copy if present. Siblings left by an interrupted install (§9.1) go as well.
+
+`remove_for_platform` (Rust) and `removeForPlatform` (TypeScript) accept an
+optional platform. With one, the managed set is not used: only that platform, and
+the platforms that share its directory, lose the skill. The `bundled:<name>` source
+and its home copy stay while any platform's lockfile, at either scope, still has a
+skill entry for the tool. Without one, the operation is `remove`.
 
 ---
 
@@ -520,6 +582,7 @@ cmx-core/conformance/
   declared-version/ # (document) → version or null  — §7.1
   version-guard/   # (I, D, B, on_disk?, disk==source?, force) → action  — §7
   paths/           # (platform, kind, scope) → subpath + lockname  — §4, §3.2
+  sharing/         # groups, seen platforms, and install/remove in a group  — §4.1
   target-resolve/  # (config, existing locks) → [platforms]  — §8.1
   install-e2e/     # (bundle, pre-state tree, pre-lock) → (post tree, post locks, report)
 ```

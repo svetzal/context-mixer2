@@ -43,7 +43,7 @@ pub struct AdoptResult {
     pub name: String,
     /// Where the canonical copy now lives in the home.
     pub home_path: PathBuf,
-    /// Platforms whose lock files now track the original on-disk copy.
+    /// The platforms to name for the original on-disk copy, now tracked for them.
     pub platforms: Vec<Platform>,
 }
 
@@ -91,7 +91,7 @@ pub(crate) fn ensure_home_source(home: &Path, ctx: &AppContext<'_>) -> Result<()
 }
 
 /// Copy one orphaned artifact into the home and record provenance for it on
-/// every platform that reads its location.
+/// the platforms in use that read its location.
 fn adopt_row(row: &DoctorRow, home: &Path, ctx: &AppContext<'_>) -> Result<AdoptResult> {
     // The original on-disk artifact (verbatim source for the home copy).
     let representative = ctx.paths.with_platform(row.platforms[0]);
@@ -104,8 +104,19 @@ fn adopt_row(row: &DoctorRow, home: &Path, ctx: &AppContext<'_>) -> Result<Adopt
     })?;
     let home_path = home.join(row.kind.subdir_name()).join(file_name);
 
+    // Any one entry speaks for every reader of the copy. Recording it for tools
+    // that are not in use here would make them look as if they were.
+    let mut recorded: Vec<Platform> = row
+        .platforms
+        .iter()
+        .copied()
+        .filter(|p| row.named_platforms.contains(p))
+        .collect();
+    if recorded.is_empty() {
+        recorded.push(row.platforms[0]);
+    }
     // Both guards undo their part if any later step fails.
-    let locks = LockRollback::capture(row.scope, row.platforms.iter().copied(), ctx.fs, ctx.paths);
+    let locks = LockRollback::capture(row.scope, recorded.iter().copied(), ctx.fs, ctx.paths);
     let mut copies = Replacements::new(ctx.fs);
     copies.replace(&home_path, Existing::Keep, |staging| {
         copy::copy_verbatim(row.kind, &src, staging, ctx.fs)
@@ -115,10 +126,10 @@ fn adopt_row(row: &DoctorRow, home: &Path, ctx: &AppContext<'_>) -> Result<Adopt
     let relative_path = types::relative_path_string(&home_path, home);
     let installed_at = crate::timestamp::to_rfc3339(ctx.clock.now());
 
-    // Record provenance in each attributed platform's lock file so the original
+    // Record provenance so the original
     // reclassifies from orphaned to tracked. Verbatim copy ⇒ the home checksum
     // equals the on-disk checksum, so it lands as tracked, not drifted.
-    for &platform in &row.platforms {
+    for &platform in &recorded {
         let pv = ctx.paths.with_platform(platform);
         lockfile::mutate(row.scope, ctx.fs, &pv, |lock| {
             lock.packages.insert(
@@ -144,7 +155,11 @@ fn adopt_row(row: &DoctorRow, home: &Path, ctx: &AppContext<'_>) -> Result<Adopt
         kind: row.kind,
         name: row.name.clone(),
         home_path,
-        platforms: row.platforms.clone(),
+        platforms: if row.named_platforms.is_empty() {
+            recorded
+        } else {
+            row.named_platforms.clone()
+        },
     })
 }
 
@@ -452,6 +467,27 @@ mod tests {
         let row = after.rows.iter().find(|r| r.name == "my-skill").unwrap();
         assert_eq!(row.state, ArtifactState::Tracked, "adopted orphan is now tracked");
         assert!(!after.has_issues(), "no issues remain after adopting the only orphan");
+    }
+
+    #[test]
+    fn adopting_a_shared_skill_records_it_only_for_the_tools_seen() {
+        let t = TestContext::new();
+        place_orphan_skill(&t, Platform::Pi, "my-skill", "1.0.0");
+        t.fs.add_file(t.paths.home_dir.join(".codex/config.toml"), "");
+
+        adopt_all(None, None, SurveyScope::GlobalOnly, &t.ctx()).unwrap();
+
+        let recorded: Vec<Platform> = Platform::ALL
+            .iter()
+            .copied()
+            .filter(|&p| {
+                let paths = t.paths.with_platform(p);
+                let lock = lockfile::load(InstallScope::Global, &t.fs, &paths).unwrap();
+                lock.packages.contains_key("my-skill")
+            })
+            .collect();
+        assert_eq!(recorded, vec![Platform::Codex]);
+        assert!(!doctor::survey(SurveyScope::GlobalOnly, &t.ctx()).unwrap().has_issues());
     }
 
     #[test]

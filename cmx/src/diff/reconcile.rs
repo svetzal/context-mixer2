@@ -3,8 +3,8 @@
 use crate::error::Result;
 
 use crate::context::AppContext;
-use crate::lockfile;
 use crate::platform::Platform;
+use crate::sharing;
 use crate::types::InstallScope;
 
 use super::discovery::InstalledCopy;
@@ -20,13 +20,11 @@ pub(super) fn focus_lock_state(
     scope: InstallScope,
     ctx: &AppContext<'_>,
 ) -> Result<(Option<String>, bool)> {
-    for &platform in &copy.platforms {
-        let pv = ctx.paths.with_platform(platform);
-        if let Some(entry) = lockfile::load(scope, ctx.fs, &pv)?.packages.get(name) {
-            return Ok((entry.version.clone(), entry.installed_checksum != checksum));
-        }
-    }
-    Ok((None, false))
+    let pv = ctx.paths.with_platform(copy.readers[0]);
+    let lock = sharing::load_group_lock(scope, &ctx.with_paths(&pv))?;
+    Ok(lock.packages.get(name).map_or((None, false), |entry| {
+        (entry.version.clone(), entry.installed_checksum != checksum)
+    }))
 }
 
 /// Build the reconciliation directions, naming the two copies concretely

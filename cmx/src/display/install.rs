@@ -4,6 +4,7 @@
 use std::fmt;
 
 use crate::install::{BatchInstallResult, InstallManyResult, InstallResult, UpdateResult};
+use crate::platform::platforms_label;
 use crate::types::format_version_prefix;
 
 use super::util;
@@ -18,7 +19,7 @@ impl fmt::Display for InstallResult {
             "Installed {}{version_info} ({}) for {} from '{}' -> {}",
             self.artifact_name,
             self.kind,
-            self.platform,
+            platforms_label(&self.platforms),
             self.source_name,
             self.dest_dir.display()
         )
@@ -75,6 +76,7 @@ mod tests {
             dest_dir: PathBuf::from("/home/user/.claude/agents"),
             version: Some("1.2.3".to_string()),
             platform: crate::platform::Platform::Claude,
+            platforms: vec![crate::platform::Platform::Claude],
             discarded_paths: Vec::new(),
         };
         let out = r.to_string();
@@ -113,6 +115,7 @@ mod tests {
                 dest_dir: PathBuf::from("/home/user/.claude/skills"),
                 version: None,
                 platform: crate::platform::Platform::Claude,
+                platforms: vec![crate::platform::Platform::Claude],
                 discarded_paths: Vec::new(),
             }],
             kind: ArtifactKind::Skill,

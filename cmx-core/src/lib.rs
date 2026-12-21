@@ -83,6 +83,7 @@ pub mod platform;
 pub mod platform_iter;
 pub mod production;
 pub mod replace;
+pub mod sharing;
 pub mod skill_fs;
 pub mod skill_install;
 pub mod targets;

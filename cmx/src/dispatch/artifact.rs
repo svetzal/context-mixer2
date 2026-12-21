@@ -70,7 +70,7 @@ pub fn handle_update(
             print_update_note(
                 &name,
                 kind,
-                result.updated.platform,
+                &result.updated.platforms,
                 &result.sibling_drifted_platforms,
             );
         }
@@ -86,19 +86,20 @@ pub fn handle_update(
 fn print_update_note(
     name: &str,
     kind: ArtifactKind,
-    updated_platform: Platform,
+    updated_platforms: &[Platform],
     sibling_platforms: &[Platform],
 ) {
     let sibling_list = platforms_label(sibling_platforms);
+    let updated = platforms_label(updated_platforms);
     match kind {
         ArtifactKind::Skill => eprintln!(
             "note: '{name}' is also installed on {sibling_list} and remains out of sync there; \
-             'update' only targets {updated_platform}. Reconcile the other copies with \
+             'update' only targets {updated}. Reconcile the other copies with \
              'cmx skill sync {name}'."
         ),
         ArtifactKind::Agent => eprintln!(
             "note: '{name}' is also installed on {sibling_list} and remains drifted there; \
-             'update' only targets {updated_platform}. Re-run 'cmx agent update {name} \
+             'update' only targets {updated}. Re-run 'cmx agent update {name} \
              --platform <platform> --force' for each remaining platform."
         ),
     }
