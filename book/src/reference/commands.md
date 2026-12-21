@@ -327,6 +327,10 @@ to `install` instead of being adopted as if it were private.
 A skill installed for several tools is reported as **one logical artifact**
 whose `Platforms` column lists every surveyed copy as `platform@version` — not
 as N duplicates. That's the intended "curate once, project to many" outcome.
+For a copy that several tools read, the column names only the ones cmx has
+[seen on your machine](platforms.md#the-shared-agents-skills-convention), or the directory
+(`~/.agents/skills@1.0.0`) when it has seen none. A shared copy that is gone from
+disk is one `missing` artifact, not one for each tool.
 The only multi-location situation `doctor` flags is `(diverged)`: copies whose
 **content differs** across locations. The comparison is representation-aware:
 an agent installed for Codex is generated TOML rather than the portable
@@ -437,7 +441,8 @@ The shape mirrors the human view:
 `showing` reflects the same selection the human table would use — `--all`
 switches it from `"needs_attention"` to `"all"` and includes healthy artifacts
 too. An artifact carries `version` when every copy agrees, or `versions` (an
-array) when they diverge. Every artifact's `locations` array replaces the human
+array) when they diverge. In `locations`, `platform` is `null` when the copy is in a
+shared directory and cmx has seen none of the tools that read it. Every artifact's `locations` array replaces the human
 view's free-text "diverges: ..." line with structured `{path, platform,
 version, state}` entries, so a script never has to parse prose to find where
 copies disagree. `set_inconsistencies` mirrors the set-consistency check above
@@ -544,6 +549,10 @@ The set is stored as lowercase names in `config.json` (`"platforms": ["claude",
 "codex"]`) and shown by `cmx config show` (as `(inferred)` when unset). Onboard a
 tool before any install with `cmx config platforms add <tool>`; an explicit
 `--platform` still overrides the set for a single command.
+
+Tools that read one skills directory are [one group](platforms.md#the-shared-agents-skills-convention).
+If the set has only some of them, install and uninstall still act for the whole
+group.
 
 ### External artifacts
 

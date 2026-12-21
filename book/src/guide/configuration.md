@@ -52,7 +52,11 @@ The set is stored as lowercase names in `config.json` (`"platforms": ["claude",
 "codex"]`) and shown by `cmx config show` (as `(inferred)` when unset). This is
 the clean way to onboard a tool before its first install, and to stop cmx from
 scanning tools you don't use. An explicit `--platform` still overrides the set
-for a single command. See the
+for a single command.
+
+Tools that read one skills directory are [one group](../reference/platforms.md#the-shared-agents-skills-convention).
+If the set has only some of them, install and uninstall still act for the whole
+group. See the
 [command reference](../reference/commands.md#managed-platforms) for details.
 
 ## External rules

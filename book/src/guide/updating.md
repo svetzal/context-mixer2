@@ -13,6 +13,9 @@ Without `--platform`, `update` targets only the default platform (Claude).
 `--all` means all tracked artifacts, not all platforms. If you want every
 installed copy of a skill to match, use `sync`, not `update`.
 
+If tools share a skills directory, an update for one of them is an update for
+[all of them](../reference/platforms.md#the-shared-agents-skills-convention).
+
 ## Update all tracked artifacts
 
 ```bash

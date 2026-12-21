@@ -37,9 +37,10 @@ Reconciled 'personal-finance' from codex (v1.3.0):
 
 If the differing copies are **unversioned or share a version**, `sync` won't
 guess. It lists each diverging copy (platforms, location, size) and prints the
-exact per-copy `--from` command so you can choose — scoped to a managed platform,
-so a copy shared by the `.agents/skills` cohort reads as `--from codex` rather
-than `--from opencode`. When the skill is also tracked from the home, it points
+exact per-copy `--from` command so you can choose. For a copy that
+[several tools share](../reference/platforms.md#the-shared-agents-skills-convention),
+the command names one that cmx has seen on your machine, and `--from` accepts any of
+them. When the skill is also tracked from the home, it points
 at [`promote`](./promoting.md) as the make-one-copy-canonical-then-re-project
 alternative.
 

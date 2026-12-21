@@ -126,7 +126,7 @@ cmx search   <query> [--json]
 cmx info     <name> [--json]
 cmx completions <bash|zsh|fish|elvish|powershell>
 cmx config   {show,gateway,model,external,platforms}
-cmx init     [--local] [--force] [--remove] [--json]
+cmx init     [--local] [--force] [--remove] [--platform <tool>] [--json]
 ```
 
 `agent` and `skill` take the identical set of subcommands — pick the one that
@@ -258,7 +258,9 @@ cmx skill unadopt <name> [<name>...] [--external]
 
 `cmx doctor` is **read-only**: it walks every platform's install directories
 and cross-references lock files, reporting artifacts that are missing,
-untracked (orphaned), drifted, diverged across tools, or external.
+untracked (orphaned), drifted, diverged across tools, or external. In
+`locations`, `platform` is null when cmx has seen none of the tools that read a
+shared directory; use `path` then.
 
 ```bash
 cmx doctor --json                # machine-readable survey — the agent default

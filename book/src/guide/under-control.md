@@ -192,6 +192,10 @@ your curated set onto another tool is one command per target:
 cmx skill install --all --platform opencode    # or codex, pi, hermes, …
 ```
 
+Tools that [share a skills directory](../reference/platforms.md#the-shared-agents-skills-convention)
+need only one command. If you install for Codex, then opencode, Pi and Zed have the
+skills too.
+
 This is the point of the whole exercise: you curate once, in a tool-neutral
 home, and project into each assistant's native location and format — so your
 library outlives any single tool.
@@ -213,7 +217,9 @@ everything that isn't is acknowledged but unflagged.
 
 > **One skill, many tools.** A skill you've projected to several assistants is
 > reported as a *single* tracked artifact whose `Platforms` column lists every
-> surveyed copy as `platform@version` — not as "duplicates." `diverged` is
+> surveyed copy as `platform@version` — not as "duplicates." A copy that several
+> tools share shows only the ones cmx has
+> [seen on your machine](../reference/platforms.md#the-shared-agents-skills-convention). `diverged` is
 > reserved for the rare case where copies' content actually disagrees across
 > locations, even when the displayed versions happen to match. An agent's
 > Codex copy is generated TOML, so it is compared through the Codex projection

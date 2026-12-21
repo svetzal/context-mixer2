@@ -39,8 +39,8 @@ This installs to the platform's project-scoped directory (e.g. `.claude/agents/`
 By default — with no `--platform` — cmx installs to **every platform already in
 use**, i.e. those with tracked artifacts at the target scope. A new install
 joins the tools you actually run (e.g. Claude + Codex + Hermes) and stays in sync
-across them; when nothing is tracked yet it falls back to Claude. Each landing is
-reported on its own line, naming the platform.
+across them; when nothing is tracked yet it falls back to Claude. Each copy is
+reported on its own line, naming the tools that read it.
 
 Use `--platform` to constrain the install to one tool (which also onboards a new
 one):
@@ -49,6 +49,10 @@ one):
 cmx agent install python-craftsperson --platform cursor
 cmx skill install skill-creator --platform windsurf --local
 ```
+
+Several tools, such as Codex, Pi and Zed, read one skills directory. A skill that
+you install for one of them is installed for [all of them](../reference/platforms.md#the-shared-agents-skills-convention).
+Output names only the ones that cmx has seen on your machine.
 
 You can also set the platform via environment variable:
 

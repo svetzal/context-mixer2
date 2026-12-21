@@ -75,7 +75,7 @@ remain the source of truth for *tracking*; the frontmatter is kept consistent wi
 ## `remove()` semantics
 
 `remove()` deletes the installed skill directory and clears the tool's entry from the
-platform lock file(s). It intentionally leaves the shared `cmx-lock.json` file on disk
+lock file of every platform that reads that directory. It intentionally leaves the shared `cmx-lock.json` file on disk
 — that file is shared with other tools and cmx itself. The `RemoveReport` display
 output notes this explicitly.
 
