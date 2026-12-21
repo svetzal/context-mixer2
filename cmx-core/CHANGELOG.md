@@ -11,6 +11,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- `sharing` module: which platforms read the same install directory, the one record they
+  share, and which of them to name (SPEC §4.1). `Platform::config_dirs()` gives the
+  configuration folders that show a platform is in use. TypeScript has the same in
+  `sharing`, `withSharing`, `seenPlatforms`, `loadGroupLock`, `holders` and
+  `platformConfigDirs`.
+- `named_platforms` on `TargetPlan` and `TargetOutcome`, `removed_for` on `RemoveReport`, in
+  both ports. They name only the platforms that were targeted, recorded or seen.
+- `SkillInstaller::remove_for_platform` (TypeScript `removeForPlatform`) removes a skill from
+  one platform and leaves the copies of the others (SPEC §8.3).
+- Rust: `InstallPlan::copies()` and `Report::copies()` give one target for each copy on disk.
+- Conformance: a new `sharing` category, and `named_platforms` in the `install-e2e` reports.
+
+### Changed
+
+- Platforms that read the same skills directory are one group. `apply` also replaces the
+  entry of each other member that has one, and `status` accepts an entry of any member.
+- The `Display` output of plans, reports and removals shows a shared copy once.
+- Rust: `TargetPlan`, `TargetOutcome`, `RemoveReport` and `RemoveArtifactResult` have a new
+  public field, so code that builds them with a struct literal must set it.
+
+### Fixed
+
+- `remove` clears the entry of every platform that read the deleted copy. It used to leave the
+  entries of platforms outside the managed set, which then looked like missing skills.
+
 ## [0.7.0] - 2026-12-19
 
 ### Changed

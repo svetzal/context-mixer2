@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-21
+
+### Changed
+
+- Tools that read the same skills directory are now one group. opencode, Codex, Pi,
+  Crush, Zed, OpenHands and Devin read `~/.agents/skills`, and Amp and Hermes also read
+  `.agents/skills` in a project. If you install, update or uninstall a skill for one of
+  them, it is done for all of them. `list`, `info`, `outdated` and `diff` find the skill
+  with any of them.
+- Output names only the tools in the group that cmx has seen on your machine: the ones
+  with a configuration folder, a lock file entry, or a place in `cmx config platforms`. If
+  there are none, it shows the directory. This includes the `platform` and `platforms`
+  fields in `--json` output.
+- `cmx skill install` and `cmx init` report a shared copy once, not once for each tool.
+- `cmx adopt` records a skill in a shared directory only for the tools it has seen, not for
+  every tool that reads the directory.
+- An update of a shared skill replaces the lock file entry of every tool in the group that
+  has one, also when an older entry names a different source.
+
+### Fixed
+
+- `cmx skill uninstall --platform` no longer leaves lock file entries behind for the other
+  tools that shared the copy. `cmx doctor` then reported the skill as missing for them.
+- `cmx init --platform <tool>` installs the companion skill for that tool. It ignored the
+  option and used the default tools. `cmx init --remove --platform <tool>` ignored it too, and
+  removed the skill from all of them.
+
 ## [4.1.0] - 2026-12-19
 
 ### Changed
