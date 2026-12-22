@@ -17,5 +17,5 @@
     "noUnusedParameters": false,
     "types": ["bun-types", "node"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test-support/**/*.ts"]
 }

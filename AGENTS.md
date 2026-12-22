@@ -157,7 +157,7 @@ define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
 fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance.rs` and the
 drift guard in `cmx-core/tests/conformance.rs`), the TS port via `bun test`
-(`cmx-core-ts/test/conformance.test.ts`, which reads
+(`cmx-core-ts/src/conformance_spec.ts`, which reads
 `../../cmx-core/conformance`). A behavior change to one port is only "done" when
 (a) the shared SPEC/fixture is updated to encode the new behavior, and (b) BOTH
 ports pass it. Never change behavior in one port without landing the fixture and
@@ -328,7 +328,7 @@ Re-exports from cmx-core:
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/test/conformance.test.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -401,6 +401,11 @@ TypeScript port additions mirror the Rust artifact API:
 - `cmx-core-ts/src/declared-version.ts` — the version an installed file declares, and whether it is the newest
 - `cmx-core-ts/src/sharing.ts` — platforms that read the same skills directory, and which of them to name
 - `cmx-core-ts/src/artifact-installer.ts` — generated agent/skill plan-and-apply API
+
+TypeScript port specs:
+
+- The spec of a module sits beside it as `<module>_spec.ts` (`cmx-core-ts/src/agent_spec.ts`). `cmx-core-ts/src/conformance_spec.ts` runs the shared fixtures over the whole package. `tsconfig.build.json` keeps `*_spec.ts` out of the published `dist/`
+- `cmx-core-ts/test-support/` — helpers the specs share. It is outside `src/`, so the build fails if library code imports it
 
 ## Spec
 

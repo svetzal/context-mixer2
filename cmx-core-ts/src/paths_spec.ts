@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
-import { resolveLocalPath } from "../src/config.ts";
-import { ConfigPaths } from "../src/paths.ts";
-import { platformInstallSubpath } from "../src/platform.ts";
+import { resolveLocalPath } from "./config.ts";
+import { ConfigPaths } from "./paths.ts";
+import { platformInstallSubpath } from "./platform.ts";
 import {
   defaultCmxConfig,
   defaultLockFile,
   defaultSourcesFile,
   installedArtifactPath,
-} from "../src/types.ts";
+} from "./types.ts";
 
 describe("ConfigPaths", () => {
   const paths = new ConfigPaths({

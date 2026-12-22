@@ -13,14 +13,13 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-
-import { ArtifactIdentity, ArtifactInstaller, BundledArtifact } from "../src/artifact-installer.ts";
-import { saveConfig } from "../src/config.ts";
-import { NodeFilesystem } from "../src/gateway.ts";
-import { tmpPath } from "../src/json-file.ts";
-import { ConfigPaths } from "../src/paths.ts";
-import { type Existing, Replacements } from "../src/replace.ts";
-import { FixedClock } from "./helpers.ts";
+import { FixedClock } from "../test-support/helpers.ts";
+import { ArtifactIdentity, ArtifactInstaller, BundledArtifact } from "./artifact-installer.ts";
+import { saveConfig } from "./config.ts";
+import { NodeFilesystem } from "./gateway.ts";
+import { tmpPath } from "./json-file.ts";
+import { ConfigPaths } from "./paths.ts";
+import { type Existing, Replacements } from "./replace.ts";
 
 /** The real file system, with a write or a rename that fails on one path. */
 class FailingFilesystem extends NodeFilesystem {

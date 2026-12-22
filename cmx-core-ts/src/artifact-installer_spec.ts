@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path/posix";
-
-import { markdownToCodexToml } from "../src/agent.ts";
-import { ArtifactIdentity, ArtifactInstaller, BundledArtifact } from "../src/artifact-installer.ts";
-import { saveConfig } from "../src/config.ts";
-import { reconcileDocumentVersion } from "../src/frontmatter.ts";
-import { FixedClock, makeTempFilesystem } from "./helpers.ts";
+import { FixedClock, makeTempFilesystem } from "../test-support/helpers.ts";
+import { markdownToCodexToml } from "./agent.ts";
+import { ArtifactIdentity, ArtifactInstaller, BundledArtifact } from "./artifact-installer.ts";
+import { saveConfig } from "./config.ts";
+import { reconcileDocumentVersion } from "./frontmatter.ts";
 
 describe("ArtifactInstaller", () => {
   for (const kind of ["agent", "skill"] as const) {

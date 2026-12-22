@@ -1,7 +1,23 @@
+// Runs the fixtures shared with the Rust port against the whole public surface,
+// so it specifies the package, not one module. It sits at the root of `src/`
+// like its Rust twin, `cmx-core/src/conformance.rs`.
 import { afterEach, describe, expect, test } from "bun:test";
 import path from "node:path";
-
-import { declaredVersion } from "../src/declared-version.ts";
+import {
+  FixedClock,
+  loadBundledSkillFiles,
+  loadFixtureJson,
+  loadFixtureLocks,
+  loadFixtureTree,
+  makeTempFilesystem,
+  materializeFixtureLocks,
+  materializeFixtureTree,
+  snapshotLocks,
+  snapshotPlan,
+  snapshotReport,
+  snapshotTree,
+} from "../test-support/helpers.ts";
+import { declaredVersion } from "./declared-version.ts";
 import {
   ArtifactIdentity,
   ArtifactInstaller,
@@ -28,23 +44,9 @@ import {
   sharing,
   ToolIdentity,
   textSkillFile,
-} from "../src/index.ts";
-import type { Platform } from "../src/platform.ts";
-import { defaultCmxConfig, type InstallScope } from "../src/types.ts";
-import {
-  FixedClock,
-  loadBundledSkillFiles,
-  loadFixtureJson,
-  loadFixtureLocks,
-  loadFixtureTree,
-  makeTempFilesystem,
-  materializeFixtureLocks,
-  materializeFixtureTree,
-  snapshotLocks,
-  snapshotPlan,
-  snapshotReport,
-  snapshotTree,
-} from "./helpers.ts";
+} from "./index.ts";
+import type { Platform } from "./platform.ts";
+import { defaultCmxConfig, type InstallScope } from "./types.ts";
 
 const fixtureRoot = path.resolve(import.meta.dir, "../../cmx-core/conformance");
 const cleanups: Array<() => Promise<void>> = [];
