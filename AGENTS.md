@@ -402,10 +402,11 @@ TypeScript port additions mirror the Rust artifact API:
 - `cmx-core-ts/src/sharing.ts` — platforms that read the same skills directory, and which of them to name
 - `cmx-core-ts/src/artifact-installer.ts` — generated agent/skill plan-and-apply API
 
-TypeScript port specs:
+TypeScript port specs and linting:
 
 - The spec of a module sits beside it as `<module>_spec.ts` (`cmx-core-ts/src/agent_spec.ts`). `cmx-core-ts/src/conformance_spec.ts` runs the shared fixtures over the whole package. `tsconfig.build.json` keeps `*_spec.ts` out of the published `dist/`
 - `cmx-core-ts/test-support/` — helpers the specs share. It is outside `src/`, so the build fails if library code imports it
+- Biome lints and formats, and a warning fails the check: `bun run lint`
 
 ## Spec
 

@@ -39,7 +39,7 @@ jobs:
         run: bunx tsc --noEmit
 
       - name: Lint
-        run: bunx biome check .
+        run: bunx biome check --error-on-warnings .
 
       - name: Test (conformance + unit)
         run: bun test

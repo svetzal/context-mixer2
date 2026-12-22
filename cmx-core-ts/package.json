@@ -34,7 +34,7 @@
     "build": "tsc -p tsconfig.build.json && bun run scripts/fix-dist-dts.ts",
     "test": "bun test",
     "typecheck": "bunx tsc --noEmit",
-    "lint": "bunx biome check .",
+    "lint": "bunx biome check --error-on-warnings .",
     "format": "bunx biome check --write .",
     "prepack": "bun run build"
   },

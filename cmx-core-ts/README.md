@@ -60,7 +60,7 @@ Run the full fixture suite from this package directory:
 bun install
 bun test
 bunx tsc --noEmit
-bunx biome check .
+bunx biome check --error-on-warnings .
 ```
 
 The test harness consumes the committed fixtures in `../cmx-core/conformance/` and checks:
