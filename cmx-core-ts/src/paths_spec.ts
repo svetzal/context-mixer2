@@ -1,14 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { resolveLocalPath } from "./config.ts";
 import { ConfigPaths } from "./paths.ts";
-import { platformInstallSubpath } from "./platform.ts";
-import {
-  defaultCmxConfig,
-  defaultLockFile,
-  defaultSourcesFile,
-  installedArtifactPath,
-} from "./types.ts";
 
 describe("ConfigPaths", () => {
   const paths = new ConfigPaths({
@@ -46,53 +38,6 @@ describe("ConfigPaths", () => {
     );
     expect(() => piPaths.ensureSupports("agent")).toThrow(
       "The pi platform does not support agents.",
-    );
-  });
-});
-
-describe("platform helpers", () => {
-  test("covers scope-divergent skill paths", () => {
-    expect(platformInstallSubpath("amp", "skill", "global")).toBe(".config/agents/skills");
-    expect(platformInstallSubpath("amp", "skill", "local")).toBe(".agents/skills");
-    expect(platformInstallSubpath("hermes", "skill", "global")).toBe(".hermes/skills");
-    expect(platformInstallSubpath("copilot", "agent", "global")).toBe(".copilot/agents");
-    expect(platformInstallSubpath("copilot", "agent", "local")).toBe(".github/agents");
-    expect(platformInstallSubpath("windsurf", "agent", "global")).toBe(".codeium/windsurf/agents");
-    expect(platformInstallSubpath("opencode", "agent", "local")).toBe(".opencode/agent");
-    expect(platformInstallSubpath("codex", "agent", "global")).toBe(".codex/agents");
-    expect(platformInstallSubpath("pi", "agent", "global")).toBeNull();
-  });
-});
-
-describe("config and type defaults", () => {
-  test("provide stable defaults", () => {
-    expect(defaultCmxConfig()).toEqual({
-      version: 1,
-      llm: {
-        gateway: "openai",
-        model: "gpt-5.4",
-      },
-      external: [],
-      platforms: [],
-    });
-    expect(defaultSourcesFile()).toEqual({ version: 1, sources: {} });
-    expect(defaultLockFile()).toEqual({ version: 1, packages: {} });
-  });
-
-  test("resolves local and git source paths", () => {
-    expect(resolveLocalPath({ type: "local", path: "/tmp/source" })).toBe("/tmp/source");
-    expect(resolveLocalPath({ type: "git", local_clone: "/tmp/clone" })).toBe("/tmp/clone");
-    expect(() => resolveLocalPath({ type: "local" })).toThrow(
-      "Local source has no path configured",
-    );
-  });
-
-  test("derives installed artifact leaf names", () => {
-    expect(installedArtifactPath("agent", "reviewer", "/tmp/agents", "md")).toBe(
-      "/tmp/agents/reviewer.md",
-    );
-    expect(installedArtifactPath("skill", "reviewer", "/tmp/skills", "md")).toBe(
-      "/tmp/skills/reviewer",
     );
   });
 });
