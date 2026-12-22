@@ -45,8 +45,8 @@ Trunk-based development: `main` is the only long-lived branch. All work lands on
 
 ## CI / Release
 
-Two GitHub Actions workflows: `ci.yml` (on push/PR) and `release.yml` (on
-pushing a `v*` tag). `release.yml` runs the quality gate, builds the `cmx`
+Two GitHub Actions workflows: `ci.yml` (on push/PR; one job for the Rust
+workspace and one for `cmx-core-ts`) and `release.yml` (on pushing a `v*` tag). `release.yml` runs the quality gate, builds the `cmx`
 binary for three targets (macOS arm64/x64, Linux x64), creates a GitHub
 Release with the archives, and **overwrites the Homebrew tap formula**
 (`svetzal/homebrew-tap`, `Formula/cmx.rb`) with the tag's version.

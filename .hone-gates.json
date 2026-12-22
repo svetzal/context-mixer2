@@ -26,6 +26,11 @@
       "required": true
     },
     {
+      "name": "cmx-core-ts",
+      "command": "cd cmx-core-ts && bun install --frozen-lockfile && bun run typecheck && bun run lint && bun test && bun run build",
+      "required": true
+    },
+    {
       "name": "intents",
       "command": "assay check",
       "required": true
