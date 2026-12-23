@@ -22,7 +22,7 @@ use crate::types::{ArtifactKind, InstallScope, LockEntry, LockFile};
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OutdatedStatus {
-    /// Installed without a recorded version, but a newer source copy exists.
+    /// Installed, but no lock entry records it. `update` leaves it alone.
     Untracked,
     /// The installed version differs from the source's available version.
     Outdated,
@@ -131,11 +131,17 @@ pub(crate) fn behind_source(
 // Private helpers
 // ---------------------------------------------------------------------------
 
-fn outdated_status(installed_v: Option<&str>, available_v: Option<&str>) -> OutdatedStatus {
+fn outdated_status(
+    entry: Option<&LockEntry>,
+    installed_v: Option<&str>,
+    available_v: Option<&str>,
+) -> OutdatedStatus {
+    if entry.is_none() {
+        return OutdatedStatus::Untracked;
+    }
     match (installed_v, available_v) {
-        (None, Some(_)) => OutdatedStatus::Untracked,
         (Some(installed), Some(available)) if installed != available => OutdatedStatus::Outdated,
-        (None, None) => OutdatedStatus::Outdated,
+        (None, _) => OutdatedStatus::Outdated,
         _ => OutdatedStatus::Changed,
     }
 }
@@ -211,7 +217,11 @@ fn compare_versions(
                 installed_version: installed_v.clone(),
                 available_version: available_v.clone(),
                 source: source_info.source_name.clone(),
-                status: outdated_status(installed_v.as_deref(), available_v.as_deref()),
+                status: outdated_status(
+                    ia.lock_entry,
+                    installed_v.as_deref(),
+                    available_v.as_deref(),
+                ),
                 locally_modified,
             });
         }
@@ -379,10 +389,16 @@ mod tests {
 
     #[test]
     fn outdated_status_distinguishes_untracked_outdated_and_changed() {
-        assert_eq!(outdated_status(None, Some("1.0.0")), OutdatedStatus::Untracked);
-        assert_eq!(outdated_status(Some("1.0.0"), Some("2.0.0")), OutdatedStatus::Outdated);
-        assert_eq!(outdated_status(Some("1.0.0"), Some("1.0.0")), OutdatedStatus::Changed);
-        assert_eq!(outdated_status(None, None), OutdatedStatus::Outdated);
+        for available in [None, Some("1.0.0")] {
+            assert_eq!(outdated_status(None, None, available), OutdatedStatus::Untracked);
+        }
+
+        let entry = entry("sha256:a", "sha256:b", None);
+        let tracked = |installed, available| outdated_status(Some(&entry), installed, available);
+        assert_eq!(tracked(None, None), OutdatedStatus::Outdated);
+        assert_eq!(tracked(None, Some("1.0.0")), OutdatedStatus::Outdated);
+        assert_eq!(tracked(Some("1.0.0"), Some("2.0.0")), OutdatedStatus::Outdated);
+        assert_eq!(tracked(Some("1.0.0"), Some("1.0.0")), OutdatedStatus::Changed);
     }
 
     #[test]

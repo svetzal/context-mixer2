@@ -41,4 +41,4 @@ Global agents:
 cmx outdated
 ```
 
-Shows only artifacts that need attention — outdated, untracked, or changed in the source. Includes artifacts on disk that match a source but were never installed through cmx.
+Shows only artifacts that need attention — outdated, untracked, or changed in the source. Includes artifacts on disk that match a source but were never installed through cmx: their status is `untracked`. `cmx <kind> update` leaves those alone; `cmx <kind> install <source>:<name>` replaces one with the source's copy and tracks it.

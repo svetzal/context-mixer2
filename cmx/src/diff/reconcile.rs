@@ -10,22 +10,40 @@ use crate::types::{ArtifactKind, InstallScope};
 use super::discovery::InstalledCopy;
 use super::{FocusedComparison, Reconciliation};
 
-/// Read the focus copy's lock baseline (from any platform that reads it): its
-/// recorded version, and whether the copy was edited after install (its bytes no
-/// longer match the lock's checksum). Neither is known for an untracked copy.
-pub(super) fn focus_lock_state(
+/// What the lock files say about an installed copy.
+pub(super) enum CopyRecord {
+    Tracked {
+        version: Option<String>,
+        /// The copy was edited after install: its bytes no longer match the lock's
+        /// checksum.
+        edited: bool,
+    },
+    Untracked {
+        /// An artifact of the other kind with the same name has the lock entry, so
+        /// `install` asks for `--force` (see `install::gather_install_facts`).
+        entry_taken: bool,
+    },
+}
+
+/// Read the focus copy's record, from any platform that reads it.
+pub(super) fn focus_record(
     name: &str,
     kind: ArtifactKind,
     copy: &InstalledCopy,
-    checksum: &str,
     scope: InstallScope,
     ctx: &AppContext<'_>,
-) -> Result<(Option<String>, bool)> {
+) -> Result<CopyRecord> {
     let pv = ctx.paths.with_platform(copy.readers[0]);
     let lock = sharing::load_group_lock(scope, &ctx.with_paths(&pv))?;
-    Ok(lock.entry(name, kind).map_or((None, false), |entry| {
-        (entry.version.clone(), entry.installed_checksum != checksum)
-    }))
+    Ok(match lock.entry(name, kind) {
+        Some(entry) => CopyRecord::Tracked {
+            version: entry.version.clone(),
+            edited: entry.installed_checksum != copy.checksum,
+        },
+        None => CopyRecord::Untracked {
+            entry_taken: lock.packages.contains_key(name),
+        },
+    })
 }
 
 /// Build the reconciliation directions, naming the two copies concretely
@@ -65,6 +83,33 @@ pub(super) fn reconciliations(
         note: locally_modified.then(|| format!("--force overwrites {changed}'s local edits")),
     });
     out
+}
+
+/// The one direction for an untracked copy: `update` and `promote` refuse it, and
+/// `install` puts the source's copy in its place and tracks that. The command names the
+/// source, platform and scope of the comparison, because no lock entry gives them.
+pub(super) fn untracked_reconciliation(
+    cmp: &FocusedComparison<'_>,
+    entry_taken: bool,
+    platform: Platform,
+    scope: InstallScope,
+) -> Reconciliation {
+    let FocusedComparison {
+        name,
+        kind,
+        source_name,
+        changed_label: changed,
+        ..
+    } = cmp;
+    let local = if scope.is_local() { " --local" } else { "" };
+    let force = if entry_taken { " --force" } else { "" };
+    Reconciliation {
+        description: format!("replace {changed} with {source_name}, and track it"),
+        command: format!(
+            "cmx {kind} install {source_name}:{name} --platform {platform}{local}{force}"
+        ),
+        note: Some(format!("{changed} is untracked; this overwrites any edits in it")),
+    }
 }
 
 #[cfg(test)]

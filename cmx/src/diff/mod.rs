@@ -21,7 +21,7 @@ mod structural;
 
 use crate::platform_copies::{nameable, representative_platform};
 use discovery::{CopyEval, discover_copies, evaluate_copies};
-use reconcile::{focus_lock_state, reconciliations};
+use reconcile::{CopyRecord, focus_record, reconciliations, untracked_reconciliation};
 pub(crate) use structural::file_changes_between;
 
 // ---------------------------------------------------------------------------
@@ -248,9 +248,11 @@ pub(crate) fn gather_diff_with(
     let changed_label = focus_platform.to_string();
 
     // Version + "locally edited" come from the focus copy's lock baseline.
-    let focus_checksum = evals[focus_idx].copy.checksum.clone();
-    let (installed_version, locally_modified) =
-        focus_lock_state(name, kind, &evals[focus_idx].copy, &focus_checksum, scope, ctx)?;
+    let record = focus_record(name, kind, &evals[focus_idx].copy, scope, ctx)?;
+    let (installed_version, locally_modified) = match &record {
+        CopyRecord::Tracked { version, edited } => (version.clone(), *edited),
+        CopyRecord::Untracked { .. } => (None, false),
+    };
 
     let cmp = FocusedComparison {
         name,
@@ -261,7 +263,19 @@ pub(crate) fn gather_diff_with(
         changed_version: installed_version.as_deref(),
     };
 
-    let reconciliations = reconciliations(&cmp, locally_modified, multi.then_some(focus_platform));
+    let reconciliations = match record {
+        CopyRecord::Tracked { edited, .. } => {
+            reconciliations(&cmp, edited, multi.then_some(focus_platform))
+        }
+        CopyRecord::Untracked { entry_taken } => {
+            vec![untracked_reconciliation(
+                &cmp,
+                entry_taken,
+                focus_platform,
+                scope,
+            )]
+        }
+    };
 
     let focus = &evals[focus_idx];
     Ok(DiffOutput {
@@ -633,7 +647,9 @@ mod tests {
 
     #[test]
     fn gather_diff_skill_focuses_the_differing_platform() {
-        use crate::test_support::{setup_source, skill_content};
+        use crate::test_support::{
+            make_lock_entry_builder, save_lock_with_entry, setup_source, skill_content,
+        };
 
         let fs = FakeFilesystem::new();
         let git = FakeGitClient::new();
@@ -659,6 +675,13 @@ mod tests {
                 .unwrap()
                 .join("pf/SKILL.md"),
             skill_content("the codex edits"),
+        );
+        save_lock_with_entry(
+            &fs,
+            &codex,
+            "pf",
+            make_lock_entry_builder(ArtifactKind::Skill, "home", "pf"),
+            InstallScope::Global,
         );
         // Scope the survey + suggestions to the two managed platforms.
         let config = crate::types::CmxConfig {

@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `install` puts an untracked one of such a pair back in the lock file when it is
   what the source has. If it is not, `install` still asks for `--force`, so it does not
   overwrite your edits.
+- `outdated` and `diff` advised `update` for untracked copies, and `diff` also `promote`,
+  which both refuse them. They now give the `install` command that replaces the copy with
+  the one of the source and tracks it. The status `untracked` in `outdated` now
+  means that no lock entry records the copy. It was also given to a tracked copy without a
+  version, and not to an untracked one when the source has no version.
 - When `cmx` cannot reach Ollama, the message names the server in `OLLAMA_HOST`. It always
   said `localhost:11434`, or did not mention Ollama at all.
 

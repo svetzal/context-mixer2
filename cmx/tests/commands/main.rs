@@ -9,4 +9,5 @@ mod json_output;
 mod llm;
 mod notices;
 mod same_name;
+mod untracked;
 mod world;

@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::outdated::OutdatedReport;
+use crate::outdated::{OutdatedReport, OutdatedRow, OutdatedStatus};
 use crate::table::table_or_empty;
 
 use super::util;
@@ -32,23 +32,41 @@ impl fmt::Display for OutdatedReport {
                 ]
             })
             .collect();
-        writeln!(
+        write!(
             f,
-            "{}Update with: cmx <kind> update <name> (or cmx skill update --all)",
+            "{}",
             table_or_empty(
                 "Everything is up to date.",
                 vec!["Name", "Type", "Installed", "Available", "Source", "Status"],
                 6,
                 mapped_rows,
             )
-        )
+        )?;
+
+        let is_untracked = |row: &&OutdatedRow| row.status == OutdatedStatus::Untracked;
+        if !rows.iter().all(|row| is_untracked(&row)) {
+            writeln!(f, "Update with: cmx <kind> update <name> (or cmx skill update --all)")?;
+        }
+        // `update` refuses a copy that no lock entry records.
+        if rows.iter().any(|row| is_untracked(&row)) {
+            let local = if rows.iter().filter(is_untracked).any(|row| row.scope.is_local()) {
+                " (add --local for one in this project)"
+            } else {
+                ""
+            };
+            writeln!(
+                f,
+                "Replace an untracked copy with the source's, and track it, with: \
+                 cmx <kind> install <source>:<name>{local}"
+            )?;
+        }
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::outdated::{OutdatedRow, OutdatedStatus};
     use crate::types::{ArtifactKind, InstallScope};
 
     // --- Step 8: OutdatedReport ---

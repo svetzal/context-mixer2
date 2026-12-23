@@ -93,6 +93,10 @@ byte-level cross-platform comparison isn't meaningful.
 `diff` works on any installed artifact that has a matching source — even ones not
 tracked in the lock file. It finds the file on disk and compares directly.
 
+`update` and `promote` refuse an untracked copy, so for one of these `diff` gives you the
+`install` command that replaces it with the source's copy and tracks that. Look at the
+diff first: `install` overwrites any edits in the untracked copy.
+
 ## LLM configuration
 
 See [Configuration](./configuration.md) to set up the LLM gateway and model.

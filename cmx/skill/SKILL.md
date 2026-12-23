@@ -356,8 +356,11 @@ cmx skill promote <name> --from cursor --apply   # execute that exact plan
 
 ```bash
 cmx source update
-cmx outdated --json | jq -r '.artifacts[] | select(.locally_modified | not) | .name' \
+cmx outdated --json \
+  | jq -r '.artifacts[] | select(.kind == "skill" and .status != "untracked" and (.locally_modified | not)) | .name' \
   | xargs -n1 cmx skill update
+# "untracked" copies: `update` refuses them; `cmx skill install <source>:<name>` replaces
+# one with the source's copy (overwriting any edits) and tracks it
 ```
 
 ## Tips
