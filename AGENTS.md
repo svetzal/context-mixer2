@@ -59,6 +59,10 @@ environment, current folder or real clock. Use the fakes in
 - **What only the real program shows** is in `cmx/tests/program.rs`: the environment, exit
   codes, the two outputs, a real disk and HTTP to a stand-in LLM. Those tests are ignored.
 
+Every public function of `cmx-core` has a doctest that shows a caller how to use it. The
+library of `cmx` is only for its own program, so its functions need none: `assay check` lists
+them as a question for a person, and this is the answer.
+
 An ignored test has `#[ignore = "integration: <what it needs>"]`, is in `tests/`, and is not
 a quality gate. Prove its decisions in memory too. Run the ignored tests when you change a
 gateway, `cmx/src/main.rs` or an LLM connection, and before a release:
