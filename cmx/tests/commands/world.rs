@@ -132,7 +132,11 @@ impl World {
         let success = match result {
             Ok(code) => code == ExitCode::SUCCESS,
             Err(error) => {
-                writeln!(stderr, "Error: {error:?}").unwrap();
+                // With RUST_BACKTRACE set there is a stack trace too, which is no part
+                // of what the command says.
+                let said = format!("{error:?}");
+                let said = said.split("\n\nStack backtrace:").next().unwrap_or_default();
+                writeln!(stderr, "Error: {said}").unwrap();
                 false
             }
         };

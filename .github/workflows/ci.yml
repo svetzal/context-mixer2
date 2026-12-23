@@ -8,6 +8,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # As in release.yml, so that a test that depends on it fails here and not on a tag.
+  RUST_BACKTRACE: 1
 
 jobs:
   quality-gate:
