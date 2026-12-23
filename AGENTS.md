@@ -216,7 +216,8 @@ artifacts in one coordinated pass instead of a cmx-only `v*` release:
 1. **Prep (one commit on `main`).**
    - Bump `cmx-core/Cargo.toml` and `cmx-core-ts/package.json` to the **same**
      new version (semver on the library's observable behavior: new behavior →
-     minor, fixes → patch).
+     minor, fixes → patch), and the version in the dependency example of
+     `cmx-core/README.md`.
    - Add a dated entry to `cmx-core/CHANGELOG.md` (SPEC/fixture deltas, behavior
      fixes, refactors).
    - Bump the workspace `version` (`cmx`) per its own semver and add the
