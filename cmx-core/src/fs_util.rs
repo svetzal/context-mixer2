@@ -23,6 +23,14 @@ const TRANSIENT_NAMES: &[&str] = &["node_modules", "__pycache__", ".git", ".DS_S
 /// Whether a directory entry name is transient and should be skipped when
 /// checksumming or copying a skill. Matches the private `TRANSIENT_NAMES` set plus
 /// compiled-Python (`*.pyc`) files.
+///
+/// ```
+/// use cmx_core::fs_util::is_transient;
+///
+/// let names = ["SKILL.md", "node_modules", "tool.py", "tool.pyc", ".git"];
+/// let copied: Vec<&str> = names.into_iter().filter(|name| !is_transient(name)).collect();
+/// assert_eq!(copied, ["SKILL.md", "tool.py"]);
+/// ```
 pub fn is_transient(file_name: &str) -> bool {
     TRANSIENT_NAMES.contains(&file_name)
         || Path::new(file_name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pyc"))
@@ -30,6 +38,30 @@ pub fn is_transient(file_name: &str) -> bool {
 
 /// Recursively collect all non-hidden, non-transient files under `dir` via the
 /// given filesystem.
+///
+/// ```
+/// use cmx_core::fs_util::collect_files_recursive;
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use std::path::{Path, PathBuf};
+///
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/repo/reviewer/SKILL.md", "# Reviewer\n");
+/// fs.add_file("/repo/reviewer/scripts/run.py", "print('ok')\n");
+/// fs.add_file("/repo/reviewer/scripts/__pycache__/run.pyc", "compiled");
+/// fs.add_file("/repo/reviewer/.env", "SECRET=1\n");
+///
+/// // The order is the one of the file system, so sort when it matters.
+/// let mut files = collect_files_recursive(Path::new("/repo/reviewer"), &fs)?;
+/// files.sort();
+/// assert_eq!(
+///     files,
+///     [
+///         PathBuf::from("/repo/reviewer/SKILL.md"),
+///         PathBuf::from("/repo/reviewer/scripts/run.py"),
+///     ],
+/// );
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn collect_files_recursive(dir: &Path, fs: &dyn Filesystem) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let entries = fs.read_dir(dir)?;

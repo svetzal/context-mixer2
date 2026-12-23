@@ -1,7 +1,8 @@
 //! In-memory fakes for every gateway trait ([`Filesystem`], [`GitClient`], [`Clock`],
-//! [`LlmClient`]), available under the `test-support` feature. Command logic written
-//! against [`crate::context::AppContext`] runs unchanged against these fakes, so tests
-//! never touch the real filesystem, network, or clock.
+//! [`LlmClient`]), available without a feature. Command logic written against
+//! [`crate::context::AppContext`] runs unchanged against these fakes, so tests
+//! never touch the real filesystem, network, or clock. The `test_support` module, behind
+//! the `test-support` feature, bundles them into a ready context.
 
 use jiff::Timestamp;
 use std::cell::RefCell;
@@ -47,6 +48,21 @@ pub struct FakeFilesystem {
 
 impl FakeFilesystem {
     /// Create an empty fake filesystem with no files or directories.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// // It refuses what a disk refuses: the folder is not there yet.
+    /// assert!(fs.write(Path::new("/notes/today.md"), "mine").is_err());
+    ///
+    /// fs.create_dir_all(Path::new("/notes"))?;
+    /// fs.write(Path::new("/notes/today.md"), "mine")?;
+    /// assert_eq!(fs.read_to_string(Path::new("/notes/today.md"))?, "mine");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn new() -> Self {
         Self {
             files: RefCell::new(BTreeMap::new()),
@@ -102,28 +118,106 @@ impl FakeFilesystem {
     }
 
     /// Cause every `write()` and `write_bytes()` to the given path to return an error.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// // Show what your tool does when the disk is full or a file is read-only.
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_file("/notes/today.md", "the old text");
+    /// fs.set_fail_on_write("/notes/today.md");
+    ///
+    /// assert!(fs.write(Path::new("/notes/today.md"), "the new text").is_err());
+    /// assert_eq!(fs.read_to_string(Path::new("/notes/today.md"))?, "the old text");
+    /// assert!(fs.write(Path::new("/notes/other.md"), "another file").is_ok());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn set_fail_on_write(&self, path: impl Into<PathBuf>) {
         *self.fail_on_write.borrow_mut() = Some(self.at(&path.into()));
     }
 
     /// Cause `rename()` targeting the given destination path to return an error.
+    ///
+    /// ```
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use cmx_core::json_file::save_json;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// let settings = Path::new("/notes/settings.json");
+    /// fs.add_file(settings, "[1]");
+    /// fs.set_fail_on_rename(settings);
+    ///
+    /// // `save_json` ends with a rename, so the old file is still whole.
+    /// assert!(save_json(&[1, 2], settings, &fs).is_err());
+    /// assert_eq!(fs.get_file_content(settings).as_deref(), Some(b"[1]".as_slice()));
+    /// ```
     pub fn set_fail_on_rename(&self, path: impl Into<PathBuf>) {
         *self.fail_on_rename.borrow_mut() = Some(self.at(&path.into()));
     }
 
     /// Cause the next `rename()` targeting the given destination path to return an
     /// error, and later ones to succeed.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// let (draft, page) = (Path::new("/notes/draft.md"), Path::new("/notes/page.md"));
+    /// fs.add_file(draft, "text");
+    /// fs.set_fail_on_rename_once(page);
+    ///
+    /// // For a tool that puts things back, or tries again, after a failure.
+    /// assert!(fs.rename(draft, page).is_err());
+    /// assert!(fs.rename(draft, page).is_ok());
+    /// ```
     pub fn set_fail_on_rename_once(&self, path: impl Into<PathBuf>) {
         *self.fail_on_rename_once.borrow_mut() = Some(self.at(&path.into()));
     }
 
     /// Cause all `copy_file()` calls to return an error.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// let (page, copy) = (Path::new("/notes/page.md"), Path::new("/notes/copy.md"));
+    /// fs.add_file(page, "text");
+    ///
+    /// fs.set_fail_on_copy(true);
+    /// assert!(fs.copy_file(page, copy).is_err());
+    /// assert!(!fs.exists(copy));
+    ///
+    /// fs.set_fail_on_copy(false);
+    /// assert!(fs.copy_file(page, copy).is_ok());
+    /// ```
     pub fn set_fail_on_copy(&self, fail: bool) {
         *self.fail_on_copy.borrow_mut() = fail;
     }
 
     /// Insert a file with the given content, automatically registering all
     /// ancestor directories.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// // Set the scene: the folders are made, and `set_fail_on_write` does not apply.
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_file("/repo/skills/reviewer/SKILL.md", "# Reviewer\n");
+    ///
+    /// let entries = fs.read_dir(Path::new("/repo/skills"))?;
+    /// assert_eq!(entries[0].file_name, "reviewer");
+    /// assert!(entries[0].is_dir);
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn add_file(&self, path: impl Into<PathBuf>, content: impl Into<Vec<u8>>) {
         let path = self.at(&path.into());
         if let Some(parent) = path.parent() {
@@ -133,6 +227,20 @@ impl FakeFilesystem {
     }
 
     /// Explicitly register a directory path.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_dir("/repo/skills");
+    /// assert!(fs.read_dir(Path::new("/repo/skills"))?.is_empty());
+    ///
+    /// // Only this folder is made, not the ones above it.
+    /// assert!(!fs.exists(Path::new("/repo")));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn add_dir(&self, path: impl Into<PathBuf>) {
         self.dirs.borrow_mut().insert(self.at(&path.into()));
     }
@@ -142,6 +250,21 @@ impl FakeFilesystem {
     ///
     /// Only `canonicalize` follows the alias: files added below `target` are not
     /// visible below `path`.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// // Two tools whose skills are in one folder, because one of them is a link.
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_dir("/home/alice/.agents/skills");
+    /// fs.add_dir_alias("/home/alice/.claude/skills", "/home/alice/.agents/skills");
+    ///
+    /// let resolved = fs.canonicalize(Path::new("/home/alice/.claude/skills"))?;
+    /// assert_eq!(resolved, Path::new("/home/alice/.agents/skills"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn add_dir_alias(&self, path: impl Into<PathBuf>, target: impl Into<PathBuf>) {
         let path = self.at(&path.into());
         self.add_dir(path.clone());
@@ -149,11 +272,38 @@ impl FakeFilesystem {
     }
 
     /// Return the stored content for a path, or `None` if absent.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_dir("/notes");
+    /// fs.write(Path::new("/notes/today.md"), "mine")?;
+    ///
+    /// // Look at what your tool wrote, byte for byte.
+    /// assert_eq!(fs.get_file_content(Path::new("/notes/today.md")), Some(b"mine".to_vec()));
+    /// assert_eq!(fs.get_file_content(Path::new("/notes")), None);
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn get_file_content(&self, path: &Path) -> Option<Vec<u8>> {
         self.files.borrow().get(&self.at(path)).cloned()
     }
 
     /// Return true if the path has been added as a file.
+    ///
+    /// ```
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_file("/notes/today.md", "mine");
+    ///
+    /// assert!(fs.file_exists(Path::new("/notes/today.md")));
+    /// // A folder is not a file. `exists` is true for both.
+    /// assert!(!fs.file_exists(Path::new("/notes")));
+    /// ```
     pub fn file_exists(&self, path: &Path) -> bool {
         self.files.borrow().contains_key(&self.at(path))
     }
@@ -229,6 +379,21 @@ impl FakeFilesystem {
     }
 
     /// Return a sorted snapshot of every file currently stored in the fake filesystem.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.0.0"));
+    ///
+    /// // Prove that a dry run writes nothing at all.
+    /// let before = t.fs.snapshot_files();
+    /// installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// assert_eq!(t.fs.snapshot_files(), before);
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn snapshot_files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
         self.files.borrow().clone()
     }
@@ -398,6 +563,23 @@ pub struct FakeGitClient {
 
 impl FakeGitClient {
     /// Create a fake git client with no recorded calls, configured to succeed.
+    ///
+    /// ```
+    /// use cmx_core::gateway::GitClient;
+    /// use cmx_core::gateway::fakes::FakeGitClient;
+    /// use std::path::{Path, PathBuf};
+    ///
+    /// let mut git = FakeGitClient::new();
+    /// git.clone_repo("https://example.com/team.git", Path::new("/clones/team"))?;
+    /// let clone = ("https://example.com/team.git".to_string(), PathBuf::from("/clones/team"));
+    /// assert_eq!(*git.cloned.borrow(), [clone]);
+    ///
+    /// // The same for a day without a network.
+    /// git.should_fail = true;
+    /// assert!(git.pull(Path::new("/clones/team")).is_err());
+    /// assert!(git.pulled.borrow().is_empty());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn new() -> Self {
         Self {
             cloned: RefCell::new(Vec::new()),
@@ -449,6 +631,20 @@ pub struct FakeClock {
 
 impl FakeClock {
     /// Create a fake clock fixed at `now`.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Clock;
+    /// use cmx_core::gateway::fakes::FakeClock;
+    /// use cmx_core::timestamp::to_rfc3339;
+    ///
+    /// let mut clock = FakeClock::at("2026-07-05T12:00:00Z".parse()?);
+    /// assert_eq!(to_rfc3339(clock.now()), "2026-07-05T12:00:00+00:00");
+    ///
+    /// // Time passes only when you say so.
+    /// clock.now = "2026-07-06T12:00:00Z".parse()?;
+    /// assert_eq!(to_rfc3339(clock.now()), "2026-07-06T12:00:00+00:00");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn at(now: Timestamp) -> Self {
         Self { now }
     }
@@ -477,6 +673,22 @@ pub struct FakeLlmClient {
 
 impl FakeLlmClient {
     /// Create a fake LLM client that succeeds with the given canned `response`.
+    ///
+    /// ```
+    /// use cmx_core::gateway::LlmClient;
+    /// use cmx_core::gateway::fakes::FakeLlmClient;
+    ///
+    /// let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+    /// let mut llm = FakeLlmClient::new("The new version is shorter.");
+    /// let answer = runtime.block_on(llm.analyze("Compare the two.", "old text, new text"))?;
+    /// assert_eq!(answer, "The new version is shorter.");
+    ///
+    /// // The same for a provider that cannot be reached.
+    /// llm.should_fail = true;
+    /// let failed = runtime.block_on(llm.analyze("Compare the two.", "old text, new text"));
+    /// assert_eq!(failed.unwrap_err().code(), "llm");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn new(response: impl Into<String>) -> Self {
         Self {
             response: response.into(),
@@ -492,11 +704,43 @@ impl FakeLlmClient {
     }
 
     /// Return the most recent `(system_prompt, user_prompt)` pair, if any.
+    ///
+    /// ```
+    /// use cmx_core::gateway::LlmClient;
+    /// use cmx_core::gateway::fakes::FakeLlmClient;
+    ///
+    /// let llm = FakeLlmClient::new("Fine.");
+    /// assert_eq!(llm.last_call(), None);
+    ///
+    /// # let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+    /// runtime.block_on(llm.analyze("Compare the two.", "old text, new text"))?;
+    ///
+    /// // Look at what your tool asked for.
+    /// let (system_prompt, user_prompt) = llm.last_call().expect("one call was made above");
+    /// assert_eq!(system_prompt, "Compare the two.");
+    /// assert!(user_prompt.contains("new text"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn last_call(&self) -> Option<(String, String)> {
         self.recorded_calls().last().cloned()
     }
 
     /// Return all recorded `(system_prompt, user_prompt)` pairs in call order.
+    ///
+    /// ```
+    /// use cmx_core::gateway::LlmClient;
+    /// use cmx_core::gateway::fakes::FakeLlmClient;
+    ///
+    /// let llm = FakeLlmClient::new("Fine.");
+    /// # let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+    /// for file in ["SKILL.md", "notes.md"] {
+    ///     runtime.block_on(llm.analyze("Summarize this file.", file))?;
+    /// }
+    ///
+    /// let asked_about: Vec<String> = llm.all_calls().into_iter().map(|(_, user)| user).collect();
+    /// assert_eq!(asked_about, ["SKILL.md", "notes.md"]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn all_calls(&self) -> Vec<(String, String)> {
         self.recorded_calls().clone()
     }

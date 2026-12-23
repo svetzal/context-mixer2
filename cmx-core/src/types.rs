@@ -212,6 +212,26 @@ pub struct LockEntry {
 impl LockEntry {
     /// Canonical constructor — prefer this over struct literal syntax so all
     /// creation sites update when the struct grows.
+    ///
+    /// ```
+    /// use cmx_core::checksum::checksum_bytes;
+    /// use cmx_core::types::{ArtifactKind, LockEntry, LockSource};
+    ///
+    /// // The checksums differ when the installed file was made from the source.
+    /// let entry = LockEntry::new(
+    ///     ArtifactKind::Agent,
+    ///     Some("1.0.0".to_string()),
+    ///     LockSource::new("guidelines", "agents/reviewer.md"),
+    ///     checksum_bytes(b"the Markdown in the source"),
+    ///     checksum_bytes(b"the TOML for Codex"),
+    ///     "2026-07-05T12:00:00+00:00".to_string(),
+    /// );
+    ///
+    /// let saved = serde_json::to_value(&entry)?;
+    /// assert_eq!(saved["type"], "agent");
+    /// assert_eq!(saved["installed_at"], "2026-07-05T12:00:00+00:00");
+    /// # Ok::<(), serde_json::Error>(())
+    /// ```
     pub fn new(
         kind: ArtifactKind,
         version: Option<String>,
@@ -232,14 +252,14 @@ impl LockEntry {
 }
 
 /// An artifact found installed on disk, paired with its lock entry (if tracked)
-/// and its version as read back from the installed content.
+/// and the version that entry records.
 pub struct InstalledArtifact<'a> {
     /// The artifact's name.
     pub name: String,
     /// The matching entry in the platform's lock file, if this artifact is tracked.
     pub lock_entry: Option<&'a LockEntry>,
-    /// The version parsed from the installed content itself (frontmatter), which
-    /// may disagree with `lock_entry`'s version if the two have drifted.
+    /// The version in `lock_entry`, if there is one that has it. The installed
+    /// content is not read, so it can declare another version.
     pub installed_version: Option<String>,
 }
 
@@ -255,6 +275,15 @@ pub struct LockSource {
 
 impl LockSource {
     /// Construct a `LockSource` from a repo name and path.
+    ///
+    /// ```
+    /// use cmx_core::types::LockSource;
+    ///
+    /// // `cmx` finds the source of a bundled skill by this form of the name.
+    /// let source = LockSource::new("bundled:mytool", "skills/mytool");
+    /// assert_eq!(source.repo, "bundled:mytool");
+    /// assert_eq!(source.path, "skills/mytool");
+    /// ```
     pub fn new(repo: impl Into<String>, path: impl Into<String>) -> Self {
         Self {
             repo: repo.into(),
@@ -277,6 +306,13 @@ pub enum InstallScope {
 
 impl InstallScope {
     /// The lowercase display label (`"global"` or `"local"`).
+    ///
+    /// ```
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let message = format!("Installed at {} scope.", InstallScope::Local.label());
+    /// assert_eq!(message, "Installed at local scope.");
+    /// ```
     pub fn label(&self) -> &'static str {
         match self {
             InstallScope::Global => "global",
@@ -285,6 +321,20 @@ impl InstallScope {
     }
 
     /// Whether this scope is [`InstallScope::Local`].
+    ///
+    /// ```
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let base = |scope: InstallScope| {
+    ///     if scope.is_local() {
+    ///         "this project"
+    ///     } else {
+    ///         "your home"
+    ///     }
+    /// };
+    /// assert_eq!(base(InstallScope::Local), "this project");
+    /// assert_eq!(base(InstallScope::Global), "your home");
+    /// ```
     pub fn is_local(&self) -> bool {
         matches!(self, InstallScope::Local)
     }
@@ -332,6 +382,20 @@ impl ArtifactKind {
     /// for codex). It is ignored for skills, which install as a directory named
     /// after the artifact. Pass [`HOME_AGENT_EXT`](Self::HOME_AGENT_EXT) when the
     /// target is the canonical home.
+    ///
+    /// ```
+    /// use cmx_core::types::ArtifactKind;
+    /// use std::path::Path;
+    ///
+    /// let home = Path::new("/artifacts");
+    /// let agent =
+    ///     ArtifactKind::Agent.installed_path("reviewer", home, ArtifactKind::HOME_AGENT_EXT);
+    /// assert_eq!(agent, Path::new("/artifacts/reviewer.md"));
+    ///
+    /// let skill =
+    ///     ArtifactKind::Skill.installed_path("reviewer", home, ArtifactKind::HOME_AGENT_EXT);
+    /// assert_eq!(skill, Path::new("/artifacts/reviewer"));
+    /// ```
     pub fn installed_path(&self, name: &str, dir: &Path, agent_ext: &str) -> PathBuf {
         match self {
             ArtifactKind::Agent => dir.join(format!("{name}.{agent_ext}")),
@@ -345,6 +409,30 @@ impl ArtifactKind {
     /// `agent_ext` is the platform's agent file extension (e.g. `md`, or `toml`
     /// for codex), so that codex's TOML agents are recognized as well as
     /// markdown ones.
+    ///
+    /// ```
+    /// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+    /// use cmx_core::types::ArtifactKind;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_file("/agents/reviewer.md", "Review carefully.\n");
+    /// fs.add_file("/agents/planner.toml", "name = \"planner\"\n");
+    /// fs.add_file("/agents/drafts/idea.md", "An idea.\n");
+    ///
+    /// let entries = fs.read_dir(Path::new("/agents"))?;
+    /// let named = |kind: ArtifactKind, agent_ext| -> Vec<String> {
+    ///     entries
+    ///         .iter()
+    ///         .filter_map(|entry| kind.artifact_name_from_entry(entry, agent_ext))
+    ///         .collect()
+    /// };
+    /// assert_eq!(named(ArtifactKind::Agent, "md"), ["reviewer"]);
+    /// assert_eq!(named(ArtifactKind::Agent, "toml"), ["planner"]);
+    /// // For skills every directory counts, also one without a `SKILL.md`.
+    /// assert_eq!(named(ArtifactKind::Skill, "md"), ["drafts"]);
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn artifact_name_from_entry(
         &self,
         entry: &crate::gateway::filesystem::DirEntry,
@@ -363,6 +451,17 @@ impl ArtifactKind {
     }
 
     /// Return the subdirectory name used by this kind in a plugin source tree.
+    ///
+    /// ```
+    /// use cmx_core::types::ArtifactKind;
+    /// use std::path::Path;
+    ///
+    /// let plugin = Path::new("/repo/plugins/writing");
+    /// assert_eq!(
+    ///     plugin.join(ArtifactKind::Skill.subdir_name()),
+    ///     Path::new("/repo/plugins/writing/skills")
+    /// );
+    /// ```
     pub fn subdir_name(&self) -> &'static str {
         match self {
             ArtifactKind::Agent => "agents",
@@ -375,6 +474,17 @@ impl ArtifactKind {
     ///
     /// For agents the base path is the `.md` file itself; for skills it is the
     /// directory that contains `SKILL.md`.
+    ///
+    /// ```
+    /// use cmx_core::types::ArtifactKind;
+    /// use std::path::Path;
+    ///
+    /// let agent = ArtifactKind::Agent.content_path(Path::new("/repo/agents/reviewer.md"));
+    /// assert_eq!(agent, Path::new("/repo/agents/reviewer.md"));
+    ///
+    /// let skill = ArtifactKind::Skill.content_path(Path::new("/repo/skills/reviewer"));
+    /// assert_eq!(skill, Path::new("/repo/skills/reviewer/SKILL.md"));
+    /// ```
     pub fn content_path(&self, base: &Path) -> PathBuf {
         match self {
             ArtifactKind::Agent => base.to_path_buf(),
@@ -386,6 +496,17 @@ impl ArtifactKind {
     ///
     /// For agents the name is the file stem (strips the `.md` extension).
     /// For skills the name is the directory name as-is.
+    ///
+    /// ```
+    /// use cmx_core::types::ArtifactKind;
+    /// use std::path::Path;
+    ///
+    /// let name = |kind: ArtifactKind, path| kind.artifact_name_from_path(Path::new(path));
+    /// assert_eq!(name(ArtifactKind::Agent, "agents/reviewer.md").as_deref(), Some("reviewer"));
+    ///
+    /// // A dot in the name of a skill is not an extension.
+    /// assert_eq!(name(ArtifactKind::Skill, "skills/node.js").as_deref(), Some("node.js"));
+    /// ```
     pub fn artifact_name_from_path(&self, path: &Path) -> Option<String> {
         match self {
             ArtifactKind::Agent => path.file_stem().map(|s| s.to_string_lossy().to_string()),
@@ -396,6 +517,28 @@ impl ArtifactKind {
 
 impl Artifact {
     /// Whether this artifact's frontmatter marks it as deprecated.
+    ///
+    /// ```
+    /// use cmx_core::types::{Artifact, ArtifactKind, Deprecation};
+    /// use std::path::PathBuf;
+    ///
+    /// let mut agent = Artifact {
+    ///     kind: ArtifactKind::Agent,
+    ///     name: "reviewer".to_string(),
+    ///     description: "Reviews code".to_string(),
+    ///     path: PathBuf::from("agents/reviewer.md"),
+    ///     version: None,
+    ///     deprecation: None,
+    /// };
+    /// assert!(!agent.is_deprecated());
+    ///
+    /// // The mark is enough. A reason and a replacement are optional.
+    /// agent.deprecation = Some(Deprecation {
+    ///     reason: None,
+    ///     replacement: None,
+    /// });
+    /// assert!(agent.is_deprecated());
+    /// ```
     pub fn is_deprecated(&self) -> bool {
         self.deprecation.is_some()
     }
@@ -403,17 +546,45 @@ impl Artifact {
 
 /// Return `path` relative to `base` as a `String`, falling back to the full path if
 /// `path` does not start with `base`.
+///
+/// ```
+/// use cmx_core::types::relative_path_string;
+/// use std::path::Path;
+///
+/// let repo = Path::new("/repos/guidelines");
+/// let inside = Path::new("/repos/guidelines/agents/reviewer.md");
+/// assert_eq!(relative_path_string(inside, repo), "agents/reviewer.md");
+///
+/// let outside = Path::new("/elsewhere/reviewer.md");
+/// assert_eq!(relative_path_string(outside, repo), "/elsewhere/reviewer.md");
+/// ```
 pub fn relative_path_string(path: &Path, base: &Path) -> String {
     path.strip_prefix(base).unwrap_or(path).to_string_lossy().to_string()
 }
 
 /// Render an optional version for display, substituting `"-"` when absent.
+///
+/// ```
+/// use cmx_core::types::display_version;
+///
+/// // For a column of a table, where an empty cell would look like a mistake.
+/// assert_eq!(display_version(Some("1.2.0")), "1.2.0");
+/// assert_eq!(display_version(None), "-");
+/// ```
 pub fn display_version(v: Option<&str>) -> &str {
     v.unwrap_or("-")
 }
 
 /// Render an optional version as a leading `" vX.Y.Z"` suffix for display, or an
 /// empty string when absent.
+///
+/// ```
+/// use cmx_core::types::format_version_prefix;
+///
+/// let line = |version| format!("Installed reviewer{}.", format_version_prefix(version));
+/// assert_eq!(line(Some("1.2.0")), "Installed reviewer v1.2.0.");
+/// assert_eq!(line(None), "Installed reviewer.");
+/// ```
 pub fn format_version_prefix(version: Option<&str>) -> String {
     version.map(|v| format!(" v{v}")).unwrap_or_default()
 }
@@ -421,6 +592,20 @@ pub fn format_version_prefix(version: Option<&str>) -> String {
 impl SourcesFile {
     /// Look up a registered source by name, or [`CmxError::SourceNotFound`] if it
     /// is not registered.
+    ///
+    /// ```
+    /// use cmx_core::test_support::make_local_entry;
+    /// use cmx_core::types::SourcesFile;
+    ///
+    /// let mut sources = SourcesFile::default();
+    /// sources
+    ///     .sources
+    ///     .insert("team".to_string(), make_local_entry("/repos/team", None));
+    /// assert!(sources.get_source("team").is_ok());
+    ///
+    /// let unknown = sources.get_source("taem").err().map(|error| error.to_string());
+    /// assert_eq!(unknown.as_deref(), Some("Source 'taem' not found."));
+    /// ```
     pub fn get_source(&self, name: &str) -> CmxResult<&SourceEntry> {
         self.sources.get(name).ok_or_else(|| CmxError::SourceNotFound {
             name: name.to_string(),

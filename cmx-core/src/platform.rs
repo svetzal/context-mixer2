@@ -255,6 +255,19 @@ impl Platform {
     /// site.
     ///
     /// [`supports`]: Platform::supports
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::types::{ArtifactKind, InstallScope};
+    /// use std::path::PathBuf;
+    ///
+    /// let agents = |scope| Platform::Copilot.install_subpath(ArtifactKind::Agent, scope);
+    /// assert_eq!(agents(InstallScope::Local), Some(PathBuf::from(".github/agents")));
+    /// assert_eq!(agents(InstallScope::Global), Some(PathBuf::from(".copilot/agents")));
+    ///
+    /// let in_zed = Platform::Zed.install_subpath(ArtifactKind::Agent, InstallScope::Local);
+    /// assert_eq!(in_zed, None);
+    /// ```
     pub fn install_subpath(self, kind: ArtifactKind, scope: InstallScope) -> Option<PathBuf> {
         use ArtifactKind::{Agent, Skill};
 
@@ -337,10 +350,25 @@ impl Platform {
 
     /// Whether this platform supports installing the given artifact kind.
     ///
-    /// Skills-only tools (Pi, Crush, Amp, Zed, `OpenHands`, Hermes) have no
+    /// Skills-only tools (Pi, Crush, Amp, Zed, `OpenHands`, Hermes, Devin) have no
     /// file-droppable agent concept; `(platform, Agent)` is unsupported for
     /// them. Derived from the private `spec()` table — a `None` `agent_format`
     /// means skills-only.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::types::ArtifactKind;
+    ///
+    /// let with_agents: Vec<Platform> = Platform::ALL
+    ///     .into_iter()
+    ///     .filter(|platform| platform.supports(ArtifactKind::Agent))
+    ///     .collect();
+    /// assert!(with_agents.contains(&Platform::Codex));
+    /// assert!(!with_agents.contains(&Platform::Devin));
+    ///
+    /// // Every platform has skills.
+    /// assert!(Platform::ALL.iter().all(|platform| platform.supports(ArtifactKind::Skill)));
+    /// ```
     pub fn supports(self, kind: ArtifactKind) -> bool {
         kind == ArtifactKind::Skill || self.spec().agent_format.is_some()
     }
@@ -348,6 +376,15 @@ impl Platform {
     /// The tool's own configuration folders, relative to `$HOME`. One of them
     /// existing is a sign that the tool has run on this machine; see
     /// [`crate::sharing::seen_platforms`].
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    ///
+    /// // They are relative, so join them to the home directory of the user.
+    /// assert_eq!(Platform::Windsurf.config_dirs(), [".codeium/windsurf"]);
+    /// // Some tools keep settings and data apart.
+    /// assert_eq!(Platform::Zed.config_dirs(), [".config/zed", ".local/share/zed"]);
+    /// ```
     pub fn config_dirs(self) -> &'static [&'static str] {
         self.spec().config_dirs
     }
@@ -356,6 +393,13 @@ impl Platform {
     ///
     /// Most platforms store agents as markdown (`md`); codex uses TOML (`toml`)
     /// and the source markdown is transformed during install.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    ///
+    /// assert_eq!(format!("reviewer.{}", Platform::Claude.agent_extension()), "reviewer.md");
+    /// assert_eq!(format!("reviewer.{}", Platform::Codex.agent_extension()), "reviewer.toml");
+    /// ```
     pub fn agent_extension(self) -> &'static str {
         match self.spec().agent_format {
             Some(AgentFormat::Toml) => "toml",
@@ -365,6 +409,23 @@ impl Platform {
 
     /// Whether installing an agent for this platform requires transforming the
     /// source markdown into codex's TOML subagent format.
+    ///
+    /// ```
+    /// use cmx_core::agent::markdown_to_codex_toml;
+    /// use cmx_core::platform::Platform;
+    ///
+    /// let agent = "---\nname: reviewer\n---\nReview carefully.\n";
+    /// let for_platform = |platform: Platform| {
+    ///     if platform.transforms_agent_to_toml() {
+    ///         markdown_to_codex_toml(agent, "reviewer")
+    ///     } else {
+    ///         agent.to_string()
+    ///     }
+    /// };
+    ///
+    /// assert!(for_platform(Platform::Codex).starts_with("name = \"reviewer\"\n"));
+    /// assert_eq!(for_platform(Platform::Claude), agent);
+    /// ```
     pub fn transforms_agent_to_toml(self) -> bool {
         matches!(self.spec().agent_format, Some(AgentFormat::Toml))
     }
@@ -373,6 +434,16 @@ impl Platform {
     ///
     /// Claude returns an empty string (lock file stays `cmx-lock.json` for
     /// backward compatibility). All other platforms return a non-empty slug.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    ///
+    /// assert_eq!(Platform::Gemini.slug(), "gemini");
+    ///
+    /// // The slug of Claude is empty, so use `Display` for a name to show.
+    /// assert_eq!(Platform::Claude.slug(), "");
+    /// assert_eq!(Platform::Claude.to_string(), "claude");
+    /// ```
     pub fn slug(self) -> &'static str {
         self.spec().slug
     }
@@ -383,9 +454,17 @@ impl Platform {
     /// (Copilot, Cursor, Windsurf, Gemini). Returns `None` for Claude (which is
     /// the canonical manifest *source*, not a target) and for all
     /// `.agents`-standard tools (opencode, codex, pi, Crush, Amp, Zed,
-    /// `OpenHands`, Hermes), which have no plugin-manifest format.
+    /// `OpenHands`, Hermes, Devin), which have no plugin-manifest format.
     ///
     /// Use [`targets`](Platform::targets) to iterate only the `Some` platforms.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    ///
+    /// assert_eq!(Platform::Cursor.manifest_dir(), Some(".cursor-plugin"));
+    /// // The manifest for Claude is what the others are made from.
+    /// assert_eq!(Platform::Claude.manifest_dir(), None);
+    /// ```
     pub fn manifest_dir(self) -> Option<&'static str> {
         self.spec().manifest_dir
     }
@@ -416,8 +495,22 @@ impl Platform {
     ///
     /// Derived from `ALL` by filtering for platforms where
     /// [`manifest_dir`](Self::manifest_dir) is `Some`. The `.agents`-standard
-    /// tools (opencode, codex, pi, Crush, Amp, Zed, `OpenHands`, Hermes) are
+    /// tools (opencode, codex, pi, Crush, Amp, Zed, `OpenHands`, Hermes, Devin) are
     /// excluded: none of them define a plugin/marketplace manifest format.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    ///
+    /// assert_eq!(
+    ///     Platform::targets(),
+    ///     [
+    ///         Platform::Copilot,
+    ///         Platform::Cursor,
+    ///         Platform::Windsurf,
+    ///         Platform::Gemini
+    ///     ],
+    /// );
+    /// ```
     pub fn targets() -> Vec<Platform> {
         Self::ALL.iter().filter(|p| p.manifest_dir().is_some()).copied().collect()
     }
@@ -428,6 +521,17 @@ impl Platform {
     /// string — callers never need to handle an `Option`. Use this instead of
     /// `targets()` when the manifest directory name is needed alongside the
     /// platform, to avoid unwrapping `manifest_dir()` at each call site.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    ///
+    /// let files: Vec<String> = Platform::manifest_targets()
+    ///     .into_iter()
+    ///     .map(|(platform, dir)| format!("{platform}: {dir}/plugin.json"))
+    ///     .collect();
+    /// assert_eq!(files.len(), 4);
+    /// assert_eq!(files[0], "copilot: .copilot-plugin/plugin.json");
+    /// ```
     pub fn manifest_targets() -> Vec<(Platform, &'static str)> {
         Self::ALL.iter().filter_map(|p| p.manifest_dir().map(|dir| (*p, dir))).collect()
     }
@@ -438,6 +542,13 @@ impl Platform {
 ///
 /// The single home for what was an identical `platforms_label`/`join_platforms`
 /// helper copy-pasted across the display modules and the sync core.
+///
+/// ```
+/// use cmx_core::platform::{Platform, platforms_label};
+///
+/// let label = platforms_label(&[Platform::Claude, Platform::Codex]);
+/// assert_eq!(format!("Installed for {label}."), "Installed for claude, codex.");
+/// ```
 pub fn platforms_label(platforms: &[Platform]) -> String {
     platforms.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
 }

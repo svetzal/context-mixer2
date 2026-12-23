@@ -48,6 +48,21 @@ pub struct SkillInstaller {
 
 impl SkillInstaller {
     /// Create a new installer for the given tool identity.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    ///
+    /// // In your own tool, use `env!("CARGO_PKG_VERSION")` for the version.
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// assert_eq!(plan.targets[0].dest_dir, Path::new("/home/testuser/.claude/skills/mytool"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn new(tool: ToolIdentity) -> Self {
         Self { tool }
     }

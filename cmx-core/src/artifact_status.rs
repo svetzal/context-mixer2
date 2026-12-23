@@ -14,6 +14,26 @@ use crate::types::LockEntry;
 /// - No lock entry → outdated (artifact is untracked)
 /// - `source_checksum` differs from lock's `source_checksum` → outdated (content changed in source)
 /// - Version newly present in source (source has a version, lock entry has none) → outdated
+///
+/// ```
+/// use cmx_core::artifact_status::source_outdated;
+/// use cmx_core::test_support::make_lock_entry_with_checksum;
+/// use cmx_core::types::ArtifactKind;
+///
+/// let installed = make_lock_entry_with_checksum(
+///     ArtifactKind::Agent,
+///     Some("1.0.0"),
+///     "guidelines",
+///     "agents/reviewer.md",
+///     "sha256:aaa",
+/// );
+///
+/// assert!(!source_outdated(Some(&installed), "sha256:aaa", Some("1.0.0")));
+/// // The content decides, also when the source kept its version number.
+/// assert!(source_outdated(Some(&installed), "sha256:bbb", Some("1.0.0")));
+/// // What nothing recorded counts as outdated.
+/// assert!(source_outdated(None, "sha256:aaa", Some("1.0.0")));
+/// ```
 pub fn source_outdated(
     lock_entry: Option<&LockEntry>,
     source_checksum: &str,
@@ -44,6 +64,18 @@ pub fn source_outdated(
 /// returns `false` (cannot determine ordering, so do not refuse).
 ///
 /// Used by `cmx install` to refuse downgrading a newer-installed copy.
+///
+/// ```
+/// use cmx_core::artifact_status::installed_is_newer;
+///
+/// // Versions are compared as versions, not as text.
+/// assert!(installed_is_newer(Some("1.10.0"), Some("1.9.0")));
+/// assert!(!installed_is_newer(Some("1.9.0"), Some("1.9.0")));
+///
+/// // No order can be told here, so the caller has no reason to refuse.
+/// assert!(!installed_is_newer(Some("newest"), Some("1.9.0")));
+/// assert!(!installed_is_newer(None, Some("1.9.0")));
+/// ```
 pub fn installed_is_newer(installed: Option<&str>, source: Option<&str>) -> bool {
     match (installed, source) {
         (Some(inst), Some(src)) => {

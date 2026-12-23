@@ -52,6 +52,35 @@ pub struct RemoveArtifactResult {
 /// loses its entry even when `candidates` names only one. Entries are cleared
 /// whether or not the copy is on disk, so stale ones are reconciled too. An entry
 /// of the other kind under the same name is left alone.
+///
+/// ```
+/// use cmx_core::artifact_remove::remove_artifact_across_platforms;
+/// use cmx_core::platform::Platform;
+/// use cmx_core::test_support::{TestContext, install_skill_on_disk};
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+/// use std::path::PathBuf;
+///
+/// let t = TestContext::for_platform(Platform::Codex);
+/// let (kind, scope) = (ArtifactKind::Skill, InstallScope::Global);
+/// install_skill_on_disk(&t.fs, &t.paths, "reviewer", "# Reviewer\n", scope);
+/// t.fs.add_dir("/home/testuser/.codex");
+/// t.fs.add_dir("/home/testuser/.pi");
+///
+/// let removed = remove_artifact_across_platforms(
+///     "reviewer",
+///     kind,
+///     scope,
+///     &[Platform::Codex],
+///     &t.ctx(),
+/// )?;
+/// assert_eq!(
+///     removed.removed_paths,
+///     [PathBuf::from("/home/testuser/.agents/skills/reviewer")]
+/// );
+/// // Pi read the same copy, so it lost the skill too. Tell the user about both.
+/// assert_eq!(removed.removed_for, [Platform::Codex, Platform::Pi]);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn remove_artifact_across_platforms(
     name: &str,
     kind: ArtifactKind,

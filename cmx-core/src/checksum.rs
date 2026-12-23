@@ -20,12 +20,35 @@ use crate::types::{ArtifactKind, LockEntry};
 // ---------------------------------------------------------------------------
 
 /// Compute SHA-256 checksum for an agent (single .md file) via the given filesystem.
+///
+/// ```
+/// use cmx_core::checksum::{checksum_bytes, checksum_file};
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/repo/agents/reviewer.md", "Review carefully.\n");
+///
+/// // Only the content counts, so a copy with another name has the same checksum.
+/// let checksum = checksum_file(Path::new("/repo/agents/reviewer.md"), &fs)?;
+/// assert_eq!(checksum, checksum_bytes(b"Review carefully.\n"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn checksum_file(path: &Path, fs: &dyn Filesystem) -> Result<String> {
     let content = fs.read(path)?;
     Ok(checksum_bytes(&content))
 }
 
 /// Compute the canonical checksum for one in-memory file.
+///
+/// ```
+/// use cmx_core::checksum::checksum_bytes;
+///
+/// assert_eq!(
+///     checksum_bytes(b"hello"),
+///     "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+/// );
+/// ```
 pub fn checksum_bytes(content: &[u8]) -> String {
     let hash = Sha256::digest(content);
     format!("sha256:{}", hex_encode(&hash))
@@ -33,6 +56,26 @@ pub fn checksum_bytes(content: &[u8]) -> String {
 
 /// Compute SHA-256 checksum for a skill (directory) via the given filesystem.
 /// Hashes all files in sorted order for determinism.
+///
+/// ```
+/// use cmx_core::checksum::checksum_dir;
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// let skill = Path::new("/repo/reviewer");
+/// fs.add_file("/repo/reviewer/SKILL.md", "# Reviewer\n");
+/// let before = checksum_dir(skill, &fs)?;
+///
+/// // Installed dependencies are not a change of the skill.
+/// fs.add_file("/repo/reviewer/node_modules/left-pad/index.js", "module.exports = 1;\n");
+/// assert_eq!(checksum_dir(skill, &fs)?, before);
+///
+/// // A new file is, and so is another name for the same file.
+/// fs.add_file("/repo/reviewer/notes.md", "Look at the tests first.\n");
+/// assert_ne!(checksum_dir(skill, &fs)?, before);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn checksum_dir(path: &Path, fs: &dyn Filesystem) -> Result<String> {
     let files = fs_util::collect_files_recursive(path, fs)?;
 
@@ -62,6 +105,28 @@ pub fn checksum_dir(path: &Path, fs: &dyn Filesystem) -> Result<String> {
 /// the hash stream. The result is prefixed with `sha256:`.
 ///
 /// The caller is responsible for providing entries in a stable (sorted) order.
+///
+/// ```
+/// use cmx_core::checksum::{checksum_dir, checksum_in_memory};
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/repo/reviewer/SKILL.md", "# Reviewer\n");
+/// fs.add_file("/repo/reviewer/notes.md", "Tests first.\n");
+///
+/// // The checksum of a directory, known before the files are written to it.
+/// let files: [(&Path, &[u8]); 2] = [
+///     (Path::new("SKILL.md"), b"# Reviewer\n"),
+///     (Path::new("notes.md"), b"Tests first.\n"),
+/// ];
+/// assert_eq!(checksum_in_memory(files), checksum_dir(Path::new("/repo/reviewer"), &fs)?);
+///
+/// // The order is part of the result. `skill_fs::checksum_bundled` sorts for you.
+/// let [first, second] = files;
+/// assert_ne!(checksum_in_memory([second, first]), checksum_in_memory(files));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn checksum_in_memory<'a>(
     entries: impl IntoIterator<Item = (&'a std::path::Path, &'a [u8])>,
 ) -> String {
@@ -92,6 +157,27 @@ pub(crate) fn rel_path_key(rel: &Path) -> String {
 
 /// Compute the checksum for an artifact, dispatching to the correct strategy
 /// based on its kind: file checksum for agents, directory checksum for skills.
+///
+/// ```
+/// use cmx_core::checksum::{checksum_artifact, checksum_bytes};
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use cmx_core::types::ArtifactKind;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/repo/agents/reviewer.md", "Review carefully.\n");
+/// fs.add_file("/repo/skills/reviewer/SKILL.md", "Review carefully.\n");
+///
+/// let agent = Path::new("/repo/agents/reviewer.md");
+/// let skill = Path::new("/repo/skills/reviewer");
+/// let agent_checksum = checksum_artifact(agent, ArtifactKind::Agent, &fs)?;
+/// assert_eq!(agent_checksum, checksum_bytes(b"Review carefully.\n"));
+///
+/// // A skill is its directory, and the names of its files count too.
+/// assert_ne!(checksum_artifact(skill, ArtifactKind::Skill, &fs)?, agent_checksum);
+/// assert!(checksum_artifact(skill, ArtifactKind::Agent, &fs).is_err());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn checksum_artifact(path: &Path, kind: ArtifactKind, fs: &dyn Filesystem) -> Result<String> {
     match kind {
         ArtifactKind::Agent => checksum_file(path, fs),
@@ -101,6 +187,26 @@ pub fn checksum_artifact(path: &Path, kind: ArtifactKind, fs: &dyn Filesystem) -
 
 /// Returns `true` if the artifact on disk differs from the checksum recorded in
 /// the lock entry when it was installed.
+///
+/// ```
+/// use cmx_core::checksum::{checksum_bytes, is_locally_modified};
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use cmx_core::test_support::sample_lock_entry;
+/// use cmx_core::types::ArtifactKind;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// let agent = Path::new("/home/testuser/.claude/agents/reviewer.md");
+/// fs.add_file(agent, "Review carefully.\n");
+/// let mut entry = sample_lock_entry();
+/// entry.installed_checksum = checksum_bytes(b"Review carefully.\n");
+/// assert!(!is_locally_modified(agent, ArtifactKind::Agent, &entry, &fs)?);
+///
+/// // Somebody edits the installed copy: an update would lose that work.
+/// fs.add_file(agent, "Review carefully, and be kind.\n");
+/// assert!(is_locally_modified(agent, ArtifactKind::Agent, &entry, &fs)?);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn is_locally_modified(
     path: &Path,
     kind: ArtifactKind,
@@ -114,6 +220,29 @@ pub fn is_locally_modified(
 /// Compute the current on-disk checksum and compare it to the lock entry.
 /// Returns `(modified, Some(current_checksum))` when the file has been locally
 /// modified, or `(false, None)` when it matches the recorded checksum.
+///
+/// ```
+/// use cmx_core::checksum::{checksum_bytes, current_checksum_if_modified};
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use cmx_core::test_support::sample_lock_entry;
+/// use cmx_core::types::ArtifactKind;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// let agent = Path::new("/home/testuser/.claude/agents/reviewer.md");
+/// fs.add_file(agent, "My own words.\n");
+/// let mut entry = sample_lock_entry();
+/// entry.installed_checksum = checksum_bytes(b"Review carefully.\n");
+///
+/// // The new checksum comes with the answer, so the file is read only once.
+/// let edited = current_checksum_if_modified(agent, ArtifactKind::Agent, &entry, &fs)?;
+/// assert_eq!(edited, (true, Some(checksum_bytes(b"My own words.\n"))));
+///
+/// entry.installed_checksum = checksum_bytes(b"My own words.\n");
+/// let recorded = current_checksum_if_modified(agent, ArtifactKind::Agent, &entry, &fs)?;
+/// assert_eq!(recorded, (false, None));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn current_checksum_if_modified(
     path: &Path,
     kind: ArtifactKind,

@@ -1,4 +1,5 @@
-//! The [`LlmClient`] gateway trait (feature `llm`) for LLM-powered diff analysis.
+//! The [`LlmClient`] gateway trait for LLM-powered diff analysis. Its real
+//! implementation needs the feature `llm`.
 
 use crate::error::Result;
 use std::future::Future;

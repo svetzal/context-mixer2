@@ -26,6 +26,28 @@ impl SkillInstaller {
     /// - The plan is blocked (e.g. `RefuseNewer`).
     /// - The bundled skill's checksum does not match the plan's `source_checksum`
     ///   (parity guard — ensures the skill passed here is the same one planned).
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &ctx)?;
+    ///
+    /// let report = installer.apply(&skill, &plan, &ctx)?;
+    /// assert_eq!(report.applied().count(), 1);
+    /// assert!(t.fs.file_exists(Path::new("/home/testuser/.claude/skills/mytool/SKILL.md")));
+    ///
+    /// // An older release of the tool does not replace what this one installed.
+    /// let older = SkillInstaller::new(ToolIdentity::new("mytool", "1.1.0"));
+    /// let plan = older.plan(&skill, Scope::Global, false, &ctx)?;
+    /// assert!(older.apply(&skill, &plan, &ctx).is_err());
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn apply(
         &self,
         skill: &BundledSkill,

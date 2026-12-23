@@ -204,6 +204,21 @@ pub struct MojenticLlmClient {
 #[cfg(feature = "llm")]
 impl MojenticLlmClient {
     /// Build a client for the gateway and model described by `config`.
+    ///
+    /// ```no_run
+    /// use cmx_core::config::load_config;
+    /// use cmx_core::gateway::MojenticLlmClient;
+    /// use cmx_core::production::ProductionContext;
+    ///
+    /// let production = ProductionContext::claude()?;
+    /// let ctx = production.ctx();
+    ///
+    /// // Use the provider and the model that the user chose for cmx.
+    /// let llm = MojenticLlmClient::new(load_config(ctx.fs, ctx.paths)?.llm);
+    /// let ctx = ctx.with_llm(&llm);
+    /// assert!(ctx.llm.is_some());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn new(config: LlmConfig) -> Self {
         Self { config }
     }
@@ -296,6 +311,26 @@ impl LlmClient for MojenticLlmClient {
 /// 2. If the chain mentions an Ollama host and a connection failure, classify
 ///    as [`LlmError::Unreachable`].
 /// 3. Everything else falls through to [`LlmError::Other`].
+///
+/// ```
+/// use cmx_core::error::LlmError;
+/// use cmx_core::gateway::real::classify_mojentic_error;
+///
+/// let refused =
+///     anyhow::anyhow!("OpenAI API error: 401 Unauthorized - {{\"error\": \"bad key\"}}");
+/// assert_eq!(
+///     classify_mojentic_error(&refused),
+///     LlmError::Provider {
+///         provider: "OpenAI".to_string(),
+///         status: Some(401),
+///         message: "401 Unauthorized".to_string(),
+///     },
+/// );
+///
+/// let not_started =
+///     anyhow::anyhow!("error sending request for url (http://localhost:11434/api)");
+/// assert!(matches!(classify_mojentic_error(&not_started), LlmError::Unreachable { .. }));
+/// ```
 #[cfg(feature = "llm")]
 pub fn classify_mojentic_error(e: &anyhow::Error) -> LlmError {
     let text = format!("{e:#}");

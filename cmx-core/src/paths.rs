@@ -50,6 +50,16 @@ pub struct ConfigPaths {
 
 impl ConfigPaths {
     /// Production constructor — derives paths from the real home and config directories.
+    ///
+    /// ```no_run
+    /// use cmx_core::paths::ConfigPaths;
+    /// use cmx_core::platform::Platform;
+    ///
+    /// // It asks the operating system for the home directory of the user.
+    /// let paths = ConfigPaths::from_env(Platform::Claude)?;
+    /// assert!(paths.config_dir.ends_with(".config/context-mixer"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn from_env(platform: Platform) -> Result<Self> {
         let home = dirs::home_dir().ok_or(CmxError::HomeDirUnavailable)?;
         let config_dir = home.join(".config").join("context-mixer");
@@ -62,6 +72,16 @@ impl ConfigPaths {
 
     /// Test constructor — uses arbitrary root directories so no real home
     /// directory is touched. Defaults to `Platform::Claude`.
+    ///
+    /// ```
+    /// use cmx_core::paths::ConfigPaths;
+    /// use cmx_core::platform::Platform;
+    /// use std::path::{Path, PathBuf};
+    ///
+    /// let paths = ConfigPaths::for_test(PathBuf::from("/home/alice"), PathBuf::from("/settings"));
+    /// assert_eq!(paths.platform, Platform::Claude);
+    /// assert_eq!(paths.sources_path(), Path::new("/settings/sources.json"));
+    /// ```
     pub fn for_test(home: PathBuf, config: PathBuf) -> Self {
         Self {
             config_dir: config,
@@ -71,6 +91,21 @@ impl ConfigPaths {
     }
 
     /// Test constructor with explicit platform.
+    ///
+    /// ```
+    /// use cmx_core::paths::ConfigPaths;
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::types::InstallScope;
+    /// use std::path::{Path, PathBuf};
+    ///
+    /// let paths = ConfigPaths::for_test_with_platform(
+    ///     PathBuf::from("/home/alice"),
+    ///     PathBuf::from("/settings"),
+    ///     Platform::Cursor,
+    /// );
+    /// let lock_path = paths.lock_path(InstallScope::Global);
+    /// assert_eq!(lock_path, Path::new("/settings/cmx-lock-cursor.json"));
+    /// ```
     pub fn for_test_with_platform(home: PathBuf, config: PathBuf, platform: Platform) -> Self {
         Self {
             config_dir: config,
@@ -85,6 +120,20 @@ impl ConfigPaths {
     /// platform changes. `cmx doctor` uses this to survey every platform's
     /// install directories and lock files from a single base, reusing all the
     /// platform-aware path resolution without rebuilding it per platform.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::test_paths;
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let claude = test_paths();
+    /// let codex = claude.with_platform(Platform::Codex);
+    ///
+    /// let global = InstallScope::Global;
+    /// assert_ne!(codex.lock_path(global), claude.lock_path(global));
+    /// // The settings of the user are the same for every platform.
+    /// assert_eq!(codex.config_path(), claude.config_path());
+    /// ```
     #[must_use]
     pub fn with_platform(&self, platform: Platform) -> ConfigPaths {
         ConfigPaths {
@@ -95,11 +144,27 @@ impl ConfigPaths {
     }
 
     /// Path to `sources.json`.
+    ///
+    /// ```
+    /// use cmx_core::test_support::test_paths;
+    /// use std::path::Path;
+    ///
+    /// let expected = Path::new("/home/testuser/.config/context-mixer/sources.json");
+    /// assert_eq!(test_paths().sources_path(), expected);
+    /// ```
     pub fn sources_path(&self) -> PathBuf {
         self.config_dir.join("sources.json")
     }
 
     /// Directory where git-backed sources are cloned.
+    ///
+    /// ```
+    /// use cmx_core::test_support::test_paths;
+    /// use std::path::Path;
+    ///
+    /// let clone_of_team = test_paths().git_clones_dir().join("team");
+    /// assert_eq!(clone_of_team, Path::new("/home/testuser/.config/context-mixer/sources/team"));
+    /// ```
     pub fn git_clones_dir(&self) -> PathBuf {
         self.config_dir.join("sources")
     }
@@ -108,6 +173,20 @@ impl ConfigPaths {
     ///
     /// Sets are platform-independent — a single file per scope, unlike
     /// [`lock_path`](Self::lock_path) which carries a per-platform slug.
+    ///
+    /// ```
+    /// use cmx_core::test_support::test_paths;
+    /// use cmx_core::types::InstallScope;
+    /// use std::path::Path;
+    ///
+    /// let paths = test_paths();
+    /// assert_eq!(
+    ///     paths.sets_path(InstallScope::Global),
+    ///     Path::new("/home/testuser/.config/context-mixer/sets.json"),
+    /// );
+    /// // The one of a project is relative to the folder of the project.
+    /// assert_eq!(paths.sets_path(InstallScope::Local), Path::new(".context-mixer/sets.json"));
+    /// ```
     pub fn sets_path(&self, scope: InstallScope) -> PathBuf {
         if scope.is_local() {
             PathBuf::from(".context-mixer").join("sets.json")
@@ -117,6 +196,14 @@ impl ConfigPaths {
     }
 
     /// Path to `config.json` (LLM gateway settings).
+    ///
+    /// ```
+    /// use cmx_core::test_support::test_paths;
+    /// use std::path::Path;
+    ///
+    /// let expected = Path::new("/home/testuser/.config/context-mixer/config.json");
+    /// assert_eq!(test_paths().config_path(), expected);
+    /// ```
     pub fn config_path(&self) -> PathBuf {
         self.config_dir.join("config.json")
     }
@@ -128,6 +215,14 @@ impl ConfigPaths {
     /// Use [`crate::config::resolve_artifact_home`] to get the effective home,
     /// which consults the config first. Note this is unrelated to
     /// [`home_dir`](Self::home_dir), which is the OS home (`$HOME`).
+    ///
+    /// ```
+    /// use cmx_core::test_support::test_paths;
+    /// use std::path::Path;
+    ///
+    /// let expected = Path::new("/home/testuser/.config/context-mixer/home");
+    /// assert_eq!(test_paths().default_artifact_home(), expected);
+    /// ```
     pub fn default_artifact_home(&self) -> PathBuf {
         self.config_dir.join("home")
     }
@@ -136,6 +231,22 @@ impl ConfigPaths {
     ///
     /// Claude uses `cmx-lock.json` for backward compatibility. All other
     /// platforms use `cmx-lock-<slug>.json`.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::{test_paths, test_paths_for};
+    /// use cmx_core::types::InstallScope;
+    /// use std::path::Path;
+    ///
+    /// assert_eq!(
+    ///     test_paths().lock_path(InstallScope::Global),
+    ///     Path::new("/home/testuser/.config/context-mixer/cmx-lock.json"),
+    /// );
+    /// assert_eq!(
+    ///     test_paths_for(Platform::Codex).lock_path(InstallScope::Local),
+    ///     Path::new(".context-mixer/cmx-lock-codex.json"),
+    /// );
+    /// ```
     pub fn lock_path(&self, scope: InstallScope) -> PathBuf {
         let file_name = if self.platform.slug().is_empty() {
             "cmx-lock.json".to_string()
@@ -194,6 +305,26 @@ impl ConfigPaths {
     /// after the artifact.
     ///
     /// Returns `None` for unsupported `(platform, kind)` combinations.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::test_paths_for;
+    /// use cmx_core::types::{ArtifactKind, InstallScope};
+    /// use std::path::PathBuf;
+    ///
+    /// let agent_path = |platform| {
+    ///     test_paths_for(platform).installed_artifact_path(
+    ///         ArtifactKind::Agent,
+    ///         "reviewer",
+    ///         InstallScope::Global,
+    ///     )
+    /// };
+    ///
+    /// let in_codex = PathBuf::from("/home/testuser/.codex/agents/reviewer.toml");
+    /// assert_eq!(agent_path(Platform::Codex), Some(in_codex));
+    /// // Pi has no agents.
+    /// assert_eq!(agent_path(Platform::Pi), None);
+    /// ```
     pub fn installed_artifact_path(
         &self,
         kind: ArtifactKind,
@@ -207,6 +338,19 @@ impl ConfigPaths {
     /// Returns `true` if an artifact of `kind` named `name` exists on disk under `scope`.
     ///
     /// Returns `false` for unsupported `(platform, kind)` combinations.
+    ///
+    /// ```
+    /// use cmx_core::test_support::{TestContext, install_skill_on_disk};
+    /// use cmx_core::types::{ArtifactKind, InstallScope};
+    ///
+    /// let t = TestContext::new();
+    /// install_skill_on_disk(&t.fs, &t.paths, "reviewer", "# Reviewer\n", InstallScope::Global);
+    ///
+    /// let is_installed =
+    ///     |scope| t.paths.is_installed(ArtifactKind::Skill, "reviewer", scope, &t.fs);
+    /// assert!(is_installed(InstallScope::Global));
+    /// assert!(!is_installed(InstallScope::Local));
+    /// ```
     pub fn is_installed(
         &self,
         kind: ArtifactKind,
@@ -220,6 +364,21 @@ impl ConfigPaths {
 
     /// Verify the active platform supports the given artifact kind, returning a
     /// user-facing error otherwise (e.g. pi has no agent concept).
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::test_paths_for;
+    /// use cmx_core::types::ArtifactKind;
+    ///
+    /// let pi = test_paths_for(Platform::Pi);
+    /// assert!(pi.ensure_supports(ArtifactKind::Skill).is_ok());
+    ///
+    /// let refused = pi.ensure_supports(ArtifactKind::Agent).unwrap_err();
+    /// assert_eq!(
+    ///     refused.to_string(),
+    ///     "The pi platform does not support agents. pi has no native agent concept.",
+    /// );
+    /// ```
     pub fn ensure_supports(&self, kind: ArtifactKind) -> Result<()> {
         if self.platform.supports(kind) {
             Ok(())
@@ -230,6 +389,21 @@ impl ConfigPaths {
 
     /// Like [`install_dir`](Self::install_dir), but returns `Err` for unsupported
     /// `(platform, kind)` combinations instead of `None`.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::test_paths_for;
+    /// use cmx_core::types::{ArtifactKind, InstallScope};
+    /// use std::path::Path;
+    ///
+    /// let pi = test_paths_for(Platform::Pi);
+    /// let skills = pi.require_install_dir(ArtifactKind::Skill, InstallScope::Global)?;
+    /// assert_eq!(skills, Path::new("/home/testuser/.agents/skills"));
+    ///
+    /// let refused = pi.require_install_dir(ArtifactKind::Agent, InstallScope::Global);
+    /// assert_eq!(refused.unwrap_err().code(), "unsupported-artifact");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn require_install_dir(&self, kind: ArtifactKind, scope: InstallScope) -> Result<PathBuf> {
         self.install_dir(kind, scope)
             .ok_or_else(|| unsupported_artifact_error(self.platform, kind))
@@ -237,6 +411,22 @@ impl ConfigPaths {
 
     /// Like [`installed_artifact_path`](Self::installed_artifact_path), but returns
     /// `Err` for unsupported `(platform, kind)` combinations instead of `None`.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::test_paths_for;
+    /// use cmx_core::types::{ArtifactKind, InstallScope};
+    /// use std::path::Path;
+    ///
+    /// let pi = test_paths_for(Platform::Pi);
+    /// let local = InstallScope::Local;
+    /// let skill = pi.require_installed_artifact_path(ArtifactKind::Skill, "reviewer", local)?;
+    /// assert_eq!(skill, Path::new(".agents/skills/reviewer"));
+    ///
+    /// let refused = pi.require_installed_artifact_path(ArtifactKind::Agent, "reviewer", local);
+    /// assert_eq!(refused.unwrap_err().code(), "unsupported-artifact");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn require_installed_artifact_path(
         &self,
         kind: ArtifactKind,

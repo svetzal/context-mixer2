@@ -12,6 +12,26 @@ use crate::gateway::filesystem::Filesystem;
 
 /// Load and parse `path` as JSON into `T`, or return `T::default()` if the file
 /// does not exist.
+///
+/// ```
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use cmx_core::json_file::load_json;
+/// use std::collections::BTreeMap;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// let path = Path::new("/notes/counts.json");
+/// let load = || load_json::<BTreeMap<String, u32>>(path, &fs);
+/// assert!(load()?.is_empty());
+///
+/// fs.add_file(path, r#"{"open": 3}"#);
+/// assert_eq!(load()?["open"], 3);
+///
+/// // A file that is broken is an error. The default would hide the loss.
+/// fs.add_file(path, r#"{"open": "#);
+/// assert_eq!(load().unwrap_err().code(), "json");
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_json<T>(path: &Path, fs: &dyn Filesystem) -> Result<T>
 where
     T: DeserializeOwned + Default,
@@ -31,6 +51,13 @@ where
 ///
 /// The temp path is `path` with `.tmp` appended to the file name, so it sits
 /// in the same directory and can be renamed atomically onto the target.
+///
+/// ```
+/// use cmx_core::json_file::tmp_path;
+/// use std::path::Path;
+///
+/// assert_eq!(tmp_path(Path::new("/notes/counts.json")), Path::new("/notes/counts.json.tmp"));
+/// ```
 pub fn tmp_path(path: &Path) -> PathBuf {
     let mut name = path.file_name().map(std::ffi::OsStr::to_os_string).unwrap_or_default();
     name.push(".tmp");
@@ -43,6 +70,23 @@ pub fn tmp_path(path: &Path) -> PathBuf {
 /// then renamed onto `path`.  This ensures that a partially-written or failed
 /// write never corrupts an existing file: the rename only happens after the
 /// write succeeds.
+///
+/// ```
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use cmx_core::json_file::save_json;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// let path = Path::new("/notes/counts.json");
+/// save_json(&[1], path, &fs)?;
+/// assert_eq!(fs.get_file_content(path).as_deref(), Some(b"[\n  1\n]".as_slice()));
+///
+/// // A save that fails half way leaves the file that was there.
+/// fs.set_fail_on_write("/notes/counts.json.tmp");
+/// assert!(save_json(&[1, 2], path, &fs).is_err());
+/// assert_eq!(fs.get_file_content(path).as_deref(), Some(b"[\n  1\n]".as_slice()));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn save_json<T>(value: &T, path: &Path, fs: &dyn Filesystem) -> Result<()>
 where
     T: Serialize,

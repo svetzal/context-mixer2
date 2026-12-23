@@ -7,17 +7,23 @@
 //!
 //! # Usage
 //!
-//! ```no_run
-//! # use cmx_core::platform_iter;
-//! # use cmx_core::types::ArtifactKind;
-//! # use cmx_core::context::AppContext;
-//! // Iterate every platform that supports `kind`:
-//! // for view in platform_iter::views_for(ctx, platform_iter::all(), kind) { ... }
-//! //
-//! // Put the active platform first, searching only a caller-supplied candidate
-//! // set (normally `config::managed_or_all_platforms`, never `Platform::ALL`
-//! // directly, so the managed-platform allowlist is always honoured):
-//! // for view in platform_iter::views_for(ctx, platform_iter::active_first_of(active, platforms), kind) { ... }
+//! ```
+//! use cmx_core::config::managed_or_all_platforms;
+//! use cmx_core::platform::Platform;
+//! use cmx_core::platform_iter::{active_first_of, views_for};
+//! use cmx_core::test_support::TestContext;
+//! use cmx_core::types::ArtifactKind;
+//!
+//! let t = TestContext::for_platform(Platform::Codex);
+//! let ctx = t.ctx();
+//!
+//! // Take the candidates from `managed_or_all_platforms`, not from `Platform::ALL`, so
+//! // that the platforms the user chose to manage are honoured.
+//! let candidates = managed_or_all_platforms(ctx.fs, ctx.paths)?;
+//! let active_first = active_first_of(ctx.paths.platform, candidates);
+//! let mut views = views_for(ctx.paths, active_first, ArtifactKind::Agent);
+//! assert_eq!(views.next().map(|view| view.platform), Some(Platform::Codex));
+//! # Ok::<(), cmx_core::error::CmxError>(())
 //! ```
 
 use std::iter;
@@ -43,6 +49,23 @@ pub struct PlatformView {
 /// The base paths (`home_dir`, `config_dir`) are cloned from `base_paths` into
 /// each view via [`ConfigPaths::with_platform`]; only the active `platform`
 /// field changes.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::platform_iter::views_for;
+/// use cmx_core::test_support::test_paths;
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// let platforms = [Platform::Claude, Platform::Pi, Platform::Codex];
+/// let lock_files: Vec<_> = views_for(&test_paths(), platforms, ArtifactKind::Agent)
+///     .map(|view| view.paths.lock_path(InstallScope::Local))
+///     .collect();
+///
+/// // Pi has no agents, so there is no view for it.
+/// assert_eq!(lock_files.len(), 2);
+/// assert!(lock_files[0].ends_with("cmx-lock.json"));
+/// assert!(lock_files[1].ends_with("cmx-lock-codex.json"));
+/// ```
 pub fn views_for(
     base_paths: &ConfigPaths,
     platforms: impl IntoIterator<Item = Platform>,
@@ -66,6 +89,18 @@ pub fn views_for(
 }
 
 /// Iterate every platform in [`Platform::ALL`] in canonical order.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::platform_iter;
+/// use cmx_core::test_support::test_paths;
+/// use cmx_core::types::ArtifactKind;
+///
+/// let paths = test_paths();
+/// let views = platform_iter::views_for(&paths, platform_iter::all(), ArtifactKind::Skill);
+/// let platforms: Vec<Platform> = views.map(|view| view.platform).collect();
+/// assert_eq!(platforms, Platform::ALL);
+/// ```
 pub fn all() -> impl Iterator<Item = Platform> {
     Platform::ALL.iter().copied()
 }
@@ -79,6 +114,19 @@ pub fn all() -> impl Iterator<Item = Platform> {
 /// `config::managed_or_all_platforms` — rather than `Platform::ALL` directly,
 /// so callers honour the managed-platform allowlist instead of silently
 /// searching every supported platform.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::platform_iter::active_first_of;
+///
+/// let managed = [Platform::Claude, Platform::Codex, Platform::Pi];
+/// let order: Vec<Platform> = active_first_of(Platform::Codex, managed).collect();
+/// assert_eq!(order, [Platform::Codex, Platform::Claude, Platform::Pi]);
+///
+/// // The active platform is there also when it is not one of the managed ones.
+/// let order: Vec<Platform> = active_first_of(Platform::Zed, [Platform::Pi]).collect();
+/// assert_eq!(order, [Platform::Zed, Platform::Pi]);
+/// ```
 pub fn active_first_of(
     active: Platform,
     platforms: impl IntoIterator<Item = Platform>,

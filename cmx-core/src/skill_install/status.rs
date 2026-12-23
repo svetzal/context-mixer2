@@ -9,6 +9,27 @@ use super::{Scope, SkillInstaller, Status, TargetStatus};
 
 impl SkillInstaller {
     /// Query the install status of this skill across relevant platforms.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &ctx)?;
+    /// installer.apply(&skill, &plan, &ctx)?;
+    ///
+    /// let claude = &installer.status(Scope::Global, &ctx)?.targets[0];
+    /// assert!(claude.installed && !claude.drifted);
+    /// assert_eq!(claude.installed_version.as_deref(), Some("1.2.0"));
+    ///
+    /// // Somebody edits the installed skill.
+    /// t.fs.add_file("/home/testuser/.claude/skills/mytool/SKILL.md", "My own words.\n");
+    /// assert!(installer.status(Scope::Global, &ctx)?.targets[0].drifted);
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn status(&self, scope: Scope, ctx: &AppContext<'_>) -> Result<Status> {
         let install_scope = scope.to_install_scope();
         let platform_targets =

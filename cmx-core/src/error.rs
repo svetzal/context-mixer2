@@ -196,6 +196,21 @@ impl CmxError {
     ///
     /// This is the token the TypeScript port mirrors and the conformance suite
     /// pins. It never changes for an existing variant.
+    ///
+    /// ```
+    /// use cmx_core::error::CmxError;
+    ///
+    /// let refused = CmxError::VersionGuard {
+    ///     tool: "mytool".to_string(),
+    /// };
+    ///
+    /// // Decide on the code. The message is for people, and its words can change.
+    /// let advice = match refused.code() {
+    ///     "version-guard" => "A newer version is installed. Use --force to replace it.",
+    ///     _ => "The install failed.",
+    /// };
+    /// assert_eq!(advice, "A newer version is installed. Use --force to replace it.");
+    /// ```
     pub fn code(&self) -> &'static str {
         match self {
             CmxError::Io { .. } => "io",

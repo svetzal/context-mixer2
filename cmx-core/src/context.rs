@@ -35,6 +35,21 @@ pub struct AppContext<'a> {
 
 impl<'a> AppContext<'a> {
     /// Return a copy of this context with `paths` replaced.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::TestContext;
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    ///
+    /// // Ask the same machine about another tool.
+    /// let codex_paths = ctx.paths.with_platform(Platform::Codex);
+    /// let codex = ctx.with_paths(&codex_paths);
+    /// assert!(codex.paths.lock_path(InstallScope::Global).ends_with("cmx-lock-codex.json"));
+    /// assert!(ctx.paths.lock_path(InstallScope::Global).ends_with("cmx-lock.json"));
+    /// ```
     pub fn with_paths<'b>(&self, paths: &'b ConfigPaths) -> AppContext<'b>
     where
         'a: 'b,
@@ -49,6 +64,19 @@ impl<'a> AppContext<'a> {
     }
 
     /// Return a copy of this context with `llm` set to `Some(llm)`.
+    ///
+    /// ```
+    /// use cmx_core::gateway::fakes::FakeLlmClient;
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let llm = FakeLlmClient::new("The new version is shorter.");
+    ///
+    /// // The other gateways stay the same.
+    /// let ctx = t.ctx().with_llm(&llm);
+    /// assert!(ctx.llm.is_some());
+    /// assert!(t.ctx().llm.is_none());
+    /// ```
     #[cfg(feature = "llm")]
     pub fn with_llm<'b>(&self, llm: &'b dyn LlmClient) -> AppContext<'b>
     where
@@ -82,6 +110,31 @@ impl LoadedState {
     ///
     /// Each lock file includes what the platforms sharing the active platform's
     /// skills directory record (see [`sharing::load_group_lock`]).
+    ///
+    /// ```
+    /// use cmx_core::context::LoadedState;
+    /// use cmx_core::test_support::{
+    ///     TestContext, sample_lock_entry, save_lock_with_entry, setup_source,
+    /// };
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// setup_source(&t.fs, &t.paths, "guidelines", "/repos/guidelines");
+    /// save_lock_with_entry(
+    ///     &t.fs,
+    ///     &t.paths,
+    ///     "my-agent",
+    ///     sample_lock_entry(),
+    ///     InstallScope::Global,
+    /// );
+    ///
+    /// let state = LoadedState::load(&t.ctx())?;
+    /// assert!(state.sources.get_source("guidelines").is_ok());
+    /// assert!(state.locks[&InstallScope::Global].packages.contains_key("my-agent"));
+    /// // A file that is not there gives an empty document.
+    /// assert!(state.locks[&InstallScope::Local].packages.is_empty());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn load(ctx: &AppContext<'_>) -> Result<Self> {
         let sources = config::load_sources(ctx.fs, ctx.paths)?;
         let mut locks = BTreeMap::new();
@@ -92,11 +145,42 @@ impl LoadedState {
     }
 
     /// Return a reference to the lock file for the given scope.
+    ///
+    /// ```
+    /// use cmx_core::context::LoadedState;
+    /// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// save_lock_with_entry(&t.fs, &t.paths, "my-agent", sample_lock_entry(), InstallScope::Local);
+    ///
+    /// let state = LoadedState::load(&t.ctx())?;
+    /// assert!(state.lock(InstallScope::Local).packages.contains_key("my-agent"));
+    /// assert!(!state.lock(InstallScope::Global).packages.contains_key("my-agent"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn lock(&self, scope: InstallScope) -> &LockFile {
         &self.locks[&scope]
     }
 
     /// Iterate over all scopes and their lock files (global first, then local).
+    ///
+    /// ```
+    /// use cmx_core::context::LoadedState;
+    /// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// save_lock_with_entry(&t.fs, &t.paths, "my-agent", sample_lock_entry(), InstallScope::Local);
+    ///
+    /// let state = LoadedState::load(&t.ctx())?;
+    /// let rows: Vec<String> = state
+    ///     .scopes()
+    ///     .map(|(scope, lock)| format!("{}: {}", scope.label(), lock.packages.len()))
+    ///     .collect();
+    /// assert_eq!(rows, ["global: 0", "local: 1"]);
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn scopes(&self) -> impl Iterator<Item = (InstallScope, &LockFile)> {
         self.locks.iter().map(|(s, l)| (*s, l))
     }

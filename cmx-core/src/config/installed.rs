@@ -15,6 +15,21 @@ use crate::types::{ArtifactKind, InstallScope, InstalledArtifact, LockFile};
 /// when it equals `name`). `home_dir` expands a leading `~` in directory rules.
 ///
 /// [`CmxConfig::external`]: crate::types::CmxConfig::external
+///
+/// ```
+/// use cmx_core::config::matches_external;
+/// use std::path::Path;
+///
+/// let home = Path::new("/home/alice");
+/// let external = ["~/.hermes/skills".to_string(), "reviewer".to_string()];
+/// let is_external = |name, at| matches_external(&external, name, Path::new(at), home);
+///
+/// // A rule with a path is about everything in that directory.
+/// assert!(is_external("planner", "/home/alice/.hermes/skills/planner"));
+/// // A rule without one is about that name, wherever it is.
+/// assert!(is_external("reviewer", "/home/alice/.claude/skills/reviewer"));
+/// assert!(!is_external("planner", "/home/alice/.claude/skills/planner"));
+/// ```
 pub fn matches_external(
     external: &[String],
     name: &str,
@@ -35,6 +50,23 @@ pub fn matches_external(
 ///
 /// Returns an empty list if the platform has no install directory for this kind
 /// or the directory does not exist yet.
+///
+/// ```
+/// use cmx_core::config::installed_names;
+/// use cmx_core::test_support::{TestContext, install_skill_on_disk};
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// let t = TestContext::new();
+/// let global = InstallScope::Global;
+/// install_skill_on_disk(&t.fs, &t.paths, "reviewer", "# Reviewer\n", global);
+/// install_skill_on_disk(&t.fs, &t.paths, "planner", "# Planner\n", global);
+///
+/// // These are the directories that are there, tracked or not.
+/// let names = installed_names(ArtifactKind::Skill, global, &t.fs, &t.paths)?;
+/// assert_eq!(names, ["planner", "reviewer"]);
+/// assert!(installed_names(ArtifactKind::Agent, global, &t.fs, &t.paths)?.is_empty());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn installed_names(
     kind: ArtifactKind,
     scope: InstallScope,
@@ -66,6 +98,27 @@ pub fn installed_names(
 
 /// Pair each installed artifact name (from [`installed_names`]) with its matching
 /// entry in `lock`, if any, as an [`InstalledArtifact`].
+///
+/// ```
+/// use cmx_core::config::installed_with_lock_data;
+/// use cmx_core::test_support::{TestContext, install_agent_on_disk, sample_lock_file};
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// let t = TestContext::new();
+/// let global = InstallScope::Global;
+/// install_agent_on_disk(&t.fs, &t.paths, "my-agent", "My agent.\n", global);
+/// install_agent_on_disk(&t.fs, &t.paths, "by-hand", "Not from cmx.\n", global);
+/// let lock = sample_lock_file(); // records `my-agent` at 1.0.0
+///
+/// let found = installed_with_lock_data(ArtifactKind::Agent, global, &lock, &t.fs, &t.paths)?;
+/// let rows: Vec<(&str, Option<&str>)> = found
+///     .iter()
+///     .map(|one| (one.name.as_str(), one.installed_version.as_deref()))
+///     .collect();
+/// // An agent that nothing recorded is in the list, without a version.
+/// assert_eq!(rows, [("by-hand", None), ("my-agent", Some("1.0.0"))]);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn installed_with_lock_data<'a>(
     kind: ArtifactKind,
     scope: InstallScope,
@@ -91,9 +144,23 @@ pub fn installed_with_lock_data<'a>(
 /// Look up a single installed artifact by name in the lock file.
 ///
 /// Returns `Some(InstalledArtifact)` if the artifact is present in `lock`,
-/// or `None` if there is no lock entry for `name`.  `kind` is used to
-/// populate the `InstalledArtifact` fields consistently with
-/// [`installed_with_lock_data`].
+/// or `None` if there is no lock entry for `name`.  The kind is not looked at:
+/// an entry of the other kind under the same name is returned too.
+///
+/// ```
+/// use cmx_core::config::installed_single_with_lock_data;
+/// use cmx_core::test_support::sample_lock_file;
+/// use cmx_core::types::ArtifactKind;
+///
+/// let lock = sample_lock_file(); // records `my-agent` at 1.0.0
+/// let version_of = |name| {
+///     installed_single_with_lock_data(name, &lock, ArtifactKind::Agent)
+///         .and_then(|found| found.installed_version)
+/// };
+///
+/// assert_eq!(version_of("my-agent").as_deref(), Some("1.0.0"));
+/// assert_eq!(version_of("by-hand"), None);
+/// ```
 pub fn installed_single_with_lock_data<'a>(
     name: &str,
     lock: &'a LockFile,
@@ -111,12 +178,46 @@ pub fn installed_single_with_lock_data<'a>(
 /// artifact paired with its optional source entries.
 pub type InstalledWithSources<'a, S> = (InstalledArtifact<'a>, Option<&'a Vec<S>>);
 
-/// Pair every installed artifact of the given `kind` and `local` scope with its
+/// Pair every installed artifact of the given `kind` and `scope` with its
 /// source entries from `source_map`, if any.
 ///
 /// Calls [`installed_with_lock_data`] internally and enriches each result with
 /// a reference to the matching `Vec<S>` in `source_map` (keyed by artifact
 /// name), returning `None` for the source slot when no entry exists.
+///
+/// ```
+/// use cmx_core::config::match_installed_to_sources;
+/// use cmx_core::test_support::{TestContext, install_agent_on_disk};
+/// use cmx_core::types::{ArtifactKind, InstallScope, LockFile};
+/// use std::collections::BTreeMap;
+///
+/// let t = TestContext::new();
+/// let global = InstallScope::Global;
+/// install_agent_on_disk(&t.fs, &t.paths, "reviewer", "Review carefully.\n", global);
+/// install_agent_on_disk(&t.fs, &t.paths, "by-hand", "Only here.\n", global);
+///
+/// // What each artifact is offered by. The values can be of any type.
+/// let offered = BTreeMap::from([("reviewer".to_string(), vec!["guidelines", "team"])]);
+/// let lock = LockFile::default();
+/// let matched = match_installed_to_sources(
+///     ArtifactKind::Agent,
+///     global,
+///     &lock,
+///     &offered,
+///     &t.fs,
+///     &t.paths,
+/// )?;
+///
+/// let rows: Vec<_> = matched.iter().map(|(one, from)| (one.name.as_str(), *from)).collect();
+/// assert_eq!(
+///     rows,
+///     [
+///         ("by-hand", None),
+///         ("reviewer", Some(&vec!["guidelines", "team"]))
+///     ]
+/// );
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn match_installed_to_sources<'a, S>(
     kind: ArtifactKind,
     scope: InstallScope,
@@ -138,6 +239,33 @@ pub fn match_installed_to_sources<'a, S>(
 /// Search for an installed artifact on disk, checking global scope first then
 /// local.  Returns the path and scope it was found in, or `None` if not found
 /// in either scope.
+///
+/// ```
+/// use cmx_core::config::find_installed_path;
+/// use cmx_core::test_support::{TestContext, install_agent_on_disk};
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+/// use std::path::PathBuf;
+///
+/// let t = TestContext::new();
+/// let find = || find_installed_path("reviewer", ArtifactKind::Agent, &t.fs, &t.paths);
+/// assert_eq!(find(), None);
+///
+/// install_agent_on_disk(
+///     &t.fs,
+///     &t.paths,
+///     "reviewer",
+///     "For this project.\n",
+///     InstallScope::Local,
+/// );
+/// assert_eq!(
+///     find(),
+///     Some((PathBuf::from(".claude/agents/reviewer.md"), InstallScope::Local))
+/// );
+///
+/// // With a copy in both scopes, the one of the user is found.
+/// install_agent_on_disk(&t.fs, &t.paths, "reviewer", "For me.\n", InstallScope::Global);
+/// assert_eq!(find().map(|(_, scope)| scope), Some(InstallScope::Global));
+/// ```
 pub fn find_installed_path(
     name: &str,
     kind: ArtifactKind,

@@ -20,24 +20,85 @@ use crate::types::{InstallScope, LockEntry, LockFile};
 
 /// Load a `LockFile` from an explicit path via the given filesystem.
 /// Returns a default (empty) lock file if the path does not exist.
+///
+/// ```
+/// use cmx_core::lockfile::load_from;
+/// use cmx_core::test_support::TestContext;
+/// use std::path::Path;
+///
+/// // Read the lock file of a project other than the current one.
+/// let t = TestContext::new();
+/// let path = Path::new("/work/website/.context-mixer/cmx-lock.json");
+/// assert!(load_from(path, &t.fs)?.packages.is_empty());
+///
+/// t.fs.add_file(path, "not JSON");
+/// assert_eq!(load_from(path, &t.fs).err().map(|error| error.code()), Some("json"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_from(path: &Path, fs: &dyn Filesystem) -> Result<LockFile> {
     crate::json_file::load_json(path, fs)
 }
 
 /// Save a `LockFile` to an explicit path via the given filesystem,
 /// creating parent directories as needed.
+///
+/// ```
+/// use cmx_core::lockfile::{load_from, save_to};
+/// use cmx_core::test_support::{TestContext, sample_lock_file};
+/// use std::path::Path;
+///
+/// let t = TestContext::new();
+/// let path = Path::new("/work/website/.context-mixer/cmx-lock.json");
+/// save_to(&sample_lock_file(), path, &t.fs)?;
+///
+/// assert!(load_from(path, &t.fs)?.packages.contains_key("my-agent"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn save_to(lock: &LockFile, path: &Path, fs: &dyn Filesystem) -> Result<()> {
     crate::json_file::save_json(lock, path, fs)
 }
 
 /// Load the lock file for `scope` at its default location under `paths`.
 /// Returns a default (empty) lock file if it does not exist.
+///
+/// ```
+/// use cmx_core::lockfile;
+/// use cmx_core::platform::Platform;
+/// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
+/// use cmx_core::types::InstallScope;
+///
+/// let t = TestContext::new();
+/// let global = InstallScope::Global;
+/// save_lock_with_entry(&t.fs, &t.paths, "my-agent", sample_lock_entry(), global);
+///
+/// let lock = lockfile::load(global, &t.fs, &t.paths)?;
+/// assert_eq!(lock.packages["my-agent"].version.as_deref(), Some("1.0.0"));
+///
+/// // Each platform has its own lock file, so the one of Codex is still empty.
+/// let codex = t.paths.with_platform(Platform::Codex);
+/// assert!(lockfile::load(global, &t.fs, &codex)?.packages.is_empty());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load(scope: InstallScope, fs: &dyn Filesystem, paths: &ConfigPaths) -> Result<LockFile> {
     let path = paths.lock_path(scope);
     load_from(&path, fs)
 }
 
 /// Save the lock file for `scope` to its default location under `paths`.
+///
+/// ```
+/// use cmx_core::lockfile;
+/// use cmx_core::test_support::{TestContext, sample_lock_file};
+/// use cmx_core::types::InstallScope;
+/// use std::path::Path;
+///
+/// let t = TestContext::new();
+/// lockfile::save(&sample_lock_file(), InstallScope::Global, &t.fs, &t.paths)?;
+///
+/// let path = Path::new("/home/testuser/.config/context-mixer/cmx-lock.json");
+/// assert!(t.fs.file_exists(path));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn save(
     lock: &LockFile,
     scope: InstallScope,
@@ -53,6 +114,23 @@ pub fn save(
 /// The lock file is loaded from the appropriate scope, `f` is called with
 /// a mutable reference to the in-memory lock, and the result is written
 /// back to disk.  Returns whatever `f` returns.
+///
+/// ```
+/// use cmx_core::lockfile;
+/// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
+/// use cmx_core::types::InstallScope;
+///
+/// let t = TestContext::new();
+/// let global = InstallScope::Global;
+/// save_lock_with_entry(&t.fs, &t.paths, "my-agent", sample_lock_entry(), global);
+///
+/// let was_there = lockfile::mutate(global, &t.fs, &t.paths, |lock| {
+///     lock.packages.remove("my-agent").is_some()
+/// })?;
+/// assert!(was_there);
+/// assert!(lockfile::load(global, &t.fs, &t.paths)?.packages.is_empty());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn mutate<F, T>(
     scope: InstallScope,
     fs: &dyn Filesystem,
@@ -71,6 +149,20 @@ where
 /// Load both the global and local lock files in one call.
 ///
 /// Returns a `BTreeMap` keyed by `InstallScope`.
+///
+/// ```
+/// use cmx_core::lockfile;
+/// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
+/// use cmx_core::types::InstallScope;
+///
+/// let t = TestContext::new();
+/// save_lock_with_entry(&t.fs, &t.paths, "my-agent", sample_lock_entry(), InstallScope::Local);
+///
+/// let locks = lockfile::load_both(&t.fs, &t.paths)?;
+/// assert!(locks[&InstallScope::Global].packages.is_empty());
+/// assert!(locks[&InstallScope::Local].packages.contains_key("my-agent"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_both(
     fs: &dyn Filesystem,
     paths: &ConfigPaths,
@@ -84,6 +176,22 @@ pub fn load_both(
 
 /// Search both scopes (global first, then local) for a lock entry by name.
 /// Returns the entry and the scope it was found in, or `None` if not found.
+///
+/// ```
+/// use cmx_core::lockfile::find_entry;
+/// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
+/// use cmx_core::types::InstallScope;
+///
+/// let t = TestContext::new();
+/// save_lock_with_entry(&t.fs, &t.paths, "my-agent", sample_lock_entry(), InstallScope::Local);
+///
+/// let (entry, scope) = find_entry("my-agent", &t.fs, &t.paths)?.expect("it was saved above");
+/// assert_eq!(entry.source.repo, "guidelines");
+/// assert_eq!(scope, InstallScope::Local);
+///
+/// assert!(find_entry("unknown", &t.fs, &t.paths)?.is_none());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn find_entry(
     name: &str,
     fs: &dyn Filesystem,
@@ -119,6 +227,24 @@ impl<'a> LockRollback<'a> {
     ///
     /// A lock file that exists but cannot be read is left out: nothing can
     /// change it either, because [`mutate`] reads it first.
+    ///
+    /// ```
+    /// use cmx_core::lockfile::{self, LockRollback};
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::{TestContext, sample_lock_file};
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// let global = InstallScope::Global;
+    ///
+    /// let rollback = LockRollback::capture(global, [Platform::Claude], &t.fs, &t.paths);
+    /// lockfile::save(&sample_lock_file(), global, &t.fs, &t.paths)?;
+    ///
+    /// // A later step fails and its `?` leaves the function, which drops the guard.
+    /// drop(rollback);
+    /// assert!(!t.fs.file_exists(&t.paths.lock_path(global)));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn capture(
         scope: InstallScope,
         platforms: impl IntoIterator<Item = Platform>,
@@ -140,6 +266,24 @@ impl<'a> LockRollback<'a> {
     }
 
     /// Keep the lock files as they are now.
+    ///
+    /// ```
+    /// use cmx_core::lockfile::{self, LockRollback};
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::test_support::{TestContext, sample_lock_file};
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// let global = InstallScope::Global;
+    ///
+    /// let rollback = LockRollback::capture(global, [Platform::Claude], &t.fs, &t.paths);
+    /// lockfile::save(&sample_lock_file(), global, &t.fs, &t.paths)?;
+    ///
+    /// // Every step is done.
+    /// rollback.keep();
+    /// assert!(lockfile::load(global, &t.fs, &t.paths)?.packages.contains_key("my-agent"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn keep(mut self) {
         self.before.clear();
     }

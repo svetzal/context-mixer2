@@ -21,6 +21,24 @@ pub struct ToolIdentity {
 
 impl ToolIdentity {
     /// Construct a tool identity from a name and version string.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// installer.apply(&skill, &plan, &t.ctx())?;
+    ///
+    /// // The version is said here only, and is written into the installed file.
+    /// let installed = Path::new("/home/testuser/.claude/skills/mytool/SKILL.md");
+    /// assert!(t.fs.read_to_string(installed)?.contains("version: \"1.2.0\""));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -38,6 +56,26 @@ pub struct BundledSkill {
 impl BundledSkill {
     /// Construct from a list of files (e.g. assembled by the embedding tool from
     /// `include_str!` or `include_bytes!` calls).
+    ///
+    /// ```
+    /// use cmx_core::skill_fs::SkillFile;
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// // In your own tool, use `include_str!` for the contents.
+    /// let skill = BundledSkill::from_files(vec![
+    ///     SkillFile::text("SKILL.md", "---\nname: mytool\n---\n# How to use mytool\n"),
+    ///     SkillFile::text("references/workflows.md", "# Workflows\n"),
+    /// ]);
+    ///
+    /// let t = TestContext::new();
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// let second = &plan.targets[0].files[1].dest_path;
+    /// assert!(second.ends_with(Path::new("skills/mytool/references/workflows.md")));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn from_files(files: Vec<SkillFile>) -> Self {
         Self { files }
     }
@@ -46,6 +84,16 @@ impl BundledSkill {
     ///
     /// Builds a bundle containing exactly one file at path `SKILL.md` with the
     /// given content. Use `from_files` when the skill includes additional files.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::BundledSkill;
+    /// use std::path::Path;
+    ///
+    /// // In your own tool: `BundledSkill::single_md(include_str!("../skill/SKILL.md"))`.
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// assert_eq!(skill.files.len(), 1);
+    /// assert_eq!(skill.files[0].rel_path, Path::new("SKILL.md"));
+    /// ```
     pub fn single_md(content: &str) -> Self {
         Self {
             files: vec![SkillFile {
@@ -57,6 +105,19 @@ impl BundledSkill {
 
     /// Returns `true` when the bundle contains a `SKILL.md` at the root level
     /// (i.e. `rel_path == "SKILL.md"`).
+    ///
+    /// ```
+    /// use cmx_core::skill_fs::SkillFile;
+    /// use cmx_core::skill_install::BundledSkill;
+    ///
+    /// // The path of a file starts at the directory of the skill, not above it.
+    /// let skill =
+    ///     BundledSkill::from_files(vec![SkillFile::text("mytool/SKILL.md", "# mytool\n")]);
+    /// assert!(!skill.has_skill_md());
+    ///
+    /// let skill = BundledSkill::from_files(vec![SkillFile::text("SKILL.md", "# mytool\n")]);
+    /// assert!(skill.has_skill_md());
+    /// ```
     pub fn has_skill_md(&self) -> bool {
         self.files.iter().any(|f| f.rel_path.as_os_str() == "SKILL.md")
     }
@@ -74,6 +135,19 @@ pub enum Scope {
 
 impl Scope {
     /// Convert to the crate-wide [`InstallScope`] used by path resolution and lock files.
+    ///
+    /// ```
+    /// use cmx_core::lockfile;
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// // The installers take a `Scope`. The other modules take an `InstallScope`.
+    /// let t = TestContext::new();
+    /// let lock = lockfile::load(Scope::Local.to_install_scope(), &t.fs, &t.paths)?;
+    /// assert!(lock.packages.is_empty());
+    /// assert_eq!(Scope::Local.to_install_scope().label(), "local");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn to_install_scope(self) -> InstallScope {
         match self {
             Scope::Global => InstallScope::Global,
@@ -129,11 +203,43 @@ pub enum TargetAction {
 
 impl TargetAction {
     /// Whether this action will write files to disk.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::TargetAction;
+    ///
+    /// assert!(TargetAction::Install.will_write());
+    /// assert!(
+    ///     TargetAction::Downgrade {
+    ///         from: "2.0.0".to_string()
+    ///     }
+    ///     .will_write()
+    /// );
+    ///
+    /// // Edits of the user are kept, so nothing is written.
+    /// assert!(
+    ///     !TargetAction::DriftedSkip {
+    ///         installed: "1.0.0".to_string()
+    ///     }
+    ///     .will_write()
+    /// );
+    /// ```
     pub fn will_write(&self) -> bool {
         matches!(self, Self::Install | Self::Update { .. } | Self::Downgrade { .. })
     }
 
     /// Whether this action blocks the install from proceeding.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::TargetAction;
+    ///
+    /// let refused = TargetAction::RefuseNewer {
+    ///     installed: "2.0.0".to_string(),
+    /// };
+    /// assert!(refused.is_blocked());
+    ///
+    /// // A target with nothing to do does not stop the others.
+    /// assert!(!TargetAction::Skip.is_blocked());
+    /// ```
     pub fn is_blocked(&self) -> bool {
         matches!(self, Self::RefuseNewer { .. })
     }
@@ -189,17 +295,80 @@ pub struct InstallPlan {
 
 impl InstallPlan {
     /// Returns `true` if any target action is blocked (e.g. `RefuseNewer`).
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::{TestContext, install_skill_on_disk, versioned_skill_content};
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// let newer = versioned_skill_content("How to use mytool", "2.0.0");
+    /// install_skill_on_disk(&t.fs, &t.paths, "mytool", &newer, InstallScope::Global);
+    ///
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    ///
+    /// // Ask before `apply`, which refuses a blocked plan.
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// assert!(plan.is_blocked());
+    ///
+    /// let force = true;
+    /// assert!(!installer.plan(&skill, Scope::Global, force, &t.ctx())?.is_blocked());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn is_blocked(&self) -> bool {
         self.targets.iter().any(|t| t.action.is_blocked())
     }
 
     /// The number of targets that will write files to disk.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &ctx)?;
+    /// assert_eq!(plan.write_count(), 1);
+    /// installer.apply(&skill, &plan, &ctx)?;
+    ///
+    /// // Zero means that you can say "up to date" and stop.
+    /// assert_eq!(installer.plan(&skill, Scope::Global, false, &ctx)?.write_count(), 0);
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn write_count(&self) -> usize {
         self.targets.iter().filter(|t| t.action.will_write()).count()
     }
 
     /// One target for each copy on disk. Platforms that share a directory have
     /// one plan each but read one copy; use this to show or count copies.
+    ///
+    /// ```
+    /// use cmx_core::config::save_config;
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use cmx_core::types::CmxConfig;
+    ///
+    /// let t = TestContext::new();
+    /// let config = CmxConfig {
+    ///     platforms: vec![Platform::Claude, Platform::Codex, Platform::Pi],
+    ///     ..CmxConfig::default()
+    /// };
+    /// save_config(&config, &t.fs, &t.paths)?;
+    ///
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    ///
+    /// // Codex and Pi read one directory.
+    /// assert_eq!(plan.targets.len(), 3);
+    /// assert_eq!(plan.copies().len(), 2);
+    /// assert_eq!(plan.copies()[1].named_platforms, [Platform::Codex, Platform::Pi]);
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn copies(&self) -> Vec<&TargetPlan> {
         one_per_copy(&self.targets, |target| (&target.dest_dir, &target.action))
     }
@@ -253,16 +422,85 @@ pub struct Report {
 
 impl Report {
     /// Targets where files were written to disk (Install / Update / Downgrade).
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &ctx)?;
+    /// let report = installer.apply(&skill, &plan, &ctx)?;
+    ///
+    /// let lines: Vec<String> = report
+    ///     .applied()
+    ///     .map(|done| format!("{}: {} file(s)", done.platform, done.files_written))
+    ///     .collect();
+    /// assert_eq!(lines, ["claude: 1 file(s)"]);
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn applied(&self) -> impl Iterator<Item = &TargetOutcome> {
         self.targets.iter().filter(|o| o.action.will_write())
     }
 
     /// Targets where no files were written (`Skip` / `DriftedSkip` / `RefuseNewer`).
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{
+    ///     BundledSkill, Scope, SkillInstaller, TargetAction, ToolIdentity,
+    /// };
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let install =
+    ///     || installer.apply(&skill, &installer.plan(&skill, Scope::Global, false, &ctx)?, &ctx);
+    /// assert_eq!(install()?.skipped().count(), 0);
+    ///
+    /// // Tell a user who edited the skill that a new install kept those edits.
+    /// t.fs.add_file("/home/testuser/.claude/skills/mytool/SKILL.md", "My own words.\n");
+    /// let report = install()?;
+    /// let kept = report.skipped().next().expect("the edited copy was not written");
+    /// assert!(matches!(kept.action, TargetAction::DriftedSkip { .. }));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn skipped(&self) -> impl Iterator<Item = &TargetOutcome> {
         self.targets.iter().filter(|o| !o.action.will_write())
     }
 
     /// One outcome for each copy on disk (see [`InstallPlan::copies`]).
+    ///
+    /// ```
+    /// use cmx_core::config::save_config;
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use cmx_core::types::CmxConfig;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let config = CmxConfig {
+    ///     platforms: vec![Platform::Codex, Platform::Pi],
+    ///     ..CmxConfig::default()
+    /// };
+    /// save_config(&config, &t.fs, &t.paths)?;
+    ///
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &ctx)?;
+    /// let report = installer.apply(&skill, &plan, &ctx)?;
+    ///
+    /// // Both platforms have an outcome, and there is one copy on disk.
+    /// assert_eq!(report.targets.len(), 2);
+    /// assert_eq!(report.copies().len(), 1);
+    /// assert_eq!(report.copies()[0].dest_dir, Path::new("/home/testuser/.agents/skills/mytool"));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn copies(&self) -> Vec<&TargetOutcome> {
         one_per_copy(&self.targets, |target| (&target.dest_dir, &target.action))
     }

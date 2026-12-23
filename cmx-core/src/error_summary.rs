@@ -9,6 +9,17 @@ pub(crate) const WRAPPER_PREFIXES: &[&str] = &["LLM analysis failed:", "LLM gate
 
 /// Reduce a nested gateway/provider error chain to a short, one-line phrase
 /// suitable for CLI degradation notes.
+///
+/// ```
+/// use cmx_core::error_summary::summarize_gateway_error;
+///
+/// let cause =
+///     anyhow::anyhow!("OpenAI API error: 401 Unauthorized - {{\"error\": \"bad key\"}}");
+/// let error = cause.context("LLM analysis failed");
+///
+/// // The wrapping and the JSON of the provider are left out.
+/// assert_eq!(summarize_gateway_error(&error), "OpenAI API error: 401 Unauthorized");
+/// ```
 pub fn summarize_gateway_error(error: &Error) -> String {
     let flattened = collapse_whitespace(&format!("{error:#}"));
     let without_wrappers = strip_wrappers(&flattened);
@@ -72,6 +83,16 @@ pub(crate) fn looks_like_ollama_unreachable(text: &str) -> bool {
 ///
 /// Text at or under the limit is returned unchanged (`MAX_LEN` chars →
 /// unchanged); anything longer is cut to `MAX_LEN` chars with `…` appended.
+///
+/// ```
+/// use cmx_core::error_summary::truncate_summary;
+///
+/// assert_eq!(truncate_summary("connection refused"), "connection refused");
+///
+/// let long = truncate_summary(&"very ".repeat(100));
+/// assert!(long.ends_with('…'));
+/// assert_eq!(long.chars().count(), 121);
+/// ```
 pub fn truncate_summary(text: &str) -> String {
     truncate(text)
 }

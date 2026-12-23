@@ -26,6 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   make a folder where a file is, and to remove or canonicalize what is not there. A test
   that relied on one of these must first make the folder with `add_dir`.
 
+### Documentation
+
+- Rust: every public function and method has an example. The examples run in memory, except
+  those that need the real environment, which are only compiled.
+- Rust: corrected what the documentation says about `InstalledArtifact::installed_version`
+  (the version in the lock entry, not one read from the file), the ignored kind of
+  `installed_single_with_lock_data`, `gateway::fakes` and `LlmClient` (available without a
+  feature), and the platforms without agents (Devin is one).
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

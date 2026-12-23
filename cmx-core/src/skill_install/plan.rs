@@ -30,6 +30,28 @@ impl SkillInstaller {
     /// Compute a dry-run install plan without writing anything.
     ///
     /// Fails if the bundle does not contain a `SKILL.md`.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    ///
+    /// // Show it to the user, for a `--dry-run` or before a question.
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// assert!(
+    ///     plan.to_string()
+    ///         .contains("claude → /home/testuser/.claude/skills/mytool (install)")
+    /// );
+    /// assert!(t.fs.snapshot_files().is_empty());
+    ///
+    /// let empty = BundledSkill::from_files(Vec::new());
+    /// let refused = installer.plan(&empty, Scope::Global, false, &t.ctx());
+    /// assert_eq!(refused.unwrap_err().code(), "missing-skill-md");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn plan(
         &self,
         skill: &BundledSkill,
@@ -42,6 +64,24 @@ impl SkillInstaller {
 
     /// Compute a dry-run plan for one platform, or use the configured targets
     /// when `platform` is `None`.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    ///
+    /// // For a `--platform cursor` of your own tool.
+    /// let cursor = Some(Platform::Cursor);
+    /// let plan = installer.plan_for_platform(&skill, Scope::Local, false, cursor, &t.ctx())?;
+    /// assert_eq!(plan.targets.len(), 1);
+    /// assert_eq!(plan.targets[0].dest_dir, Path::new(".cursor/skills/mytool"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn plan_for_platform(
         &self,
         skill: &BundledSkill,

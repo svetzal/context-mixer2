@@ -59,6 +59,31 @@ struct Swapped {
 
 impl<'a> Replacements<'a> {
     /// An empty set.
+    ///
+    /// ```
+    /// use cmx_core::error::Result;
+    /// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+    /// use cmx_core::replace::{Existing, Replacements};
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// let agent = Path::new("/agents/reviewer.md");
+    /// fs.add_file(agent, "the old copy");
+    ///
+    /// let install = || -> Result<()> {
+    ///     let mut copies = Replacements::new(&fs);
+    ///     copies
+    ///         .replace(agent, Existing::Discard, |staging| fs.write(staging, "the new copy"))?;
+    ///     fs.write(Path::new("/no-such-folder/lock.json"), "{}")?; // fails
+    ///     copies.commit();
+    ///     Ok(())
+    /// };
+    ///
+    /// // The set was dropped without `commit`, so the old copy is back.
+    /// assert!(install().is_err());
+    /// assert_eq!(fs.read_to_string(agent)?, "the old copy");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn new(fs: &'a dyn Filesystem) -> Self {
         Self {
             fs,
@@ -72,6 +97,35 @@ impl<'a> Replacements<'a> {
     ///
     /// Platforms can share an install directory, also through a symlink. A path
     /// this set has already replaced is left as it is.
+    ///
+    /// ```
+    /// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+    /// use cmx_core::replace::{Existing, Replacements};
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// let skill = Path::new("/skills/reviewer");
+    /// fs.add_file("/skills/reviewer/SKILL.md", "old");
+    /// fs.add_file("/skills/reviewer/my-notes.md", "mine");
+    ///
+    /// // `Keep` leaves the files that the new copy does not have.
+    /// let mut copies = Replacements::new(&fs);
+    /// copies
+    ///     .replace(skill, Existing::Keep, |staging| fs.write(&staging.join("SKILL.md"), "new"))?;
+    /// copies.commit();
+    /// assert_eq!(fs.read_to_string(&skill.join("SKILL.md"))?, "new");
+    /// assert_eq!(fs.read_to_string(&skill.join("my-notes.md"))?, "mine");
+    ///
+    /// // `Discard` does not. The closure has to make the directory itself.
+    /// let mut copies = Replacements::new(&fs);
+    /// copies.replace(skill, Existing::Discard, |staging| {
+    ///     fs.create_dir_all(staging)?;
+    ///     fs.write(&staging.join("SKILL.md"), "newest")
+    /// })?;
+    /// copies.commit();
+    /// assert!(!fs.exists(&skill.join("my-notes.md")));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn replace<E: From<CmxError>>(
         &mut self,
         live: &Path,
@@ -112,6 +166,26 @@ impl<'a> Replacements<'a> {
     /// The new copies are complete at this point, so a previous copy that
     /// cannot be deleted is not an error. It stays hidden until the next
     /// replacement of the same path deletes it.
+    ///
+    /// ```
+    /// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+    /// use cmx_core::replace::{Existing, Replacements};
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// let agent = Path::new("/agents/reviewer.md");
+    /// fs.add_file(agent, "old");
+    ///
+    /// let mut copies = Replacements::new(&fs);
+    /// copies.replace(agent, Existing::Discard, |staging| fs.write(staging, "new"))?;
+    /// // Until now the old copy waits in a hidden file beside the new one.
+    /// assert_eq!(fs.read_dir(Path::new("/agents"))?.len(), 2);
+    ///
+    /// copies.commit();
+    /// assert_eq!(fs.read_dir(Path::new("/agents"))?.len(), 1);
+    /// assert_eq!(fs.read_to_string(agent)?, "new");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn commit(mut self) {
         for copy in std::mem::take(&mut self.swapped) {
             if copy.had_previous {
@@ -139,6 +213,23 @@ impl Drop for Replacements<'_> {
 
 /// Clear what an interrupted replacement of `live` left beside it. A previous
 /// copy that was aside when `live` itself was missing is put back first.
+///
+/// ```
+/// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+/// use cmx_core::replace::settle_leftovers;
+/// use std::path::Path;
+///
+/// // A crash came after the old copy was set aside and before the new one was in.
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/agents/.reviewer.md.cmx-old", "the old copy");
+/// fs.add_file("/agents/.reviewer.md.cmx-new", "the new copy");
+///
+/// let agent = Path::new("/agents/reviewer.md");
+/// settle_leftovers(agent, &fs)?;
+/// assert_eq!(fs.read_to_string(agent)?, "the old copy");
+/// assert_eq!(fs.read_dir(Path::new("/agents"))?.len(), 1);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn settle_leftovers(live: &Path, fs: &dyn Filesystem) -> Result<()> {
     remove(&staging_path(live), fs)?;
     let backup = backup_path(live);
@@ -150,6 +241,21 @@ pub fn settle_leftovers(live: &Path, fs: &dyn Filesystem) -> Result<()> {
 
 /// Delete what an interrupted replacement of `live` left beside it, without
 /// putting anything back. For use when `live` itself is being removed.
+///
+/// ```
+/// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+/// use cmx_core::replace::discard_leftovers;
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/agents/.reviewer.md.cmx-old", "the old copy");
+///
+/// // The user removes the agent, so the next install must not bring this back.
+/// let agent = Path::new("/agents/reviewer.md");
+/// discard_leftovers(agent, &fs)?;
+/// assert!(fs.read_dir(Path::new("/agents"))?.is_empty());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn discard_leftovers(live: &Path, fs: &dyn Filesystem) -> Result<()> {
     remove(&staging_path(live), fs)?;
     remove(&backup_path(live), fs)

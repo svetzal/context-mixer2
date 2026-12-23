@@ -49,6 +49,20 @@ impl SkillFile {
 /// `checksum_dir` uses — so an in-memory bundle checksum matches the on-disk
 /// checksum after [`write_skill_files`], including at the `.`-vs-`/` boundary
 /// (SPEC §5.1 / §11.4).
+///
+/// ```
+/// use cmx_core::skill_fs::{SkillFile, canonical_files};
+///
+/// let bundled = [
+///     SkillFile::text("scripts/run.py", "print('ok')\n"),
+///     SkillFile::text(".DS_Store", ""),
+///     SkillFile::text("SKILL.md", "# Reviewer\n"),
+/// ];
+///
+/// let paths: Vec<_> =
+///     canonical_files(&bundled).iter().map(|file| file.rel_path.display()).collect();
+/// assert_eq!(format!("{paths:?}"), r#"["SKILL.md", "scripts/run.py"]"#);
+/// ```
 pub fn canonical_files(files: &[SkillFile]) -> Vec<&SkillFile> {
     let mut out: Vec<&SkillFile> = files
         .iter()
@@ -69,6 +83,25 @@ pub fn canonical_files(files: &[SkillFile]) -> Vec<&SkillFile> {
 ///
 /// The result matches what `checksum_dir` would produce after [`write_skill_files`]
 /// writes the same files to disk.
+///
+/// ```
+/// use cmx_core::checksum::checksum_dir;
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use cmx_core::skill_fs::{SkillFile, checksum_bundled};
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// fs.add_file("/skills/reviewer/SKILL.md", "# Reviewer\n");
+/// fs.add_file("/skills/reviewer/notes.md", "Tests first.\n");
+///
+/// // Is the installed copy the one in this program? The order of the files is free.
+/// let bundled = [
+///     SkillFile::text("notes.md", "Tests first.\n"),
+///     SkillFile::text("SKILL.md", "# Reviewer\n"),
+/// ];
+/// assert_eq!(checksum_bundled(&bundled), checksum_dir(Path::new("/skills/reviewer"), &fs)?);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn checksum_bundled(files: &[SkillFile]) -> String {
     let canonical = canonical_files(files);
     checksum_in_memory(canonical.iter().map(|f| (f.rel_path.as_path(), f.bytes.as_slice())))
@@ -80,6 +113,23 @@ pub fn checksum_bundled(files: &[SkillFile]) -> String {
 /// All files (including dotfiles and transient) are written — this mirrors what
 /// a normal directory copy does. [`canonical_files`] and [`checksum_bundled`]
 /// then exclude them from checksums, keeping parity with `checksum_dir`.
+///
+/// ```
+/// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+/// use cmx_core::skill_fs::{SkillFile, write_skill_files};
+/// use std::path::Path;
+///
+/// let fs = FakeFilesystem::new();
+/// let bundled = [
+///     SkillFile::text("SKILL.md", "# Reviewer\n"),
+///     SkillFile::text("scripts/run.py", "print('ok')\n"),
+/// ];
+///
+/// write_skill_files(Path::new("/skills/reviewer"), &bundled, &fs)?;
+/// let script = fs.read_to_string(Path::new("/skills/reviewer/scripts/run.py"))?;
+/// assert_eq!(script, "print('ok')\n");
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn write_skill_files(dest_dir: &Path, files: &[SkillFile], fs: &dyn Filesystem) -> Result<()> {
     fs.create_dir_all(dest_dir)?;
     for file in files {

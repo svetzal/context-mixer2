@@ -57,6 +57,18 @@ pub struct FrontmatterSpans<'a> {
 /// project. Both the surgical version reconciler (the private `set_metadata_version`) and
 /// the scan-side splitter (`cmx::scan::frontmatter::split_frontmatter_and_body`)
 /// delegate here so that the fence rules live in exactly one place.
+///
+/// ```
+/// use cmx_core::frontmatter::split_frontmatter_spans;
+///
+/// let document = "---\nname: reviewer\n---\n# Reviewer\n";
+/// let spans = split_frontmatter_spans(document).expect("the document has both fences");
+/// assert_eq!(spans.inner, "name: reviewer\n");
+/// assert_eq!(spans.closing_and_body, "---\n# Reviewer\n");
+///
+/// // Without the second fence there is no frontmatter.
+/// assert!(split_frontmatter_spans("---\nname: reviewer\n").is_none());
+/// ```
 pub fn split_frontmatter_spans(content: &str) -> Option<FrontmatterSpans<'_>> {
     let (open, after_open) = if let Some(rest) = content.strip_prefix("---\n") {
         ("---\n", rest)
@@ -95,6 +107,23 @@ pub fn split_frontmatter_spans(content: &str) -> Option<FrontmatterSpans<'_>> {
 ///
 /// A `SKILL.md` without a leading `---` frontmatter fence is left untouched (there
 /// is nothing to reconcile into).
+///
+/// ```
+/// use cmx_core::frontmatter::reconcile_skill_version;
+/// use cmx_core::skill_fs::SkillFile;
+///
+/// let bundled = [
+///     SkillFile::text("SKILL.md", "---\nname: mytool\n---\n# How to use mytool\n"),
+///     SkillFile::text("references/example.md", "---\nname: example\n---\n"),
+/// ];
+///
+/// let stamped = reconcile_skill_version(&bundled, "1.2.0");
+/// assert_eq!(
+///     stamped[0].bytes,
+///     b"---\nname: mytool\nmetadata:\n  version: \"1.2.0\"\n---\n# How to use mytool\n",
+/// );
+/// assert_eq!(stamped[1].bytes, bundled[1].bytes);
+/// ```
 pub fn reconcile_skill_version(files: &[SkillFile], version: &str) -> Vec<SkillFile> {
     files
         .iter()
@@ -116,6 +145,21 @@ pub fn reconcile_skill_version(files: &[SkillFile], version: &str) -> Vec<SkillF
 /// Set `metadata.version` in `content`'s leading YAML frontmatter to `version`,
 /// preserving all other bytes. Returns `content` unchanged when it has no
 /// frontmatter fence.
+///
+/// ```
+/// use cmx_core::frontmatter::reconcile_document_version;
+///
+/// // A top-level `version` would hide the new one from a reader, so it goes.
+/// let agent = "---\nname: reviewer\nversion: 0.9.0\n---\nReview carefully.\n";
+/// let stamped = reconcile_document_version(agent, "1.2.0");
+/// assert_eq!(
+///     stamped,
+///     "---\nname: reviewer\nmetadata:\n  version: \"1.2.0\"\n---\nReview carefully.\n",
+/// );
+///
+/// // To do it again changes nothing.
+/// assert_eq!(reconcile_document_version(&stamped, "1.2.0"), stamped);
+/// ```
 pub fn reconcile_document_version(content: &str, version: &str) -> String {
     let value = format!("\"{version}\"");
 

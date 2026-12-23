@@ -10,6 +10,27 @@ use super::{RemoveReport, Scope, SkillInstaller};
 
 impl SkillInstaller {
     /// Remove this skill from all relevant platforms.
+    ///
+    /// ```
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &ctx)?;
+    /// installer.apply(&skill, &plan, &ctx)?;
+    ///
+    /// let removed = installer.remove(Scope::Global, &ctx)?;
+    /// assert_eq!(removed.removed_dirs, [Path::new("/home/testuser/.claude/skills/mytool")]);
+    ///
+    /// // A second time there is nothing to remove, which is not an error.
+    /// let again = installer.remove(Scope::Global, &ctx)?;
+    /// assert!(!again.was_on_disk && !again.was_tracked);
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn remove(&self, scope: Scope, ctx: &AppContext<'_>) -> Result<RemoveReport> {
         self.remove_for_platform(scope, None, ctx)
     }
@@ -19,6 +40,28 @@ impl SkillInstaller {
     ///
     /// With a platform, the bundled source stays registered while any platform
     /// still has the skill recorded, at either scope.
+    ///
+    /// ```
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let ctx = t.ctx();
+    /// let skill = BundledSkill::single_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = SkillInstaller::new(ToolIdentity::new("mytool", "1.2.0"));
+    /// for platform in [Platform::Claude, Platform::Cursor] {
+    ///     let plan =
+    ///         installer.plan_for_platform(&skill, Scope::Global, false, Some(platform), &ctx)?;
+    ///     installer.apply(&skill, &plan, &ctx)?;
+    /// }
+    ///
+    /// let removed = installer.remove_for_platform(Scope::Global, Some(Platform::Cursor), &ctx)?;
+    /// assert_eq!(removed.platforms_cleared, [Platform::Cursor]);
+    /// assert!(t.fs.file_exists(Path::new("/home/testuser/.claude/skills/mytool/SKILL.md")));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn remove_for_platform(
         &self,
         scope: Scope,

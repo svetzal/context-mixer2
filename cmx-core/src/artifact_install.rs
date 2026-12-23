@@ -27,6 +27,27 @@ pub struct ArtifactIdentity {
 
 impl ArtifactIdentity {
     /// Construct an artifact identity.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let agent =
+    ///     BundledArtifact::agent("---\ndescription: Reviews code\n---\nReview carefully.\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.2.0"));
+    /// let plan = installer.plan(&agent, Scope::Global, false, &t.ctx())?;
+    /// installer.apply(&agent, &plan, &t.ctx())?;
+    ///
+    /// // The name is the file name, and the version is written into the file.
+    /// let installed =
+    ///     t.fs.read_to_string(Path::new("/home/testuser/.claude/agents/reviewer.md"))?;
+    /// assert!(installed.contains("version: \"1.2.0\""));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -45,16 +66,68 @@ pub enum BundledArtifact {
 
 impl BundledArtifact {
     /// Construct a markdown agent bundle.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let agent =
+    ///     BundledArtifact::agent("---\ndescription: Reviews code\n---\nReview carefully.\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.0.0"));
+    /// let codex = Some(Platform::Codex);
+    /// let plan = installer.plan_for_platform(&agent, Scope::Global, false, codex, &t.ctx())?;
+    /// installer.apply(&agent, &plan, &t.ctx())?;
+    ///
+    /// // Always give the Markdown: what Codex reads is made from it.
+    /// let installed =
+    ///     t.fs.read_to_string(Path::new("/home/testuser/.codex/agents/reviewer.toml"))?;
+    /// assert!(installed.contains("developer_instructions = \"Review carefully.\""));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn agent(markdown: impl Into<String>) -> Self {
         Self::Agent(markdown.into())
     }
 
     /// Construct a single-file skill bundle.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let skill = BundledArtifact::skill_md("---\nname: mytool\n---\n# How to use mytool\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("mytool", "1.0.0"));
+    /// let plan = installer.plan(&skill, Scope::Global, false, &t.ctx())?;
+    /// installer.apply(&skill, &plan, &t.ctx())?;
+    ///
+    /// // The text becomes the `SKILL.md` of a directory with the name of the artifact.
+    /// assert!(t.fs.file_exists(Path::new("/home/testuser/.claude/skills/mytool/SKILL.md")));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn skill_md(markdown: &str) -> Self {
         Self::Skill(BundledSkill::single_md(markdown))
     }
 
     /// Return this artifact's kind.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::BundledArtifact;
+    ///
+    /// let generated = [
+    ///     BundledArtifact::agent("Review carefully.\n"),
+    ///     BundledArtifact::skill_md("# How to use mytool\n"),
+    /// ];
+    ///
+    /// let kinds: Vec<String> = generated.iter().map(|one| one.kind().to_string()).collect();
+    /// assert_eq!(kinds, ["agent", "skill"]);
+    /// ```
     pub fn kind(&self) -> ArtifactKind {
         match self {
             Self::Agent(_) => ArtifactKind::Agent,
@@ -73,6 +146,27 @@ pub enum ArtifactInstallPlan {
 
 impl ArtifactInstallPlan {
     /// Whether any target is blocked by a version guard.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::{TestContext, install_agent_on_disk, versioned_agent_content};
+    /// use cmx_core::types::InstallScope;
+    ///
+    /// let t = TestContext::new();
+    /// let newer = versioned_agent_content("reviewer", "Reviews code", "2.0.0");
+    /// install_agent_on_disk(&t.fs, &t.paths, "reviewer", &newer, InstallScope::Global);
+    ///
+    /// let agent = BundledArtifact::agent("---\nname: reviewer\n---\nReview carefully.\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.0.0"));
+    ///
+    /// // Ask before `apply`, which refuses a blocked plan.
+    /// assert!(installer.plan(&agent, Scope::Global, false, &t.ctx())?.is_blocked());
+    ///
+    /// let force = true;
+    /// assert!(!installer.plan(&agent, Scope::Global, force, &t.ctx())?.is_blocked());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn is_blocked(&self) -> bool {
         match self {
             Self::Agent(p) => p.targets.iter().any(|t| t.action.is_blocked()),
@@ -150,11 +244,47 @@ pub struct ArtifactInstaller {
 
 impl ArtifactInstaller {
     /// Construct an installer.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let agent =
+    ///     BundledArtifact::agent("---\ndescription: Reviews code\n---\nReview carefully.\n");
+    ///
+    /// // One installer is for one artifact at one version.
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.0.0"));
+    /// let plan = installer.plan(&agent, Scope::Global, false, &t.ctx())?;
+    /// assert!(plan.to_string().starts_with("Install plan for reviewer v1.0.0"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn new(artifact: ArtifactIdentity) -> Self {
         Self { artifact }
     }
 
     /// Compute a dry-run plan without writing files.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let agent =
+    ///     BundledArtifact::agent("---\ndescription: Reviews code\n---\nReview carefully.\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.0.0"));
+    ///
+    /// // Show the plan to the user before anything is written.
+    /// let plan = installer.plan(&agent, Scope::Global, false, &t.ctx())?;
+    /// assert!(
+    ///     plan.to_string()
+    ///         .contains("claude → /home/testuser/.claude/agents/reviewer.md (install)")
+    /// );
+    /// assert!(t.fs.snapshot_files().is_empty());
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn plan(
         &self,
         bundle: &BundledArtifact,
@@ -167,6 +297,28 @@ impl ArtifactInstaller {
 
     /// Compute a dry-run plan for one platform, or use configured targets
     /// when `platform` is `None`.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::platform::Platform;
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    ///
+    /// let t = TestContext::new();
+    /// let agent =
+    ///     BundledArtifact::agent("---\ndescription: Reviews code\n---\nReview carefully.\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.0.0"));
+    /// let plan_for = |platform| {
+    ///     installer.plan_for_platform(&agent, Scope::Global, false, Some(platform), &t.ctx())
+    /// };
+    ///
+    /// assert!(plan_for(Platform::Cursor)?.to_string().contains("/.cursor/agents/reviewer.md"));
+    ///
+    /// // Pi has skills only, so an agent cannot go there.
+    /// let refused = plan_for(Platform::Pi).err().map(|error| error.code());
+    /// assert_eq!(refused, Some("unsupported-artifact"));
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
     pub fn plan_for_platform(
         &self,
         bundle: &BundledArtifact,
@@ -188,6 +340,28 @@ impl ArtifactInstaller {
     }
 
     /// Apply a previously computed plan.
+    ///
+    /// ```
+    /// use cmx_core::artifact_install::{ArtifactIdentity, ArtifactInstaller, BundledArtifact};
+    /// use cmx_core::skill_install::Scope;
+    /// use cmx_core::test_support::TestContext;
+    /// use std::path::Path;
+    ///
+    /// let t = TestContext::new();
+    /// let agent =
+    ///     BundledArtifact::agent("---\ndescription: Reviews code\n---\nReview carefully.\n");
+    /// let installer = ArtifactInstaller::new(ArtifactIdentity::new("reviewer", "1.0.0"));
+    /// let plan = installer.plan(&agent, Scope::Global, false, &t.ctx())?;
+    ///
+    /// // The plan is only for the artifact that it was made from.
+    /// let other = BundledArtifact::agent("Something else.\n");
+    /// assert!(installer.apply(&other, &plan, &t.ctx()).is_err());
+    /// assert!(t.fs.snapshot_files().is_empty());
+    ///
+    /// installer.apply(&agent, &plan, &t.ctx())?;
+    /// assert!(t.fs.file_exists(Path::new("/home/testuser/.claude/agents/reviewer.md")));
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
     pub fn apply(
         &self,
         bundle: &BundledArtifact,

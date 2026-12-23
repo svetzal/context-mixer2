@@ -47,6 +47,21 @@ const PRESERVED_FENCE: &str = "# ---";
 /// first, as a `# ---`-fenced comment block that [`preserved_frontmatter`]
 /// reads back. A document without frontmatter, or whose frontmatter holds only
 /// mapped keys, gets no such block.
+///
+/// ```
+/// use cmx_core::agent::markdown_to_codex_toml;
+///
+/// let agent = "---\ndescription: Reviews code\ncolor: blue\n---\nReview carefully.\n";
+/// let toml = markdown_to_codex_toml(agent, "reviewer");
+///
+/// assert!(toml.ends_with(
+///     "name = \"reviewer\"\n\
+///      description = \"Reviews code\"\n\
+///      developer_instructions = \"Review carefully.\"\n"
+/// ));
+/// // Codex refuses a key that it does not know, so `color` is only in a comment.
+/// assert!(toml.contains("\n# color: blue\n"));
+/// ```
 pub fn markdown_to_codex_toml(markdown: &str, fallback_name: &str) -> String {
     let (frontmatter, body) = split_markdown(markdown);
     let lines = frontmatter.map(frontmatter_lines).unwrap_or_default();
@@ -92,6 +107,21 @@ pub fn markdown_to_codex_toml(markdown: &str, fallback_name: &str) -> String {
 /// appended — the frontmatter *inner* text, ready for a version reader. Returns
 /// `None` when there is no opening `# ---`, no closing one, or any line between
 /// them is not a comment.
+///
+/// ```
+/// use cmx_core::agent::{markdown_to_codex_toml, preserved_frontmatter};
+///
+/// let agent =
+///     "---\nname: reviewer\nmetadata:\n  version: \"1.2.0\"\n---\nReview carefully.\n";
+/// let toml = markdown_to_codex_toml(agent, "reviewer");
+/// assert_eq!(
+///     preserved_frontmatter(&toml).as_deref(),
+///     Some("metadata:\n  version: \"1.2.0\"\n")
+/// );
+///
+/// // An agent that somebody wrote for Codex by hand has nothing to read back.
+/// assert_eq!(preserved_frontmatter("name = \"reviewer\"\n"), None);
+/// ```
 pub fn preserved_frontmatter(toml: &str) -> Option<String> {
     let mut lines = toml.split('\n');
     lines.find(|line| *line == PRESERVED_FENCE)?;

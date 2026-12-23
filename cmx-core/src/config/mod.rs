@@ -22,11 +22,41 @@ pub use installed::*;
 // ---------------------------------------------------------------------------
 
 /// Load `sources.json`, or the default empty [`SourcesFile`] if it does not exist.
+///
+/// ```
+/// use cmx_core::config::load_sources;
+/// use cmx_core::test_support::{TestContext, setup_source};
+///
+/// let t = TestContext::new();
+/// // No file yet means no sources, not an error.
+/// assert!(load_sources(&t.fs, &t.paths)?.sources.is_empty());
+///
+/// setup_source(&t.fs, &t.paths, "guidelines", "/repos/guidelines");
+/// assert!(load_sources(&t.fs, &t.paths)?.sources.contains_key("guidelines"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_sources(fs: &dyn Filesystem, paths: &ConfigPaths) -> Result<SourcesFile> {
     crate::json_file::load_json(&paths.sources_path(), fs)
 }
 
 /// Write `sources.json`, replacing its previous contents.
+///
+/// ```
+/// use cmx_core::config::{load_sources, save_sources};
+/// use cmx_core::test_support::{TestContext, make_local_entry};
+/// use cmx_core::types::SourcesFile;
+///
+/// let t = TestContext::new();
+/// let mut sources = SourcesFile::default();
+/// sources
+///     .sources
+///     .insert("team".to_string(), make_local_entry("/repos/team", None));
+/// save_sources(&sources, &t.fs, &t.paths)?;
+///
+/// assert!(t.fs.file_exists(&t.paths.sources_path()));
+/// assert!(load_sources(&t.fs, &t.paths)?.get_source("team").is_ok());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn save_sources(sources: &SourcesFile, fs: &dyn Filesystem, paths: &ConfigPaths) -> Result<()> {
     crate::json_file::save_json(sources, &paths.sources_path(), fs)
 }
@@ -43,6 +73,27 @@ pub fn save_sources(sources: &SourcesFile, fs: &dyn Filesystem, paths: &ConfigPa
 /// type (e.g. `CliError`) via the `From<CmxError>` blanket in cmx.  A pure-
 /// library caller that passes `E = CmxError` gets full `.code()` discriminants
 /// with no type erasure.
+///
+/// ```
+/// use cmx_core::config::{load_sources, mutate_sources};
+/// use cmx_core::error::Result;
+/// use cmx_core::test_support::{TestContext, make_local_entry};
+///
+/// let t = TestContext::new();
+/// mutate_sources(&t.fs, &t.paths, |file| -> Result<()> {
+///     file.sources.insert("team".to_string(), make_local_entry("/repos/team", None));
+///     Ok(())
+/// })?;
+///
+/// // An error from the closure keeps the file as it was.
+/// let refused = mutate_sources(&t.fs, &t.paths, |file| -> Result<()> {
+///     file.sources.clear();
+///     file.get_source("team").map(|_| ())
+/// });
+/// assert!(refused.is_err());
+/// assert!(load_sources(&t.fs, &t.paths)?.sources.contains_key("team"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn mutate_sources<F, T, E>(
     fs: &dyn Filesystem,
     paths: &ConfigPaths,
@@ -60,6 +111,24 @@ where
 
 /// Load the `sets.json` for the given scope, or the default empty [`SetsFile`] if
 /// it does not exist.
+///
+/// ```
+/// use cmx_core::config::load_sets;
+/// use cmx_core::test_support::TestContext;
+/// use cmx_core::types::{InstallScope, SetState};
+///
+/// let t = TestContext::new();
+/// t.fs.add_file(
+///     t.paths.sets_path(InstallScope::Global),
+///     r#"{"version": 1, "sets": {"writing": {"state": "active", "members": []}}}"#,
+/// );
+///
+/// let sets = load_sets(InstallScope::Global, &t.fs, &t.paths)?.sets;
+/// assert_eq!(sets["writing"].state, SetState::Active);
+/// // The sets of a project are in a file of their own, which is not there yet.
+/// assert!(load_sets(InstallScope::Local, &t.fs, &t.paths)?.sets.is_empty());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_sets(
     scope: InstallScope,
     fs: &dyn Filesystem,
@@ -69,6 +138,25 @@ pub fn load_sets(
 }
 
 /// Write the `sets.json` for the given scope, replacing its previous contents.
+///
+/// ```
+/// use cmx_core::config::{load_sets, save_sets};
+/// use cmx_core::test_support::TestContext;
+/// use cmx_core::types::{InstallScope, SetDef, SetState, SetsFile};
+///
+/// let t = TestContext::new();
+/// let writing = SetDef {
+///     description: Some("For articles".to_string()),
+///     state: SetState::Inactive,
+///     members: Vec::new(),
+/// };
+/// let mut sets = SetsFile::default();
+/// sets.sets.insert("writing".to_string(), writing);
+/// save_sets(&sets, InstallScope::Global, &t.fs, &t.paths)?;
+///
+/// assert_eq!(load_sets(InstallScope::Global, &t.fs, &t.paths)?, sets);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn save_sets(
     sets: &SetsFile,
     scope: InstallScope,
@@ -87,6 +175,29 @@ pub fn save_sets(
 /// See [`mutate_sources`] for the `E: From<CmxError>` design rationale: leaf
 /// errors are the crate's typed `CmxError` and are never erased; callers choose
 /// their own error type as `E`.
+///
+/// ```
+/// use cmx_core::config::{load_sets, mutate_sets};
+/// use cmx_core::error::Result;
+/// use cmx_core::test_support::TestContext;
+/// use cmx_core::types::{InstallScope, SetDef, SetState};
+///
+/// let t = TestContext::new();
+/// let global = InstallScope::Global;
+/// let is_new = mutate_sets(global, &t.fs, &t.paths, |file| -> Result<bool> {
+///     let writing = SetDef {
+///         description: None,
+///         state: SetState::Inactive,
+///         members: Vec::new(),
+///     };
+///     Ok(file.sets.insert("writing".to_string(), writing).is_none())
+/// })?;
+///
+/// // The answer of the closure comes back, and the set is saved.
+/// assert!(is_new);
+/// assert!(load_sets(global, &t.fs, &t.paths)?.sets.contains_key("writing"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn mutate_sets<F, T, E>(
     scope: InstallScope,
     fs: &dyn Filesystem,
@@ -104,11 +215,43 @@ where
 }
 
 /// Load `config.json`, or the default [`CmxConfig`] if it does not exist.
+///
+/// ```
+/// use cmx_core::config::load_config;
+/// use cmx_core::platform::Platform;
+/// use cmx_core::test_support::TestContext;
+///
+/// let t = TestContext::new();
+/// assert!(load_config(&t.fs, &t.paths)?.platforms.is_empty());
+///
+/// t.fs.add_file(t.paths.config_path(), r#"{"version": 1, "platforms": ["claude", "codex"]}"#);
+/// assert_eq!(load_config(&t.fs, &t.paths)?.platforms, [Platform::Claude, Platform::Codex]);
+///
+/// // A file that cannot be understood is an error, never the default.
+/// t.fs.add_file(t.paths.config_path(), "{");
+/// assert_eq!(load_config(&t.fs, &t.paths).err().map(|error| error.code()), Some("json"));
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_config(fs: &dyn Filesystem, paths: &ConfigPaths) -> Result<CmxConfig> {
     crate::json_file::load_json(&paths.config_path(), fs)
 }
 
 /// Write `config.json`, replacing its previous contents.
+///
+/// ```
+/// use cmx_core::config::{load_config, save_config};
+/// use cmx_core::platform::Platform;
+/// use cmx_core::test_support::TestContext;
+///
+/// let t = TestContext::new();
+/// // Start from what is there, because the whole file is replaced.
+/// let mut config = load_config(&t.fs, &t.paths)?;
+/// config.platforms.push(Platform::Cursor);
+/// save_config(&config, &t.fs, &t.paths)?;
+///
+/// assert_eq!(load_config(&t.fs, &t.paths)?.platforms, [Platform::Cursor]);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn save_config(config: &CmxConfig, fs: &dyn Filesystem, paths: &ConfigPaths) -> Result<()> {
     crate::json_file::save_json(config, &paths.config_path(), fs)
 }
@@ -119,6 +262,27 @@ pub fn save_config(config: &CmxConfig, fs: &dyn Filesystem, paths: &ConfigPaths)
 /// managed set), or `None` when unset — signalling callers to fall back to their
 /// own default (every supported platform for `doctor`/`uninstall`; the in-use
 /// inference for `install`).
+///
+/// ```
+/// use cmx_core::config::{managed_platforms, save_config};
+/// use cmx_core::platform::Platform;
+/// use cmx_core::test_support::TestContext;
+/// use cmx_core::types::CmxConfig;
+///
+/// let t = TestContext::new();
+/// assert_eq!(managed_platforms(&t.fs, &t.paths)?, None);
+///
+/// let config = CmxConfig {
+///     platforms: vec![Platform::Claude, Platform::Codex],
+///     ..CmxConfig::default()
+/// };
+/// save_config(&config, &t.fs, &t.paths)?;
+/// assert_eq!(
+///     managed_platforms(&t.fs, &t.paths)?,
+///     Some(vec![Platform::Claude, Platform::Codex])
+/// );
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn managed_platforms(
     fs: &dyn Filesystem,
     paths: &ConfigPaths,
@@ -135,6 +299,24 @@ pub fn managed_platforms(
 /// `diff`. Callers still filter by [`Platform::supports`](crate::platform::Platform::supports)
 /// for the relevant kind. (`install` deliberately differs — with no managed set
 /// it infers the platforms already in use rather than falling back to all.)
+///
+/// ```
+/// use cmx_core::config::{managed_or_all_platforms, save_config};
+/// use cmx_core::platform::Platform;
+/// use cmx_core::test_support::TestContext;
+/// use cmx_core::types::CmxConfig;
+///
+/// let t = TestContext::new();
+/// assert_eq!(managed_or_all_platforms(&t.fs, &t.paths)?, Platform::ALL);
+///
+/// let config = CmxConfig {
+///     platforms: vec![Platform::Pi],
+///     ..CmxConfig::default()
+/// };
+/// save_config(&config, &t.fs, &t.paths)?;
+/// assert_eq!(managed_or_all_platforms(&t.fs, &t.paths)?, [Platform::Pi]);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn managed_or_all_platforms(
     fs: &dyn Filesystem,
     paths: &ConfigPaths,
@@ -144,6 +326,20 @@ pub fn managed_or_all_platforms(
 
 /// Resolve the effective canonical artifact home: the `home` override in the
 /// config if set, otherwise the default under the config root.
+///
+/// ```
+/// use cmx_core::config::resolve_artifact_home;
+/// use cmx_core::test_support::test_paths;
+/// use cmx_core::types::CmxConfig;
+/// use std::path::{Path, PathBuf};
+///
+/// let paths = test_paths();
+/// let mut config = CmxConfig::default();
+/// assert_eq!(resolve_artifact_home(&config, &paths), paths.default_artifact_home());
+///
+/// config.home = Some(PathBuf::from("/work/my-artifacts"));
+/// assert_eq!(resolve_artifact_home(&config, &paths), Path::new("/work/my-artifacts"));
+/// ```
 pub fn resolve_artifact_home(config: &CmxConfig, paths: &ConfigPaths) -> PathBuf {
     config.home.clone().unwrap_or_else(|| paths.default_artifact_home())
 }
@@ -163,6 +359,24 @@ fn expand_tilde(entry: &str, home_dir: &std::path::Path) -> PathBuf {
 ///
 /// Returns [`CmxError::SourcePathMissing`] if the entry's type-specific path field
 /// (`path` for [`SourceType::Local`], `local_clone` for [`SourceType::Git`]) is unset.
+///
+/// ```
+/// use cmx_core::config::resolve_local_path;
+/// use cmx_core::test_support::make_git_entry;
+/// use std::path::Path;
+///
+/// let mut source =
+///     make_git_entry("https://example.com/team.git", "/clones/team", "main", None);
+/// assert_eq!(resolve_local_path(&source)?, Path::new("/clones/team"));
+///
+/// // Somebody edited `sources.json` by hand and lost the folder of the clone.
+/// source.local_clone = None;
+/// assert_eq!(
+///     resolve_local_path(&source).unwrap_err().to_string(),
+///     "Git source has no local clone path configured",
+/// );
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn resolve_local_path(entry: &SourceEntry) -> Result<PathBuf> {
     match entry.source_type {
         SourceType::Local => entry.path.clone().ok_or(CmxError::SourcePathMissing {

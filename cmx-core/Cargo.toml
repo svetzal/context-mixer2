@@ -37,6 +37,11 @@ tokio = { version = "1", features = ["rt"], optional = true }
 mojentic = { version = "4.0", features = ["full"], optional = true }
 
 [dev-dependencies]
+# This crate itself, so that the examples in its documentation can use the fakes and
+# `test_support` in every `cargo test`, with no feature to ask for. There is no version
+# on purpose: cargo leaves a dev-dependency that has only a path out of the published
+# manifest.
+cmx-core = { path = ".", features = ["test-support"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "macros"] }
 

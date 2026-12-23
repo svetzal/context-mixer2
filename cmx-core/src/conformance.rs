@@ -44,6 +44,21 @@ const FIXTURE_VERSION: &str = "2.4.6";
 /// An existing `out` is deleted first. The observable behavior always comes from
 /// the in-memory `test-support` oracle and a fixed injected clock. `fs` receives
 /// the fixture files and nothing else.
+///
+/// ```
+/// use cmx_core::conformance::generate_conformance_fixtures;
+/// use cmx_core::gateway::fakes::FakeFilesystem;
+/// use std::path::Path;
+///
+/// let (fs, out) = (FakeFilesystem::new(), Path::new("/repo/conformance"));
+/// fs.add_file("/repo/conformance/retired.json", "{}");
+/// generate_conformance_fixtures(out, &fs)?;
+///
+/// assert!(fs.file_exists(&out.join("README.md")));
+/// // A fixture that is not generated any more does not stay behind.
+/// assert!(!fs.file_exists(&out.join("retired.json")));
+/// # Ok::<(), anyhow::Error>(())
+/// ```
 pub fn generate_conformance_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
     recreate_dir(out, fs)?;
     write_readme(&out.join("README.md"), fs)?;

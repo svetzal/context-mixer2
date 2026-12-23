@@ -25,6 +25,19 @@ use crate::types::{ArtifactKind, InstallScope, LockEntry, LockFile};
 /// `platform`, itself included, in [`Platform::ALL`] order.
 ///
 /// Empty when `platform` does not support `kind`.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::sharing::sharing;
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// let with_codex = |scope| sharing(Platform::Codex, ArtifactKind::Skill, scope);
+/// assert!(with_codex(InstallScope::Global).contains(&Platform::Pi));
+///
+/// // Amp reads the shared directory of a project, and its own for the user.
+/// assert!(with_codex(InstallScope::Local).contains(&Platform::Amp));
+/// assert!(!with_codex(InstallScope::Global).contains(&Platform::Amp));
+/// ```
 pub fn sharing(platform: Platform, kind: ArtifactKind, scope: InstallScope) -> Vec<Platform> {
     let Some(dir) = platform.install_subpath(kind, scope) else {
         return Vec::new();
@@ -37,6 +50,18 @@ pub fn sharing(platform: Platform, kind: ArtifactKind, scope: InstallScope) -> V
 
 /// `platforms` followed by every platform that shares a directory with one of
 /// them, each once.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::sharing::with_sharing;
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// // Whose copy changes when the skill of Pi is replaced?
+/// let affected = with_sharing(&[Platform::Pi], ArtifactKind::Skill, InstallScope::Global);
+/// assert_eq!(affected[0], Platform::Pi);
+/// assert!(affected.contains(&Platform::Codex));
+/// assert!(!affected.contains(&Platform::Claude));
+/// ```
 pub fn with_sharing(
     platforms: &[Platform],
     kind: ArtifactKind,
@@ -61,6 +86,18 @@ pub fn with_sharing(
 ///
 /// This is for naming platforms only, so an unreadable lock file counts as no
 /// trace instead of failing the command.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::sharing::seen_platforms;
+/// use cmx_core::test_support::TestContext;
+///
+/// let t = TestContext::new();
+/// assert!(seen_platforms(&t.ctx()).is_empty());
+///
+/// t.fs.add_dir("/home/testuser/.codex");
+/// assert_eq!(seen_platforms(&t.ctx()), [Platform::Codex]);
+/// ```
 pub fn seen_platforms(ctx: &AppContext<'_>) -> Vec<Platform> {
     let managed = config::managed_platforms(ctx.fs, ctx.paths).ok().flatten().unwrap_or_default();
     let has_records = |platform: Platform| {
@@ -88,6 +125,17 @@ pub fn seen_platforms(ctx: &AppContext<'_>) -> Vec<Platform> {
 ///
 /// Empty when none of them has been seen; the directory itself is then the only
 /// thing to show.
+///
+/// ```
+/// use cmx_core::platform::{Platform, platforms_label};
+/// use cmx_core::sharing::seen_sharing;
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// // Many tools can read this directory. Name the ones that this user has.
+/// let seen = [Platform::Claude, Platform::Codex, Platform::Pi];
+/// let named = seen_sharing(Platform::Codex, ArtifactKind::Skill, InstallScope::Global, &seen);
+/// assert_eq!(platforms_label(&named), "codex, pi");
+/// ```
 pub fn seen_sharing(
     platform: Platform,
     kind: ArtifactKind,
@@ -109,6 +157,26 @@ pub fn seen_sharing(
 /// whose `installed_checksum` matches the copy on disk and the one that would win
 /// does not, the matching entry is the record: the other was left behind when an
 /// older cmx rewrote the copy for one member only.
+///
+/// ```
+/// use cmx_core::lockfile;
+/// use cmx_core::platform::Platform;
+/// use cmx_core::sharing::load_group_lock;
+/// use cmx_core::test_support::{TestContext, make_lock_entry_builder, save_lock_with_entry};
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// // The skill was installed for Codex, and Pi reads the same directory.
+/// let t = TestContext::for_platform(Platform::Pi);
+/// let global = InstallScope::Global;
+/// let entry = make_lock_entry_builder(ArtifactKind::Skill, "guidelines", "skills/reviewer");
+/// let codex = t.paths.with_platform(Platform::Codex);
+/// save_lock_with_entry(&t.fs, &codex, "reviewer", entry, global);
+///
+/// assert!(load_group_lock(global, &t.ctx())?.packages.contains_key("reviewer"));
+/// // The lock file of Pi alone does not say so.
+/// assert!(lockfile::load(global, &t.fs, &t.paths)?.packages.is_empty());
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn load_group_lock(scope: InstallScope, ctx: &AppContext<'_>) -> Result<LockFile> {
     let active = ctx.paths.platform;
     let mut group = lockfile::load(scope, ctx.fs, ctx.paths)?;
@@ -150,6 +218,22 @@ fn on_disk_matches(
 
 /// The platforms sharing `platform`'s directory whose own lock file has an entry
 /// for `kind` `name` at `scope`, in [`Platform::ALL`] order.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::sharing::holders;
+/// use cmx_core::test_support::{TestContext, make_lock_entry_builder, save_lock_with_entry};
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// let t = TestContext::for_platform(Platform::Codex);
+/// let (kind, global) = (ArtifactKind::Skill, InstallScope::Global);
+/// let entry = make_lock_entry_builder(kind, "guidelines", "skills/reviewer");
+/// save_lock_with_entry(&t.fs, &t.paths, "reviewer", entry, global);
+///
+/// // Ask about Pi, and learn that the record is in the lock file of Codex.
+/// assert_eq!(holders(Platform::Pi, kind, "reviewer", global, &t.ctx())?, [Platform::Codex]);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn holders(
     platform: Platform,
     kind: ArtifactKind,
@@ -169,6 +253,21 @@ pub fn holders(
 
 /// The directory `platform` installs `kind` into at `scope`, the way a person
 /// writes it: `~/.agents/skills` for the user, `.agents/skills` for a project.
+///
+/// ```
+/// use cmx_core::platform::Platform;
+/// use cmx_core::sharing::directory_shorthand;
+/// use cmx_core::types::{ArtifactKind, InstallScope};
+///
+/// let codex_skills = |scope| directory_shorthand(Platform::Codex, ArtifactKind::Skill, scope);
+/// assert_eq!(codex_skills(InstallScope::Global).as_deref(), Some("~/.agents/skills"));
+/// assert_eq!(codex_skills(InstallScope::Local).as_deref(), Some(".agents/skills"));
+///
+/// // Pi has no agents.
+/// let pi_agents =
+///     directory_shorthand(Platform::Pi, ArtifactKind::Agent, InstallScope::Global);
+/// assert_eq!(pi_agents, None);
+/// ```
 pub fn directory_shorthand(
     platform: Platform,
     kind: ArtifactKind,

@@ -16,19 +16,27 @@
 //! All I/O — filesystem, git, the system clock, and (optionally) an LLM gateway — is
 //! reached only through the [`gateway`] traits, bundled together in [`context::AppContext`].
 //! Production code builds one context per process via [`production::ProductionContext`];
-//! tests substitute in-memory fakes ([`gateway::fakes`], available under the
-//! `test-support` feature) so the same plan/apply/status/remove logic runs against a
-//! fake filesystem with no real I/O.
+//! tests substitute in-memory fakes ([`gateway::fakes`]) so the same
+//! plan/apply/status/remove logic runs against a fake filesystem with no real I/O.
+//!
+//! # The examples in this documentation
+//!
+//! Most examples run on those fakes, so they touch no real file and you can copy them into
+//! a test. The ones that use `cmx_core::test_support` need the `test-support` feature
+//! (see below): its `TestContext` is a computer in memory with the home folder
+//! `/home/testuser`, and `t.ctx()` stands where a program passes
+//! [`ProductionContext::ctx`](production::ProductionContext::ctx).
 //!
 //! # Feature flags
 //!
-//! - `llm` — enables the [`gateway::LlmClient`] gateway and the real mojentic-backed
-//!   implementation, for tools that want LLM-powered diff analysis. Off by default;
+//! - `llm` — enables the real mojentic-backed implementation of the
+//!   [`gateway::LlmClient`] gateway, for tools that want LLM-powered diff analysis. Off by default;
 //!   pulls in tokio and mojentic when enabled.
-//! - `test-support` — exposes the `test_support` module and [`gateway::fakes`] (in-memory
-//!   fakes for `Filesystem`, `GitClient`, `Clock`, and `LlmClient`) so embedding crates
-//!   can exercise their integration without touching the real filesystem. Enable it
-//!   from `[dev-dependencies]`, since Cargo features unify across the dependency graph.
+//! - `test-support` — exposes the `test_support` module, which bundles [`gateway::fakes`]
+//!   (in-memory fakes for `Filesystem`, `GitClient`, `Clock`, and `LlmClient`) into a
+//!   ready context, so embedding crates can exercise their integration without touching
+//!   the real filesystem. Enable it from `[dev-dependencies]`, since Cargo features unify
+//!   across the dependency graph. It also exposes the `conformance` module.
 //!
 //! # The SPEC/conformance contract
 //!

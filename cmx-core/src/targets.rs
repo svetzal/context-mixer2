@@ -20,6 +20,32 @@ use crate::types::{ArtifactKind, InstallScope};
 /// Resolve the platforms a default (no `--platform`) install should target.
 ///
 /// See module-level documentation for the resolution rules.
+///
+/// ```
+/// use cmx_core::config::save_config;
+/// use cmx_core::platform::Platform;
+/// use cmx_core::targets::resolve_targets;
+/// use cmx_core::test_support::TestContext;
+/// use cmx_core::types::{ArtifactKind, CmxConfig, InstallScope};
+///
+/// let t = TestContext::new();
+/// let targets =
+///     |selector, kind| resolve_targets(selector, kind, InstallScope::Global, &t.ctx());
+/// assert_eq!(targets(None, ArtifactKind::Agent)?, [Platform::Claude]);
+///
+/// let config = CmxConfig {
+///     platforms: vec![Platform::Codex, Platform::Pi],
+///     ..CmxConfig::default()
+/// };
+/// save_config(&config, &t.fs, &t.paths)?;
+/// assert_eq!(targets(None, ArtifactKind::Skill)?, [Platform::Codex, Platform::Pi]);
+/// // Pi has no agents, so it is left out.
+/// assert_eq!(targets(None, ArtifactKind::Agent)?, [Platform::Codex]);
+///
+/// // What the user asks for comes before the settings, and is not checked here.
+/// assert_eq!(targets(Some(Platform::Pi), ArtifactKind::Agent)?, [Platform::Pi]);
+/// # Ok::<(), cmx_core::error::CmxError>(())
+/// ```
 pub fn resolve_targets(
     selector: Option<Platform>,
     kind: ArtifactKind,
