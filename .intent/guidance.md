@@ -58,11 +58,12 @@ Prefer in-memory fakes; when mocking is necessary, mock only gateway traits afte
 
 ### Use purpose-specific Rust test layers
 
-Use inline unit tests for pure logic, tests/*.rs for wiring and cross-module behavior, and doctests for compilable examples.
+Use inline unit tests for pure logic, tests/*.rs for wiring and cross-module behavior, and a doctest on every public function of a library to show how to call it. Mark an example no_run where it would do I/O.
 
 - What goes wrong otherwise: One test style is used for everything, producing either slow suites or gaps in integration and documentation behavior.
 - What it gives: Pure behavior, boundary wiring, cross-module flows, and published examples are each verified at the cheapest useful layer.
-- What it costs: Multiple test layers create more harness structure and can duplicate setup.
+- What it costs: Multiple test layers create more harness structure and can duplicate setup. An example on every public function takes work to write and lengthens the build, because doctests are compiled apart from the other tests.
 - How it is judged: Behavior is covered at the appropriate unit, integration, or doctest layer without redundant implementation coupling.
+- How it is judged: Every public function and method that a library offers its callers has a doctest in its documentation, which cargo test --doc compiles. A change to a public function that has none adds one. An example that would do I/O is marked no_run, and none is marked ignore or text to get past the compiler. A program's own functions need none, because nobody calls them from outside.
 - How it is judged: Unit behaviour is exercised in #[cfg(test)] modules under src and cross-module wiring in tests/*.rs. The tests under src do not call the file system, the network, other processes, the process environment, the real clock, sleep or randomness. A test that needs one of those is in tests/*.rs.
 - In the catalogue: `craftsperson/rust/use-purpose-specific-test-layers`
