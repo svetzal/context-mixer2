@@ -16,14 +16,17 @@ cargo test && \
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace && \
 cargo deny check
 
+# Rules of this repository, and drift of the conformance fixtures
+cargo run -p xtask -- check && \
+cargo run -p cmx-core --features test-support --bin generate-conformance-fixtures -- --check
+
 # Full build (with LLM diff support)
 cargo clippy --all-targets --all-features -- -D warnings && \
 cargo test --all-features
 ```
 
 Note: `missing_docs` is a workspace-level `warn` that `-D warnings` turns into
-an error for both crates, `cmx` and `cmx-core`. Every public item needs a doc
-comment.
+an error for every crate. Every public item needs a doc comment.
 
 Additional recommended checks:
 
@@ -37,7 +40,38 @@ assay check          # engineering intents; fails when an adopted one is not hel
 - If any check fails, STOP immediately, fix the root cause (don't suppress), and re-run all checks
 - Never use `#[allow(clippy::lint_name)]` without documenting why
 - The `llm` feature gates tokio and mojentic; default builds are lean with no RUSTSEC advisories
-- The architecture map is enforced by `cmx/tests/architecture_doc.rs` — adding, moving, or deleting a module requires updating the Architecture section in the same commit
+- The architecture map is enforced by `cargo run -p xtask -- check` — adding, moving, or deleting a module requires updating the Architecture section in the same commit
+
+## Testing
+
+No test that `cargo test` runs by default does any I/O: no disk, process, network,
+environment, current folder or real clock. Use the fakes in
+`cmx-core/src/gateway/fakes.rs`, and compile a file that a test needs into it with
+`include_str!`.
+
+- **Unit tests** are beside the code.
+- **A whole command**, from the command line to its output, exit code and files, is
+  tested in `cmx/tests/commands/`. Its `World` is a computer in memory. To prove that a
+  command refuses or only plans, compare `fs.snapshot_files()` before and after it.
+- **The gateways** have one set of cases in `cmx-core/tests/gateways.rs`. By default they
+  run on `FakeFilesystem`. The same cases on `RealFilesystem` are ignored, and show that
+  the fake behaves as a disk does. Add a case there when you rely on something new.
+- **What only the real program shows** is in `cmx/tests/program.rs`: the environment, exit
+  codes, the two outputs, a real disk and HTTP to a stand-in LLM. Those tests are ignored.
+
+An ignored test has `#[ignore = "integration: <what it needs>"]`, is in `tests/`, and is not
+a quality gate. Prove its decisions in memory too. Run the ignored tests when you change a
+gateway, `cmx/src/main.rs` or an LLM connection, and before a release:
+
+```bash
+cargo test --all-features -- --ignored
+```
+
+They need `git`. They use throwaway folders, never your own home folder, and send nothing to
+a real LLM.
+
+A rule about the sources themselves is not a test. It goes in `xtask/`, where a function
+judges the sources in memory and has tests of its own.
 
 ## Branching Workflow
 
@@ -156,7 +190,7 @@ frontmatter, agent-transform, declared-version, version-guard, paths, sharing, t
 define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
 fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance.rs` and the
-drift guard in `cmx-core/tests/conformance.rs`), the TS port via `bun test`
+drift guard, `generate-conformance-fixtures --check`), the TS port via `bun test`
 (`cmx-core-ts/src/conformance_spec.ts`, which reads
 `../../cmx-core/conformance`). A behavior change to one port is only "done" when
 (a) the shared SPEC/fixture is updated to encode the new behavior, and (b) BOTH
@@ -217,16 +251,18 @@ this and cut a normal cmx-only `v*` release.
 
 ## Architecture
 
-Each module's own `//!` header is the authoritative description of its purpose; the map below is an index, kept in sync with those headers and enforced by `cmx/tests/architecture_doc.rs`.
+Each module's own `//!` header is the authoritative description of its purpose; the map below is an index, kept in sync with those headers and enforced by `cargo run -p xtask -- check`.
 
 Entry points:
 
-- `cmx/src/main.rs` — binary entry point; constructs AppContext with real gateways and dispatches CLI commands
+- `cmx/src/main.rs` — binary entry point; reads the command line and the environment, and has `cmx::dispatch` run the command with the real gateways and the process's own streams
 - `cmx/src/lib.rs` — crate root; re-exports all public modules (including all `cmx-core` modules listed in the Re-exports section below)
 - `cmx/src/cli/mod.rs` — clap CLI definition: imports, `COMPLETIONS_LONG_HELP`, `OutputArgs`, `Cli`, `Commands`; re-exports all action enums; submodules:
   `cmx/src/cli/source.rs`, `cmx/src/cli/set.rs`, `cmx/src/cli/artifact.rs`,
   `cmx/src/cli/home.rs`, `cmx/src/cli/config.rs`
-- `cmx/src/dispatch/mod.rs` — command dispatch from `main.rs`; one submodule per command family:
+- `cmx/src/dispatch/run.rs` — `run`: one parsed command line in, the exit code out; hands each command to its handler
+- `cmx/src/dispatch/session.rs` — `Session`: what a command works with (its `AppContext`, the two outputs it writes to, and how to connect to an LLM). No command prints to the process's own streams
+- `cmx/src/dispatch/mod.rs` — command dispatch; one submodule per command family:
   `cmx/src/dispatch/adopt.rs`, `cmx/src/dispatch/artifact.rs`, `cmx/src/dispatch/config.rs`,
   `cmx/src/dispatch/diff.rs`, `cmx/src/dispatch/info.rs`, `cmx/src/dispatch/set.rs`,
   `cmx/src/dispatch/source.rs`, `cmx/src/dispatch/test_support.rs`
@@ -316,7 +352,7 @@ Config & persistence:
 Types:
 
 - `cmx/src/error.rs` — `CliError` typed enum and `Result<T>` alias for all cmx command-core modules; transparent pass-through to `CmxError`; `Message(String)` escape hatch for runtime-built messages
-- `cmx/src/flags.rs` — intent-revealing flag enums (`Force`, `RunMode`, `Purge`, `Selection`, `SurveyScope`) that replace positional `bool` parameters at internal call sites; each carries a `from_flag(bool)` constructor used exactly once at the clap dispatch boundary, and the enum itself (not a bool unwrapped from it) is threaded through core function signatures. `cmx/tests/flag_boundary.rs` is the architectural guard that enforces this — it fails the build if `force`/`purge`/`apply`/`local`/`include_local` reappears as a bare `bool` function parameter outside `cmx/src/cli/` or a report struct field
+- `cmx/src/flags.rs` — intent-revealing flag enums (`Force`, `RunMode`, `Purge`, `Selection`, `SurveyScope`) that replace positional `bool` parameters at internal call sites; each carries a `from_flag(bool)` constructor used exactly once at the clap dispatch boundary, and the enum itself (not a bool unwrapped from it) is threaded through core function signatures. `xtask/src/flag_boundary.rs` is the architectural guard that enforces this — the check fails if `force`/`purge`/`apply`/`local`/`include_local` reappears as a bare `bool` function parameter outside `cmx/src/cli/` or a report struct field
 - `cmx/src/plugin_types.rs` — serde types for plugin.json and marketplace.json (the one place their shape is described)
 - `cmx/src/codex_agent.rs` — compatibility re-export of cmx-core's Markdown-to-Codex-TOML transform
 
@@ -328,7 +364,7 @@ Re-exports from cmx-core:
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` and the drift guard `cmx-core/tests/conformance.rs` (`cargo test`); the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` (`cargo test`) and the drift guard, `generate-conformance-fixtures --check`; the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -391,9 +427,8 @@ Gateway (DI for testability):
 Test support and conformance:
 
 - `cmx-core/src/test_support.rs` — test helpers shared across integration tests
-- `cmx-core/src/conformance.rs` — conformance fixture generator (writes through the `Filesystem` it is given) and the in-memory tests that replay committed cases against the Rust port
-- `cmx-core/tests/conformance.rs` — drift guard: regenerates the fixtures into a temp directory and compares them with `cmx-core/conformance/`. It needs `test-support`, which `cmx-core`'s dev-dependency on itself turns on, so every `cargo test` runs it
-- `cmx-core/src/bin/generate_conformance_fixtures.rs` — binary for regenerating conformance golden fixtures
+- `cmx-core/src/conformance.rs` — conformance fixture generator (writes through the `Filesystem` it is given), `conformance_drift` (generates the fixtures in memory and says how the committed ones differ), and the in-memory tests that replay committed cases against the Rust port
+- `cmx-core/src/bin/generate_conformance_fixtures.rs` — binary for regenerating conformance golden fixtures; with `--check` it writes nothing and fails when the committed ones have drifted
 
 TypeScript port additions mirror the Rust artifact API:
 
@@ -407,6 +442,17 @@ TypeScript port specs and linting:
 - The spec of a module sits beside it as `<module>_spec.ts` (`cmx-core-ts/src/agent_spec.ts`). `cmx-core-ts/src/conformance_spec.ts` runs the shared fixtures over the whole package. `tsconfig.build.json` keeps `*_spec.ts` out of the published `dist/`
 - `cmx-core-ts/test-support/` — helpers the specs share. It is outside `src/`, so the build fails if library code imports it
 - Biome lints and formats, and a warning fails the check: `bun run lint`
+
+## xtask — Rules of This Repository
+
+A program that no one installs: `cargo run -p xtask -- check` fails, and names every violation, when the sources break a rule that no compiler or linter knows. Each rule is a function over the sources in memory.
+
+- `xtask/src/main.rs` — reads the repository, applies every rule, prints the violations
+- `xtask/src/tree.rs` — the sources in memory; also fails when there is nothing to check
+- `xtask/src/architecture_doc.rs` — the architecture map here names every module and no file that is gone, and every module has its `//!` header
+- `xtask/src/core_errors.rs` — `anyhow` stays in `main.rs`, `dispatch/` and `error.rs` of `cmx`
+- `xtask/src/flag_boundary.rs` — no bare `bool` for a command-line flag past the dispatch boundary
+- `xtask/src/canonical_helpers.rs` — decisions of `cmx` with one home (version label, apply hint, managed platforms, home provenance, path kinds) are not written again somewhere else
 
 ## Spec
 

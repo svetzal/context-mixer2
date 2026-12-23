@@ -70,6 +70,12 @@ jobs:
           path: all-features-tests.log
           retention-days: 7
 
+      - name: Rules of this repository
+        run: cargo run -p xtask -- check
+
+      - name: Drift of the conformance fixtures
+        run: cargo run -p cmx-core --features test-support --bin generate-conformance-fixtures -- --check
+
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked
 

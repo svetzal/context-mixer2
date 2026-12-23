@@ -5,11 +5,12 @@
 //!
 //! This crate is the fixtures' oracle: [`generate_conformance_fixtures`] derives them
 //! from the in-memory `test-support` implementation and writes them through the
-//! [`Filesystem`] it is given. `cargo test` confirms the reference stays a faithful
-//! source of truth: the tests in this module replay committed cases in memory, and
-//! `tests/conformance.rs` regenerates the whole tree and compares it with the
-//! committed one on disk. The `cmx-core-ts` port runs the same fixtures via
-//! `bun test` to prove behavioral parity.
+//! [`Filesystem`] it is given. Two gates confirm that the reference stays a faithful
+//! source of truth. The tests in this module replay committed cases in memory, under
+//! `cargo test`. [`conformance_drift`] generates the whole tree again in memory and
+//! compares it with the committed one, under `generate-conformance-fixtures --check`.
+//! The `cmx-core-ts` port runs the same fixtures via `bun test` to prove behavioral
+//! parity.
 
 use anyhow::{Context, Result, bail, ensure};
 use jiff::Timestamp;
@@ -22,6 +23,7 @@ use crate::config;
 use crate::declared_version;
 use crate::frontmatter;
 use crate::gateway::Filesystem;
+use crate::gateway::fakes::FakeFilesystem;
 use crate::lockfile;
 use crate::platform::Platform;
 use crate::sharing;
@@ -55,6 +57,80 @@ pub fn generate_conformance_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<
     generate_target_resolve_fixtures(&out.join("target-resolve"), fs)?;
     generate_install_e2e_fixtures(&out.join("install-e2e"), fs)?;
     Ok(())
+}
+
+/// The files of a tree and their content, by path relative to its root.
+type FileTree = BTreeMap<PathBuf, Vec<u8>>;
+
+/// Say how the fixtures committed under `committed` in `fs` differ from what
+/// [`generate_conformance_fixtures`] writes now, with one line for each file.
+///
+/// The new ones are generated in memory, so `fs` is only read. No lines means that
+/// the committed fixtures are up to date.
+///
+/// ```
+/// use cmx_core::conformance::{conformance_drift, generate_conformance_fixtures};
+/// use cmx_core::gateway::{Filesystem, fakes::FakeFilesystem};
+/// use std::path::Path;
+///
+/// let (fs, committed) = (FakeFilesystem::new(), Path::new("/repo/conformance"));
+/// generate_conformance_fixtures(committed, &fs)?;
+/// assert!(conformance_drift(committed, &fs)?.is_empty());
+///
+/// fs.remove_file(&committed.join("README.md"))?;
+/// assert_eq!(conformance_drift(committed, &fs)?, ["README.md is missing"]);
+/// # Ok::<(), anyhow::Error>(())
+/// ```
+pub fn conformance_drift(committed: &Path, fs: &dyn Filesystem) -> Result<Vec<String>> {
+    let (memory, out) = (FakeFilesystem::new(), Path::new("/conformance"));
+    generate_conformance_fixtures(out, &memory)?;
+    Ok(drift(&read_tree(committed, fs)?, &read_tree(out, &memory)?))
+}
+
+/// Read every file below `root`. A folder without files is not in the result: git
+/// cannot track one, so it is in a tree that was just generated and not in a checkout.
+fn read_tree(root: &Path, fs: &dyn Filesystem) -> Result<FileTree> {
+    let mut files = FileTree::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs.read_dir(&folder)? {
+            if entry.is_dir {
+                folders.push(entry.path);
+            } else {
+                let content = fs.read(&entry.path)?;
+                files.insert(entry.path.strip_prefix(root)?.to_path_buf(), content);
+            }
+        }
+    }
+    Ok(files)
+}
+
+/// Compare two trees of fixtures. JSON files are compared by value, because ports
+/// read them that way, and every other file by its bytes.
+fn drift(committed: &FileTree, generated: &FileTree) -> Vec<String> {
+    let paths: BTreeSet<_> = committed.keys().chain(generated.keys()).collect();
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let what = match (committed.get(path), generated.get(path)) {
+                (None, _) => "is missing",
+                (_, None) => "is not generated any more",
+                (Some(old), Some(new)) if path.extension().is_some_and(|ext| ext == "json") => {
+                    json_drift(old, new)?
+                }
+                (Some(old), Some(new)) => (old != new).then_some("has different bytes")?,
+            };
+            Some(format!("{} {what}", path.display()))
+        })
+        .collect()
+}
+
+fn json_drift(committed: &[u8], generated: &[u8]) -> Option<&'static str> {
+    let value = |bytes| serde_json::from_slice::<Value>(bytes).ok();
+    match (value(committed), value(generated)) {
+        (None, _) => Some("is not valid JSON"),
+        (old, new) => (old != new).then_some("has a different JSON value"),
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -2180,7 +2256,7 @@ Every case is generated from the Rust reference implementation with:
 cargo run -p cmx-core --features test-support --bin generate-conformance-fixtures
 ```
 
-The generator is a dedicated `test-support` binary so regeneration is explicit and reproducible, while the drift-guard test reuses the same library function in CI.
+The generator is a dedicated `test-support` binary so regeneration is explicit and reproducible, while the drift guard reuses the same library function in CI.
 
 ## Fixed environment
 
@@ -2486,7 +2562,7 @@ Ports should materialize `bundle/`, `pre/tree/`, and `pre/locks/` into an isolat
 
 ## Drift guard
 
-`cargo test --workspace` includes a drift-guard test that regenerates this entire tree into a temp directory and compares it against the committed fixtures. JSON files are compared by parsed value; all other files are compared byte-for-byte.
+The same command with `-- --check` at its end changes nothing. It generates this entire tree again in memory, compares it with the committed fixtures, and fails when they differ. JSON files are compared by parsed value; all other files are compared byte-for-byte. It is one of the quality gates.
 "#;
 
 #[cfg(test)]
@@ -2495,6 +2571,72 @@ mod tests {
     use crate::artifact_install::{
         ArtifactIdentity, ArtifactInstallPlan, ArtifactInstaller, BundledArtifact,
     };
+
+    fn file_tree(files: &[(&str, &str)]) -> FileTree {
+        files
+            .iter()
+            .map(|(path, content)| (PathBuf::from(path), content.as_bytes().to_vec()))
+            .collect()
+    }
+
+    #[test]
+    fn equal_trees_have_no_drift() {
+        let tree = file_tree(&[("a/case.json", "{\"a\": 1}"), ("README.md", "# Cases\n")]);
+        assert_eq!(drift(&tree, &tree), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_file_that_only_one_tree_has_is_drift() {
+        let (one, both) =
+            (file_tree(&[("a.md", "")]), file_tree(&[("a.md", ""), ("cases/b.md", "")]));
+        assert_eq!(drift(&one, &both), ["cases/b.md is missing"]);
+        assert_eq!(drift(&both, &one), ["cases/b.md is not generated any more"]);
+    }
+
+    #[test]
+    fn json_is_compared_by_value() {
+        let generated = file_tree(&[("case.json", "{\"a\": 1, \"b\": [2]}")]);
+        let against = |text| drift(&file_tree(&[("case.json", text)]), &generated);
+        assert_eq!(against("{\n  \"b\": [2],\n  \"a\": 1\n}\n"), Vec::<String>::new());
+        assert_eq!(against("{\"a\": 1, \"b\": []}"), ["case.json has a different JSON value"]);
+        assert_eq!(against("{\"a\": 1"), ["case.json is not valid JSON"]);
+    }
+
+    #[test]
+    fn other_files_are_compared_by_their_bytes() {
+        let (unix, dos) = (file_tree(&[("SKILL.md", "a\n")]), file_tree(&[("SKILL.md", "a\r\n")]));
+        assert_eq!(drift(&unix, &dos), ["SKILL.md has different bytes"]);
+    }
+
+    #[test]
+    fn the_committed_tree_is_compared_with_a_new_one_and_left_alone() {
+        let (fs, committed) = (FakeFilesystem::new(), Path::new("/repo/conformance"));
+        generate_conformance_fixtures(committed, &fs).unwrap();
+        fs.remove_dir_all(&committed.join("checksum")).unwrap();
+        fs.add_file(committed.join("install-e2e/old/case.json"), "{}");
+        fs.add_file(committed.join("paths/manifest.json"), "{}");
+        fs.add_dir(committed.join("empty"));
+        let before = fs.snapshot_files();
+
+        assert_eq!(
+            conformance_drift(committed, &fs).unwrap(),
+            [
+                "checksum/manifest.json is missing",
+                "install-e2e/old/case.json is not generated any more",
+                "paths/manifest.json has a different JSON value",
+            ]
+        );
+        assert_eq!(fs.snapshot_files(), before);
+    }
+
+    #[test]
+    fn committed_fixtures_that_cannot_be_found_are_an_error_or_drift() {
+        let fs = FakeFilesystem::new();
+        conformance_drift(Path::new("/nowhere"), &fs).unwrap_err();
+        fs.add_dir("/empty");
+        let drift = conformance_drift(Path::new("/empty"), &fs).unwrap();
+        assert!(drift.contains(&"README.md is missing".to_string()), "{drift:?}");
+    }
 
     #[test]
     fn agent_transform_cases_replay_against_the_committed_manifest() {

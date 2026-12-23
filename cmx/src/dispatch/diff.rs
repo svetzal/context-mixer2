@@ -2,8 +2,9 @@
 
 use anyhow::Result;
 
-use crate::context::AppContext;
 use crate::types::ArtifactKind;
+
+use super::Session;
 
 /// One-line note shown in place of the analysis when the LLM summary failed
 /// (gateway not configured, auth error, network error, ...). Never surfaces
@@ -28,14 +29,14 @@ pub fn handle_diff(
     name: &str,
     kind: ArtifactKind,
     full: bool,
-    ctx: &AppContext<'_>,
+    session: &Session<'_>,
 ) -> Result<crate::diff::DiffOutput> {
-    use crate::dispatch::info::build_llm_runtime;
-    match build_llm_runtime(ctx) {
-        Ok(runner) => {
-            let diff_ctx = ctx.with_llm(&runner.llm);
-            Ok(runner
-                .rt
+    let ctx = session.ctx;
+    match session.connect_configured_llm() {
+        Ok(llm) => {
+            let diff_ctx = ctx.with_llm(&*llm.client);
+            Ok(llm
+                .runtime
                 .block_on(crate::diff::diff_with_analysis(name, kind, full, &diff_ctx))?)
         }
         Err(e) => {
@@ -55,9 +56,9 @@ pub fn handle_diff(
     name: &str,
     kind: ArtifactKind,
     full: bool,
-    ctx: &AppContext<'_>,
+    session: &Session<'_>,
 ) -> Result<crate::diff::DiffOutput> {
-    let mut output = crate::diff::diff(name, kind, full, ctx)?;
+    let mut output = crate::diff::diff(name, kind, full, session.ctx)?;
     if !output.show_full && !output.is_up_to_date {
         output.analysis_note = Some(crate::diff::llm_lean_note());
     }

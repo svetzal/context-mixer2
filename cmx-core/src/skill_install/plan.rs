@@ -736,7 +736,7 @@ mod tests {
         let not_utf8 = TestContext::new();
         let mut bytes = b"---\nversion: 9.0.0\n---\n".to_vec();
         bytes.push(0xff);
-        not_utf8.fs.write_bytes(&skill_dir(&not_utf8).join("SKILL.md"), &bytes).unwrap();
+        not_utf8.fs.add_file(skill_dir(&not_utf8).join("SKILL.md"), bytes);
         let no_skill_md = TestContext::new();
         no_skill_md.fs.add_dir(skill_dir(&no_skill_md));
 

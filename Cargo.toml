@@ -1,5 +1,5 @@
 [workspace]
-members = ["cmx", "cmx-core"]
+members = ["cmx", "cmx-core", "xtask"]
 resolver = "3"
 
 [workspace.package]

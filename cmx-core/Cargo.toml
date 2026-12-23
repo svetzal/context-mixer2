@@ -12,10 +12,6 @@ repository = "https://github.com/svetzal/context-mixer2"
 readme = "README.md"
 keywords = ["agent", "skills", "cli", "install", "claude"]
 categories = ["development-tools", "filesystem"]
-# The drift guard guards this repository's committed fixtures. It needs the
-# dev-dependency on ourselves below, which the published manifest does not have,
-# so `cargo test` on the published crate would not compile with it.
-exclude = ["tests/conformance.rs"]
 
 [features]
 default = []
@@ -41,10 +37,6 @@ tokio = { version = "1", features = ["rt"], optional = true }
 mojentic = { version = "4.0", features = ["full"], optional = true }
 
 [dev-dependencies]
-# Turns on `test-support` for this crate's own tests, so `tests/conformance.rs`
-# always runs, whatever features the command names. Keep it path-only: cargo
-# drops a dev-dependency with no version from the published manifest.
-cmx-core = { path = ".", features = ["test-support"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "macros"] }
 

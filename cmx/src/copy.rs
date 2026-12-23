@@ -217,6 +217,7 @@ mod tests {
             "/source/agents/my-agent.md",
             "---\nname: my-agent\ndescription: An agent\n---\n",
         );
+        t.fs.add_dir("/dest/agents");
 
         let ctx = t.ctx();
         let result = copy_artifact(
@@ -238,6 +239,7 @@ mod tests {
         let source_cs = crate::checksum::checksum_artifact(source, kind, &t.fs).unwrap();
         let predicted = installed_checksum_for(source, kind, "my-art", &source_cs, &ctx).unwrap();
         let dest = Path::new("/dest/my-art");
+        t.fs.add_dir("/dest");
         copy_artifact(source, dest, kind, "my-art", &ctx).unwrap();
         let actual = crate::checksum::checksum_artifact(dest, kind, &t.fs).unwrap();
         assert_eq!(predicted, actual);

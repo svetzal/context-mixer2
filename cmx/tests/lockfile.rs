@@ -1,11 +1,12 @@
-//! Integration tests for lock file read/write behavior.
+//! Lock file read/write behavior.
 
-use cmx::gateway::real::RealFilesystem;
+use cmx::gateway::Filesystem;
+use cmx::gateway::fakes::FakeFilesystem;
 use cmx::lockfile::{load_from, save_to};
 use cmx::types::{ArtifactKind, LockEntry, LockFile, LockSource};
 use cmx_core::error::CmxError;
 use std::collections::BTreeMap;
-use tempfile::TempDir;
+use std::path::Path;
 
 fn sample_lock_file() -> LockFile {
     let mut packages = BTreeMap::new();
@@ -31,12 +32,13 @@ fn sample_lock_file() -> LockFile {
 
 #[test]
 fn save_and_load_round_trips_all_fields() {
-    let dir = TempDir::new().unwrap();
-    let path = dir.path().join("cmx-lock.json");
+    let fs = FakeFilesystem::new();
+    let dir = Path::new("/work");
+    let path = dir.join("cmx-lock.json");
 
     let original = sample_lock_file();
-    save_to(&original, &path, &RealFilesystem).unwrap();
-    let restored = load_from(&path, &RealFilesystem).unwrap();
+    save_to(&original, &path, &fs).unwrap();
+    let restored = load_from(&path, &fs).unwrap();
 
     assert_eq!(restored.version, original.version);
     let entry = restored.packages.get("rust-craftsperson").expect("entry present");
@@ -50,34 +52,37 @@ fn save_and_load_round_trips_all_fields() {
 
 #[test]
 fn save_creates_parent_directories() {
-    let dir = TempDir::new().unwrap();
-    let path = dir.path().join("nested").join("dir").join("cmx-lock.json");
+    let fs = FakeFilesystem::new();
+    let dir = Path::new("/work");
+    let path = dir.join("nested").join("dir").join("cmx-lock.json");
 
     let lock = LockFile {
         version: 1,
         packages: BTreeMap::new(),
     };
-    save_to(&lock, &path, &RealFilesystem).unwrap();
-    assert!(path.exists());
+    save_to(&lock, &path, &fs).unwrap();
+    assert!(fs.exists(&path));
 }
 
 #[test]
 fn load_nonexistent_path_returns_empty_default() {
-    let dir = TempDir::new().unwrap();
-    let path = dir.path().join("does-not-exist.json");
+    let fs = FakeFilesystem::new();
+    let dir = Path::new("/work");
+    let path = dir.join("does-not-exist.json");
 
-    let lock = load_from(&path, &RealFilesystem).unwrap();
+    let lock = load_from(&path, &fs).unwrap();
     assert_eq!(lock.version, 1);
     assert!(lock.packages.is_empty());
 }
 
 #[test]
 fn load_invalid_json_returns_error() {
-    let dir = TempDir::new().unwrap();
-    let path = dir.path().join("bad.json");
-    std::fs::write(&path, b"not valid json").unwrap();
+    let fs = FakeFilesystem::new();
+    let dir = Path::new("/work");
+    let path = dir.join("bad.json");
+    fs.add_file(&path, b"not valid json");
 
-    let err = load_from(&path, &RealFilesystem).err().expect("invalid JSON must be rejected");
+    let err = load_from(&path, &fs).err().expect("invalid JSON must be rejected");
     assert!(
         matches!(&err, CmxError::Json { path: reported, .. } if *reported == path),
         "expected a JSON error naming {}, got {err:?}",
@@ -87,14 +92,15 @@ fn load_invalid_json_returns_error() {
 
 #[test]
 fn load_empty_packages_produces_empty_map() {
-    let dir = TempDir::new().unwrap();
-    let path = dir.path().join("cmx-lock.json");
+    let fs = FakeFilesystem::new();
+    let dir = Path::new("/work");
+    let path = dir.join("cmx-lock.json");
 
     let empty = LockFile {
         version: 1,
         packages: BTreeMap::new(),
     };
-    save_to(&empty, &path, &RealFilesystem).unwrap();
-    let restored = load_from(&path, &RealFilesystem).unwrap();
+    save_to(&empty, &path, &fs).unwrap();
+    let restored = load_from(&path, &fs).unwrap();
     assert!(restored.packages.is_empty());
 }

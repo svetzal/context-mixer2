@@ -5,13 +5,12 @@ use anyhow::Result;
 use std::process::ExitCode;
 
 use crate::cli::{self, ArtifactAction};
-use crate::context::AppContext;
 use crate::dispatch::scope_from;
 use crate::flags::{Force, RunMode, Selection};
 use crate::platform::{Platform, platforms_label};
 use crate::types::{ArtifactKind, InstallScope};
 
-use super::{print_json, usage_error};
+use super::{Session, usage_error};
 
 /// Dispatch `cmx agent install` / `cmx skill install`: refresh stale sources,
 /// then install either every eligible artifact (`--all`) or the named ones.
@@ -22,13 +21,13 @@ pub fn handle_install(
     force: Force,
     kind: ArtifactKind,
     selector: Option<Platform>,
-    ctx: &AppContext<'_>,
+    session: &mut Session<'_>,
 ) -> Result<ExitCode> {
-    crate::source_update::ensure_fresh(ctx)?;
-    let targets = crate::install::resolve_targets(selector, kind, scope, ctx)?;
+    crate::source_update::ensure_fresh(session.ctx)?;
+    let targets = crate::install::resolve_targets(selector, kind, scope, session.ctx)?;
     if all.is_all() {
-        let result = crate::install::install_all(kind, scope, force, &targets, ctx)?;
-        print!("{result}");
+        let result = crate::install::install_all(kind, scope, force, &targets, session.ctx)?;
+        session.print(&result)?;
         Ok(ExitCode::SUCCESS)
     } else if names.is_empty() {
         Err(usage_error(
@@ -36,9 +35,10 @@ pub fn handle_install(
             &format!("cmx {kind} install <name>"),
         ))
     } else {
-        let result = crate::install::install_many(names, kind, scope, force, &targets, ctx)?;
+        let result =
+            crate::install::install_many(names, kind, scope, force, &targets, session.ctx)?;
         let any_failed = !result.failed.is_empty();
-        print!("{result}");
+        session.print(&result)?;
         Ok(if any_failed {
             ExitCode::FAILURE
         } else {
@@ -56,23 +56,23 @@ pub fn handle_update(
     force: Force,
     kind: ArtifactKind,
     selector: Option<Platform>,
-    ctx: &AppContext<'_>,
+    session: &mut Session<'_>,
 ) -> Result<ExitCode> {
-    crate::source_update::ensure_fresh(ctx)?;
+    crate::source_update::ensure_fresh(session.ctx)?;
     if all.is_all() {
-        let result = crate::install::update_all(kind, force, ctx)?;
-        print!("{result}");
+        let result = crate::install::update_all(kind, force, session.ctx)?;
+        session.print(&result)?;
         Ok(ExitCode::SUCCESS)
     } else if let Some(name) = name {
-        let result = crate::install::update(&name, kind, force, ctx)?;
-        print!("{result}");
+        let result = crate::install::update(&name, kind, force, session.ctx)?;
+        session.print(&result)?;
         if selector.is_none() && !result.sibling_drifted_platforms.is_empty() {
-            print_update_note(
+            session.notice(&update_note(
                 &name,
                 kind,
                 &result.updated.platforms,
                 &result.sibling_drifted_platforms,
-            );
+            ))?;
         }
         Ok(ExitCode::SUCCESS)
     } else {
@@ -83,21 +83,21 @@ pub fn handle_update(
     }
 }
 
-fn print_update_note(
+fn update_note(
     name: &str,
     kind: ArtifactKind,
     updated_platforms: &[Platform],
     sibling_platforms: &[Platform],
-) {
+) -> String {
     let sibling_list = platforms_label(sibling_platforms);
     let updated = platforms_label(updated_platforms);
     match kind {
-        ArtifactKind::Skill => eprintln!(
+        ArtifactKind::Skill => format!(
             "note: '{name}' is also installed on {sibling_list} and remains out of sync there; \
              'update' only targets {updated}. Reconcile the other copies with \
              'cmx skill sync {name}'."
         ),
-        ArtifactKind::Agent => eprintln!(
+        ArtifactKind::Agent => format!(
             "note: '{name}' is also installed on {sibling_list} and remains drifted there; \
              'update' only targets {updated}. Re-run 'cmx agent update {name} \
              --platform <platform> --force' for each remaining platform."
@@ -112,7 +112,7 @@ pub fn handle_uninstall(
     scope: InstallScope,
     kind: ArtifactKind,
     selector: Option<Platform>,
-    ctx: &AppContext<'_>,
+    session: &mut Session<'_>,
 ) -> Result<ExitCode> {
     if names.is_empty() {
         return Err(usage_error(
@@ -120,9 +120,9 @@ pub fn handle_uninstall(
             &format!("cmx {kind} uninstall <name>"),
         ));
     }
-    let result = crate::uninstall::uninstall_many(names, kind, scope, selector, ctx)?;
+    let result = crate::uninstall::uninstall_many(names, kind, scope, selector, session.ctx)?;
     let none_removed = result.removed.is_empty();
-    print!("{result}");
+    session.print(&result)?;
     Ok(if none_removed {
         ExitCode::FAILURE
     } else {
@@ -136,7 +136,7 @@ pub fn handle_artifact(
     action: ArtifactAction,
     kind: ArtifactKind,
     selector: Option<Platform>,
-    ctx: &AppContext<'_>,
+    session: &mut Session<'_>,
 ) -> Result<ExitCode> {
     match action {
         ArtifactAction::Install {
@@ -151,25 +151,25 @@ pub fn handle_artifact(
             Force::from_flag(force),
             kind,
             selector,
-            ctx,
+            session,
         ),
         ArtifactAction::List { all, output } => {
-            let report = crate::list::list_kind(kind, all, ctx)?;
+            let report = crate::list::list_kind(kind, all, session.ctx)?;
             if output.json {
-                print_json(&crate::display::json::list_kind_json(&report))?;
+                session.print_json(&crate::display::json::list_kind_json(&report))?;
             } else {
-                print!("{report}");
+                session.print(&report)?;
             }
             Ok(ExitCode::SUCCESS)
         }
         ArtifactAction::Info { name, output } => {
-            super::info::handle_info(&name, Some(kind), output.json, ctx)
+            super::info::handle_info(&name, Some(kind), output.json, session)
                 .map(|()| ExitCode::SUCCESS)
         }
         ArtifactAction::Diff { name, full } => {
-            crate::source_update::ensure_fresh(ctx)?;
-            let output = super::diff::handle_diff(&name, kind, full, ctx)?;
-            print!("{output}");
+            crate::source_update::ensure_fresh(session.ctx)?;
+            let output = super::diff::handle_diff(&name, kind, full, session)?;
+            session.print(&output)?;
             Ok(ExitCode::SUCCESS)
         }
         ArtifactAction::Update { name, all, force } => handle_update(
@@ -178,7 +178,7 @@ pub fn handle_artifact(
             Force::from_flag(force),
             kind,
             selector,
-            ctx,
+            session,
         ),
         ArtifactAction::Sync {
             name,
@@ -188,22 +188,24 @@ pub fn handle_artifact(
             local,
         } => {
             let scope = scope_from(local);
-            let mode = cli::run_mode(dry_run, apply);
-            let result = crate::sync::sync(&name, kind, scope, from, mode, ctx)?;
-            print!("{result}");
+            let mode = cli::run_mode(dry_run, apply, session.err)?;
+            let result = crate::sync::sync(&name, kind, scope, from, mode, session.ctx)?;
+            session.print(&result)?;
             Ok(ExitCode::SUCCESS)
         }
         ArtifactAction::Promote { name, from, apply } => {
             let mode = RunMode::from_flag(apply);
-            let result = crate::promote::promote(&name, kind, from.or(selector), mode, ctx)?;
-            print!("{result}");
+            let result =
+                crate::promote::promote(&name, kind, from.or(selector), mode, session.ctx)?;
+            session.print(&result)?;
             Ok(ExitCode::SUCCESS)
         }
         ArtifactAction::Uninstall { names, local } => {
-            handle_uninstall(&names, scope_from(local), kind, selector, ctx)
+            handle_uninstall(&names, scope_from(local), kind, selector, session)
         }
         ArtifactAction::Unadopt { names, external } => {
-            super::adopt::handle_unadopt(&names, kind, external, ctx).map(|()| ExitCode::SUCCESS)
+            super::adopt::handle_unadopt(&names, kind, external, session)
+                .map(|()| ExitCode::SUCCESS)
         }
         ArtifactAction::Adopt {
             names,
@@ -213,7 +215,7 @@ pub fn handle_artifact(
             local,
         } => {
             if deprecated_from.is_some() {
-                eprintln!("--from is deprecated; use --from-dir");
+                session.notice("--from is deprecated; use --from-dir")?;
             }
             super::adopt::handle_adopt(
                 &names,
@@ -221,7 +223,7 @@ pub fn handle_artifact(
                 Selection::from_flag(all),
                 from_dir.as_deref().or(deprecated_from.as_deref()),
                 crate::flags::SurveyScope::from_flag(local),
-                ctx,
+                session,
             )
             .map(|()| ExitCode::SUCCESS)
         }
@@ -231,7 +233,7 @@ pub fn handle_artifact(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dispatch::test_support::{fake_trio, make_test_ctx};
+    use crate::dispatch::test_support::{fake_trio, in_session, make_test_ctx};
     use crate::gateway::Filesystem;
     use crate::lockfile;
     use crate::platform::Platform;
@@ -241,17 +243,19 @@ mod tests {
     fn handle_artifact_install_empty_names_errors() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        let result = handle_artifact(
-            ArtifactAction::Install {
-                names: vec![],
-                all: false,
-                local: false,
-                force: false,
-            },
-            ArtifactKind::Agent,
-            None,
-            &ctx,
-        );
+        let result = in_session(&ctx, |session| {
+            handle_artifact(
+                ArtifactAction::Install {
+                    names: vec![],
+                    all: false,
+                    local: false,
+                    force: false,
+                },
+                ArtifactKind::Agent,
+                None,
+                session,
+            )
+        });
         assert!(result.is_err());
         let err = result.unwrap_err().to_string();
         assert!(err.contains("all"));
@@ -264,17 +268,19 @@ mod tests {
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
         // "nonexistent" is not in any source → install_many puts it in `failed`
         // → previously process::exit(1), now returns Ok(ExitCode::FAILURE)
-        let result = handle_artifact(
-            ArtifactAction::Install {
-                names: vec!["nonexistent".to_string()],
-                all: false,
-                local: false,
-                force: false,
-            },
-            ArtifactKind::Agent,
-            None,
-            &ctx,
-        );
+        let result = in_session(&ctx, |session| {
+            handle_artifact(
+                ArtifactAction::Install {
+                    names: vec!["nonexistent".to_string()],
+                    all: false,
+                    local: false,
+                    force: false,
+                },
+                ArtifactKind::Agent,
+                None,
+                session,
+            )
+        });
         assert!(result.is_ok(), "expected Ok, not Err: {:?}", result.err());
         assert_eq!(result.unwrap(), ExitCode::FAILURE);
     }
@@ -283,16 +289,18 @@ mod tests {
     fn handle_artifact_update_no_name_no_all_errors() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        let result = handle_artifact(
-            ArtifactAction::Update {
-                name: None,
-                all: false,
-                force: false,
-            },
-            ArtifactKind::Agent,
-            None,
-            &ctx,
-        );
+        let result = in_session(&ctx, |session| {
+            handle_artifact(
+                ArtifactAction::Update {
+                    name: None,
+                    all: false,
+                    force: false,
+                },
+                ArtifactKind::Agent,
+                None,
+                session,
+            )
+        });
         assert!(result.is_err());
         assert!(
             result.unwrap_err().to_string().contains("try: cmx agent update <name>"),
@@ -304,15 +312,17 @@ mod tests {
     fn handle_artifact_uninstall_empty_names_errors() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        let result = handle_artifact(
-            ArtifactAction::Uninstall {
-                names: vec![],
-                local: false,
-            },
-            ArtifactKind::Agent,
-            None,
-            &ctx,
-        );
+        let result = in_session(&ctx, |session| {
+            handle_artifact(
+                ArtifactAction::Uninstall {
+                    names: vec![],
+                    local: false,
+                },
+                ArtifactKind::Agent,
+                None,
+                session,
+            )
+        });
         assert!(result.is_err());
         assert!(
             result.unwrap_err().to_string().contains("try: cmx agent uninstall <name>"),
@@ -371,16 +381,18 @@ mod tests {
             .unwrap();
         }
 
-        let result = handle_artifact(
-            ArtifactAction::Promote {
-                name: "pf".to_string(),
-                from: Some(Platform::Claude),
-                apply: true,
-            },
-            ArtifactKind::Skill,
-            Some(Platform::Codex),
-            &ctx,
-        );
+        let result = in_session(&ctx, |session| {
+            handle_artifact(
+                ArtifactAction::Promote {
+                    name: "pf".to_string(),
+                    from: Some(Platform::Claude),
+                    apply: true,
+                },
+                ArtifactKind::Skill,
+                Some(Platform::Codex),
+                session,
+            )
+        });
         assert_eq!(result.unwrap(), ExitCode::SUCCESS);
 
         let home_skill = paths.config_dir.join("home").join("skills").join("pf").join("SKILL.md");

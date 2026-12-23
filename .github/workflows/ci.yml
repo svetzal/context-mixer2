@@ -44,6 +44,12 @@ jobs:
       - name: Tests (all features)
         run: cargo test --all-features
 
+      - name: Rules of this repository
+        run: cargo run -p xtask -- check
+
+      - name: Drift of the conformance fixtures
+        run: cargo run -p cmx-core --features test-support --bin generate-conformance-fixtures -- --check
+
       - name: Docs (workspace, all features)
         # Warnings are not errors here. The next step makes them errors for
         # cmx-core, the published library.

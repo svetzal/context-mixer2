@@ -14,12 +14,11 @@
 //! the next call.
 //!
 //! Conversion from raw `bool` (as received from clap) happens exactly once at
-//! the dispatch boundary in `cmx/src/dispatch/` and `cmx/src/main.rs`; only
-//! those sites should call the `from_flag` constructors. `cmx/tests/flag_boundary.rs`
-//! enforces that a bare `bool` named `force`/`purge`/`apply`/`local`/
-//! `include_local` never appears as a function parameter outside that
-//! boundary (report/serde struct fields are exempt — see that test's doc
-//! comment).
+//! the dispatch boundary in `cmx/src/dispatch/`; only those sites should call
+//! the `from_flag` constructors. `cargo run -p xtask -- check` enforces that a
+//! bare `bool` named `force`/`purge`/`apply`/`local`/`include_local` never
+//! appears as a function parameter outside that boundary (report/serde struct
+//! fields are exempt — see `xtask/src/flag_boundary.rs`).
 
 /// Whether a mutating command should execute changes or only preview them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

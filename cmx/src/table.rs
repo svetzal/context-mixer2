@@ -1,6 +1,6 @@
 //! Table rendering helpers.
 
-/// A generic columnar table renderer that prints an indented, padded table to stdout.
+/// A generic columnar table renderer that lays out an indented, padded table.
 ///
 /// Columns `0..padded_cols` are right-padded to their maximum width. Any columns
 /// at index `padded_cols` or beyond are printed unpadded, joined by two spaces.
@@ -25,11 +25,14 @@
 ///         vec!["my-agent".to_string(), "1.0.0".to_string(), "ok".to_string()],
 ///     ],
 /// };
-/// table.print();
-/// // Output:
-/// //   Name      Installed
-/// //   --------  ---------
-/// //   my-agent  1.0.0      ok
+/// assert_eq!(
+///     table.render(),
+///     concat!(
+///         "  Name      Installed\n",
+///         "  --------  ---------\n",
+///         "  my-agent  1.0.0      ok\n",
+///     )
+/// );
 /// ```
 ///
 /// # Example — trailing column with a header
@@ -44,7 +47,14 @@
 ///         vec!["my-agent".to_string(), "Does cool things.".to_string()],
 ///     ],
 /// };
-/// table.print();
+/// assert_eq!(
+///     table.render(),
+///     concat!(
+///         "  Name      Description\n",
+///         "  --------  -----------\n",
+///         "  my-agent  Does cool things.\n",
+///     )
+/// );
 /// ```
 pub struct Table {
     /// Column header labels. `headers[0..padded_cols]` are padded; any header
@@ -136,11 +146,6 @@ impl Table {
         }
 
         out
-    }
-
-    /// Prints the table to stdout. Delegates to [`render`](Self::render).
-    pub fn print(&self) {
-        print!("{}", self.render());
     }
 }
 

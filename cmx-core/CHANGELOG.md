@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Rust: `gateway::fakes::FakeFilesystem::set_current_dir`, so that relative paths resolve
+  below a folder as they do on a disk.
+- Rust, feature `test-support`: `conformance::conformance_drift`, and `--check` for
+  `generate-conformance-fixtures`, which says how the committed fixtures differ from the
+  generated ones and writes nothing.
+
+### Changed
+
+- Rust: `FakeFilesystem` refuses what `RealFilesystem` refuses, with the same messages: to
+  write, copy or rename into a folder that is missing or onto a folder, to list a file, to
+  make a folder where a file is, and to remove or canonicalize what is not there. A test
+  that relied on one of these must first make the folder with `add_dir`.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

@@ -16,6 +16,16 @@
       "required": true
     },
     {
+      "name": "rules",
+      "command": "cargo run -p xtask -- check",
+      "required": true
+    },
+    {
+      "name": "conformance",
+      "command": "cargo run -p cmx-core --features test-support --bin generate-conformance-fixtures -- --check",
+      "required": true
+    },
+    {
       "name": "coverage",
       "command": "cargo tarpaulin --fail-under 80",
       "required": true

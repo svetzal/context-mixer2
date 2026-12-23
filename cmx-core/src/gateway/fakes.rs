@@ -30,10 +30,15 @@ use crate::error::{CmxError, GitOp, LlmError, Result};
 /// methods that mutate state accept `&self` via interior mutability
 /// (`RefCell`) so that test helpers and trait implementations share the same
 /// borrow.
+///
+/// It answers as the production file system does, also when it refuses: a file
+/// cannot be written into a folder that is not there, for example. `add_file`
+/// is for a test that sets the scene, and creates the folders above the file.
 pub struct FakeFilesystem {
     files: RefCell<BTreeMap<PathBuf, Vec<u8>>>,
     dirs: RefCell<BTreeSet<PathBuf>>,
     aliases: RefCell<BTreeMap<PathBuf, PathBuf>>,
+    current_dir: RefCell<Option<PathBuf>>,
     fail_on_write: RefCell<Option<PathBuf>>,
     fail_on_rename: RefCell<Option<PathBuf>>,
     fail_on_rename_once: RefCell<Option<PathBuf>>,
@@ -47,6 +52,7 @@ impl FakeFilesystem {
             files: RefCell::new(BTreeMap::new()),
             dirs: RefCell::new(BTreeSet::new()),
             aliases: RefCell::new(BTreeMap::new()),
+            current_dir: RefCell::new(None),
             fail_on_write: RefCell::new(None),
             fail_on_rename: RefCell::new(None),
             fail_on_rename_once: RefCell::new(None),
@@ -54,20 +60,61 @@ impl FakeFilesystem {
         }
     }
 
+    /// Work from the folder at `path`, as a program started there does: from now on
+    /// a relative path means one below it, and [`snapshot_files`](Self::snapshot_files)
+    /// gives that file its absolute path. Creates the folder.
+    ///
+    /// Call this before adding files with relative paths. Until it is called, a
+    /// relative path stands for itself.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// let fs = FakeFilesystem::new();
+    /// fs.set_current_dir("/work/project");
+    /// fs.write(Path::new("notes.md"), "mine")?;
+    /// assert_eq!(fs.read_to_string(Path::new("/work/project/notes.md"))?, "mine");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
+    pub fn set_current_dir(&self, path: impl Into<PathBuf>) {
+        let path = path.into();
+        self.add_dir_with_parents(&path);
+        *self.current_dir.borrow_mut() = Some(path);
+    }
+
+    /// The path that `path` stands for in the current folder.
+    fn at(&self, path: &Path) -> PathBuf {
+        match self.current_dir.borrow().as_deref() {
+            // The components leave out each `.` and a separator at the end.
+            Some(folder) if path.is_relative() => folder.join(path).components().collect(),
+            _ => path.to_path_buf(),
+        }
+    }
+
+    fn add_dir_with_parents(&self, path: &Path) {
+        self.dirs.borrow_mut().extend(
+            path.ancestors()
+                .filter(|folder| *folder != Path::new(""))
+                .map(Path::to_path_buf),
+        );
+    }
+
     /// Cause every `write()` and `write_bytes()` to the given path to return an error.
     pub fn set_fail_on_write(&self, path: impl Into<PathBuf>) {
-        *self.fail_on_write.borrow_mut() = Some(path.into());
+        *self.fail_on_write.borrow_mut() = Some(self.at(&path.into()));
     }
 
     /// Cause `rename()` targeting the given destination path to return an error.
     pub fn set_fail_on_rename(&self, path: impl Into<PathBuf>) {
-        *self.fail_on_rename.borrow_mut() = Some(path.into());
+        *self.fail_on_rename.borrow_mut() = Some(self.at(&path.into()));
     }
 
     /// Cause the next `rename()` targeting the given destination path to return an
     /// error, and later ones to succeed.
     pub fn set_fail_on_rename_once(&self, path: impl Into<PathBuf>) {
-        *self.fail_on_rename_once.borrow_mut() = Some(path.into());
+        *self.fail_on_rename_once.borrow_mut() = Some(self.at(&path.into()));
     }
 
     /// Cause all `copy_file()` calls to return an error.
@@ -78,21 +125,16 @@ impl FakeFilesystem {
     /// Insert a file with the given content, automatically registering all
     /// ancestor directories.
     pub fn add_file(&self, path: impl Into<PathBuf>, content: impl Into<Vec<u8>>) {
-        let path = path.into();
-        // Register all ancestor directories
-        let mut current = path.parent();
-        while let Some(parent) = current {
-            if parent != Path::new("") {
-                self.dirs.borrow_mut().insert(parent.to_path_buf());
-            }
-            current = parent.parent();
+        let path = self.at(&path.into());
+        if let Some(parent) = path.parent() {
+            self.add_dir_with_parents(parent);
         }
         self.files.borrow_mut().insert(path, content.into());
     }
 
     /// Explicitly register a directory path.
     pub fn add_dir(&self, path: impl Into<PathBuf>) {
-        self.dirs.borrow_mut().insert(path.into());
+        self.dirs.borrow_mut().insert(self.at(&path.into()));
     }
 
     /// Register `path` as a directory that `canonicalize` resolves to `target`,
@@ -101,19 +143,51 @@ impl FakeFilesystem {
     /// Only `canonicalize` follows the alias: files added below `target` are not
     /// visible below `path`.
     pub fn add_dir_alias(&self, path: impl Into<PathBuf>, target: impl Into<PathBuf>) {
-        let path = path.into();
+        let path = self.at(&path.into());
         self.add_dir(path.clone());
         self.aliases.borrow_mut().insert(path, target.into());
     }
 
     /// Return the stored content for a path, or `None` if absent.
     pub fn get_file_content(&self, path: &Path) -> Option<Vec<u8>> {
-        self.files.borrow().get(path).cloned()
+        self.files.borrow().get(&self.at(path)).cloned()
     }
 
     /// Return true if the path has been added as a file.
     pub fn file_exists(&self, path: &Path) -> bool {
-        self.files.borrow().contains_key(path)
+        self.files.borrow().contains_key(&self.at(path))
+    }
+
+    /// Whether a file can be written at `path`: it is not a folder, and the folder
+    /// that it goes in is there.
+    fn place_for(&self, path: &Path) -> std::io::Result<()> {
+        if self.is_dir(path) {
+            return Err(ErrorKind::IsADirectory.into());
+        }
+        match self.at(path).parent() {
+            Some(folder) if folder != Path::new("") && !self.is_dir(folder) => {
+                Err(self.why_not_a_dir(folder))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn why_not_a_file(&self, path: &Path) -> std::io::Error {
+        let kind = if self.is_dir(path) {
+            ErrorKind::IsADirectory
+        } else {
+            ErrorKind::NotFound
+        };
+        kind.into()
+    }
+
+    fn why_not_a_dir(&self, path: &Path) -> std::io::Error {
+        let kind = if self.is_file(path) {
+            ErrorKind::NotADirectory
+        } else {
+            ErrorKind::NotFound
+        };
+        kind.into()
     }
 
     /// Move a directory and everything below it, failing like the real file
@@ -134,9 +208,10 @@ impl FakeFilesystem {
             });
         }
 
-        let moved = |path: &Path| match path.strip_prefix(from) {
+        let (from, to) = (self.at(from), self.at(to));
+        let moved = |path: &Path| match path.strip_prefix(&from) {
             // Joining an empty rest would add a trailing slash to the path.
-            Ok(rest) if rest == Path::new("") => Some(to.to_path_buf()),
+            Ok(rest) if rest == Path::new("") => Some(to.clone()),
             Ok(rest) => Some(to.join(rest)),
             Err(_) => None,
         };
@@ -165,195 +240,145 @@ impl Default for FakeFilesystem {
     }
 }
 
-/// Build a `CmxError::Io` for a "not found" fake path.
-fn not_found(context: String, path: &Path) -> CmxError {
+/// The error of the production file system for an operation on one path.
+fn failed(operation: &str, path: &Path, source: std::io::Error) -> CmxError {
     CmxError::Io {
-        context,
+        context: format!("Failed to {operation} {}", path.display()),
         path: path.to_path_buf(),
-        source: std::io::Error::new(ErrorKind::NotFound, "file not found"),
+        source,
     }
 }
 
-/// Build a `CmxError::Io` for a "permission denied / injected failure" fake path.
-fn fake_write_failure(path: &Path) -> CmxError {
-    CmxError::Io {
-        context: format!("Failed to write {}", path.display()),
-        path: path.to_path_buf(),
-        source: std::io::Error::new(ErrorKind::PermissionDenied, "injected write failure"),
-    }
+/// The failure that a test asked for.
+fn injected(operation: &str) -> std::io::Error {
+    std::io::Error::new(ErrorKind::PermissionDenied, format!("injected {operation} failure"))
 }
 
 impl Filesystem for FakeFilesystem {
     fn exists(&self, path: &Path) -> bool {
-        self.files.borrow().contains_key(path) || self.dirs.borrow().contains(path)
+        self.is_file(path) || self.is_dir(path)
     }
 
     fn is_dir(&self, path: &Path) -> bool {
-        self.dirs.borrow().contains(path)
+        self.dirs.borrow().contains(&self.at(path))
     }
 
     fn is_file(&self, path: &Path) -> bool {
-        self.files.borrow().contains_key(path)
+        self.file_exists(path)
     }
 
     fn read_to_string(&self, path: &Path) -> Result<String> {
-        match self.files.borrow().get(path).cloned() {
-            Some(bytes) => String::from_utf8(bytes).map_err(|e| CmxError::Io {
-                context: format!("Failed to read {}", path.display()),
-                path: path.to_path_buf(),
-                source: std::io::Error::new(std::io::ErrorKind::InvalidData, e),
-            }),
-            None => Err(not_found(format!("File not found: {}", path.display()), path)),
-        }
+        String::from_utf8(self.read(path)?)
+            .map_err(|e| failed("read", path, std::io::Error::new(ErrorKind::InvalidData, e)))
     }
 
     fn read(&self, path: &Path) -> Result<Vec<u8>> {
-        match self.files.borrow().get(path).cloned() {
-            Some(bytes) => Ok(bytes),
-            None => Err(not_found(format!("File not found: {}", path.display()), path)),
-        }
+        self.get_file_content(path)
+            .ok_or_else(|| failed("read", path, self.why_not_a_file(path)))
     }
 
     fn write(&self, path: &Path, contents: &str) -> Result<()> {
-        if self.fail_on_write.borrow().as_deref() == Some(path) {
-            return Err(fake_write_failure(path));
-        }
-        self.add_file(path.to_path_buf(), contents.as_bytes().to_vec());
-        Ok(())
+        self.write_bytes(path, contents.as_bytes())
     }
 
     fn write_bytes(&self, path: &Path, contents: &[u8]) -> Result<()> {
-        if self.fail_on_write.borrow().as_deref() == Some(path) {
-            return Err(fake_write_failure(path));
+        if self.fail_on_write.borrow().as_ref() == Some(&self.at(path)) {
+            return Err(failed("write", path, injected("write")));
         }
-        self.add_file(path.to_path_buf(), contents.to_vec());
+        self.place_for(path).map_err(|e| failed("write", path, e))?;
+        self.add_file(path, contents);
         Ok(())
     }
 
     fn create_dir_all(&self, path: &Path) -> Result<()> {
-        let mut current = Some(path);
-        while let Some(p) = current {
-            if p != Path::new("") {
-                self.dirs.borrow_mut().insert(p.to_path_buf());
-            }
-            current = p.parent();
+        if path.ancestors().any(|folder| self.is_file(folder)) {
+            return Err(failed("create directory", path, ErrorKind::NotADirectory.into()));
         }
+        self.add_dir_with_parents(&self.at(path));
         Ok(())
     }
 
     fn copy_file(&self, src: &Path, dest: &Path) -> Result<()> {
+        let failed = |source| CmxError::Io {
+            context: format!("Failed to copy {} to {}", src.display(), dest.display()),
+            path: dest.to_path_buf(),
+            source,
+        };
         if *self.fail_on_copy.borrow() {
-            return Err(CmxError::Io {
-                context: format!(
-                    "FakeFilesystem: copy_file configured to fail ({} -> {})",
-                    src.display(),
-                    dest.display()
-                ),
-                path: dest.to_path_buf(),
-                source: std::io::Error::new(ErrorKind::PermissionDenied, "injected copy failure"),
-            });
+            return Err(failed(injected("copy")));
         }
-        let bytes =
-            self.files.borrow().get(src).cloned().ok_or_else(|| {
-                not_found(format!("Source file not found: {}", src.display()), src)
-            })?;
-        self.add_file(dest.to_path_buf(), bytes);
+        let bytes = self.get_file_content(src).ok_or_else(|| failed(ErrorKind::NotFound.into()))?;
+        self.place_for(dest).map_err(failed)?;
+        self.add_file(dest, bytes);
         Ok(())
     }
 
     fn rename(&self, from: &Path, to: &Path) -> Result<()> {
-        let fails_once = self.fail_on_rename_once.borrow_mut().take_if(|path| path == to).is_some();
-        if fails_once || self.fail_on_rename.borrow().as_deref() == Some(to) {
-            return Err(CmxError::Io {
-                context: format!("FakeFilesystem: rename configured to fail for {}", to.display()),
-                path: to.to_path_buf(),
-                source: std::io::Error::new(ErrorKind::PermissionDenied, "injected rename failure"),
-            });
+        let failed = |source| CmxError::Io {
+            context: format!("Failed to rename {} to {}", from.display(), to.display()),
+            path: to.to_path_buf(),
+            source,
+        };
+        let target = self.at(to);
+        let fails_once =
+            self.fail_on_rename_once.borrow_mut().take_if(|path| *path == target).is_some();
+        if fails_once || self.fail_on_rename.borrow().as_ref() == Some(&target) {
+            return Err(failed(injected("rename")));
         }
         if self.is_dir(from) {
             return self.rename_dir(from, to);
         }
-        let bytes = self.files.borrow().get(from).cloned().ok_or_else(|| {
-            not_found(format!("Source file not found for rename: {}", from.display()), from)
-        })?;
-        self.add_file(to.to_path_buf(), bytes);
-        self.files.borrow_mut().remove(from);
+        let bytes =
+            self.get_file_content(from).ok_or_else(|| failed(ErrorKind::NotFound.into()))?;
+        self.place_for(to).map_err(failed)?;
+        self.files.borrow_mut().remove(&self.at(from));
+        self.add_file(to, bytes);
         Ok(())
     }
 
     fn remove_file(&self, path: &Path) -> Result<()> {
-        if self.files.borrow_mut().remove(path).is_none() {
-            return Err(not_found(format!("File not found: {}", path.display()), path));
+        match self.files.borrow_mut().remove(&self.at(path)) {
+            Some(_) => Ok(()),
+            None => Err(failed("remove file", path, ErrorKind::NotFound.into())),
         }
-        Ok(())
     }
 
     fn remove_dir_all(&self, path: &Path) -> Result<()> {
-        // Remove all files whose path starts with `path`
-        let prefix = path.to_path_buf();
-        self.files.borrow_mut().retain(|k, _| !k.starts_with(&prefix));
-        // Remove all dirs whose path starts with `path`
-        self.dirs.borrow_mut().retain(|k| !k.starts_with(&prefix));
+        if !self.is_dir(path) {
+            return Err(failed("remove directory", path, self.why_not_a_dir(path)));
+        }
+        let gone = self.at(path);
+        self.files.borrow_mut().retain(|file, _| !file.starts_with(&gone));
+        self.dirs.borrow_mut().retain(|dir| !dir.starts_with(&gone));
         Ok(())
     }
 
     fn read_dir(&self, path: &Path) -> Result<Vec<DirEntry>> {
-        if !self.dirs.borrow().contains(path) && !self.files.borrow().contains_key(path) {
-            return Err(CmxError::Io {
-                context: format!("Failed to read directory {}", path.display()),
-                path: path.to_path_buf(),
-                source: std::io::Error::new(ErrorKind::NotFound, "directory not found"),
-            });
+        if !self.is_dir(path) {
+            return Err(failed("read directory", path, self.why_not_a_dir(path)));
         }
-
-        let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
-        let mut entries = Vec::new();
-
-        // Collect immediate children from files
-        for file_path in self.files.borrow().keys() {
-            if let Some(parent) = file_path.parent()
-                && parent == path
-            {
-                let file_name = file_path
-                    .file_name()
-                    .expect("file path with a matched parent must have a final component")
-                    .to_string_lossy()
-                    .to_string();
-                if seen.insert(file_path.clone()) {
-                    entries.push(DirEntry {
-                        path: file_path.clone(),
-                        file_name,
-                        is_dir: false,
-                    });
-                }
-            }
-        }
-
-        // Collect immediate children from dirs
-        for dir_path in self.dirs.borrow().clone() {
-            if let Some(parent) = dir_path.parent()
-                && parent == path
-                && seen.insert(dir_path.clone())
-            {
-                let file_name = dir_path
-                    .file_name()
-                    .expect("dir path with a matched parent must have a final component")
-                    .to_string_lossy()
-                    .to_string();
-                entries.push(DirEntry {
-                    path: dir_path,
-                    file_name,
-                    is_dir: true,
-                });
-            }
-        }
-
-        Ok(entries)
+        let folder = self.at(path);
+        let (files, dirs) = (self.files.borrow(), self.dirs.borrow());
+        let entries =
+            files.keys().map(|file| (file, false)).chain(dirs.iter().map(|dir| (dir, true)));
+        Ok(entries
+            .filter(|(entry, _)| entry.parent() == Some(&folder))
+            .filter_map(|(entry, is_dir)| Some((entry.file_name()?, is_dir)))
+            .map(|(name, is_dir)| DirEntry {
+                path: path.join(name),
+                file_name: name.to_string_lossy().into_owned(),
+                is_dir,
+            })
+            .collect())
     }
 
     fn canonicalize(&self, path: &Path) -> Result<PathBuf> {
+        if !self.exists(path) {
+            return Err(failed("canonicalize", path, ErrorKind::NotFound.into()));
+        }
         // Every path is already canonical unless a test registered an alias for it
-        Ok(self.aliases.borrow().get(path).cloned().unwrap_or_else(|| path.to_path_buf()))
+        let path = self.at(path);
+        Ok(self.aliases.borrow().get(&path).cloned().unwrap_or(path))
     }
 }
 
@@ -539,6 +564,7 @@ mod tests {
     fn fake_filesystem_write_then_read() {
         let fs = FakeFilesystem::new();
         let path = PathBuf::from("/tmp/out.txt");
+        fs.add_dir("/tmp");
         fs.write(&path, "written content").unwrap();
         assert_eq!(fs.read_to_string(&path).unwrap(), "written content");
     }
@@ -668,6 +694,7 @@ mod tests {
         let fail_path = PathBuf::from("/config/restricted.json");
         let other_path = PathBuf::from("/config/allowed.json");
 
+        fs.add_dir("/config");
         fs.set_fail_on_write(fail_path.clone());
 
         // Write to the configured fail path returns a typed Io error
@@ -798,5 +825,46 @@ mod tests {
         assert!(result.is_err());
         let msg = result.unwrap_err().to_string();
         assert!(msg.contains("nonexistent.txt"), "unexpected: {msg}");
+    }
+
+    #[test]
+    fn a_relative_path_means_one_below_the_current_folder() {
+        let fs = FakeFilesystem::new();
+        fs.set_current_dir("/work/project");
+        fs.add_file("src/main.rs", "fn main() {}");
+        fs.create_dir_all(Path::new("docs/guide")).unwrap();
+        fs.write(Path::new("./docs/index.md"), "# Docs").unwrap();
+
+        assert!(fs.is_dir(Path::new(".")) && fs.is_dir(Path::new("/work")));
+        assert!(fs.is_dir(Path::new("/work/project/docs/guide")));
+        assert_eq!(
+            fs.snapshot_files().into_keys().collect::<Vec<_>>(),
+            ["/work/project/docs/index.md", "/work/project/src/main.rs"].map(PathBuf::from)
+        );
+        assert_eq!(
+            fs.canonicalize(Path::new("src/main.rs")).unwrap(),
+            Path::new("/work/project/src/main.rs")
+        );
+
+        let listed: Vec<_> =
+            fs.read_dir(Path::new("docs")).unwrap().into_iter().map(|e| e.path).collect();
+        assert_eq!(listed, ["docs/index.md", "docs/guide"].map(PathBuf::from));
+
+        fs.rename(Path::new("docs"), Path::new("/work/other")).unwrap();
+        assert!(!fs.exists(Path::new("docs")));
+        assert!(fs.is_file(Path::new("/work/other/index.md")));
+
+        fs.set_fail_on_write("notes.md");
+        fs.write(Path::new("/work/project/notes.md"), "").unwrap_err();
+    }
+
+    #[test]
+    fn a_relative_path_stands_for_itself_until_there_is_a_current_folder() {
+        let fs = FakeFilesystem::new();
+        fs.write(Path::new("notes.md"), "mine").unwrap();
+        assert_eq!(
+            fs.snapshot_files(),
+            BTreeMap::from([(PathBuf::from("notes.md"), b"mine".to_vec())])
+        );
     }
 }

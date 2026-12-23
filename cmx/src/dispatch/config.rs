@@ -3,25 +3,27 @@
 use anyhow::Result;
 
 use crate::cli::{ConfigAction, ExternalAction, HomeAction, PlatformsAction};
-use crate::context::AppContext;
 
-use super::print_json;
+use super::Session;
 
 /// Dispatch `cmx home` subcommands (`init`, `path`).
-pub fn handle_home(action: &HomeAction, ctx: &AppContext<'_>) -> Result<()> {
+pub fn handle_home(action: &HomeAction, session: &mut Session<'_>) -> Result<()> {
     match action {
         HomeAction::Init => {
-            let home = crate::adopt::home_init(ctx)?;
-            println!("Canonical home ready at {}", home.display());
-            println!("Registered as source '{}'.", crate::home_provenance::HOME_SOURCE);
+            let home = crate::adopt::home_init(session.ctx)?;
+            session.print_line(&format_args!("Canonical home ready at {}", home.display()))?;
+            session.print_line(&format_args!(
+                "Registered as source '{}'.",
+                crate::home_provenance::HOME_SOURCE
+            ))?;
             Ok(())
         }
         HomeAction::Path { output } => {
-            let home = crate::adopt::home_path(ctx)?;
+            let home = crate::adopt::home_path(session.ctx)?;
             if output.json {
-                print_json(&crate::display::json::home_path_json(&home))?;
+                session.print_json(&crate::display::json::home_path_json(&home))?;
             } else {
-                println!("{}", home.display());
+                session.print_line(&home.display())?;
             }
             Ok(())
         }
@@ -29,49 +31,51 @@ pub fn handle_home(action: &HomeAction, ctx: &AppContext<'_>) -> Result<()> {
 }
 
 /// Dispatch `cmx config` subcommands (show, gateway, model, external, platforms).
-pub fn handle_config(action: ConfigAction, ctx: &AppContext<'_>) -> Result<()> {
+pub fn handle_config(action: ConfigAction, session: &mut Session<'_>) -> Result<()> {
     match action {
         ConfigAction::Show { output } => {
-            let result = crate::cmx_config::show(ctx)?;
+            let result = crate::cmx_config::show(session.ctx)?;
             if output.json {
-                print_json(&crate::display::json::config_show_json(&result))?;
+                session.print_json(&crate::display::json::config_show_json(&result))?;
             } else {
-                print!("{result}");
+                session.print(&result)?;
             }
             Ok(())
         }
         ConfigAction::Gateway { value } => {
-            let result = crate::cmx_config::set_gateway(&value, ctx)?;
-            print!("{result}");
+            let result = crate::cmx_config::set_gateway(&value, session.ctx)?;
+            session.print(&result)?;
             Ok(())
         }
         ConfigAction::Model { value } => {
-            let result = crate::cmx_config::set_model(&value, ctx)?;
-            print!("{result}");
+            let result = crate::cmx_config::set_model(&value, session.ctx)?;
+            session.print(&result)?;
             Ok(())
         }
         ConfigAction::External { action } => {
             let result = match action {
-                ExternalAction::List => crate::cmx_config::external_list(ctx)?,
-                ExternalAction::Add { entry } => crate::cmx_config::external_add(&entry, ctx)?,
+                ExternalAction::List => crate::cmx_config::external_list(session.ctx)?,
+                ExternalAction::Add { entry } => {
+                    crate::cmx_config::external_add(&entry, session.ctx)?
+                }
                 ExternalAction::Remove { entry } => {
-                    crate::cmx_config::external_remove(&entry, ctx)?
+                    crate::cmx_config::external_remove(&entry, session.ctx)?
                 }
             };
-            print!("{result}");
+            session.print(&result)?;
             Ok(())
         }
         ConfigAction::Platforms { action } => {
             let result = match action {
-                PlatformsAction::List => crate::cmx_config::platforms_list(ctx)?,
+                PlatformsAction::List => crate::cmx_config::platforms_list(session.ctx)?,
                 PlatformsAction::Add { platform } => {
-                    crate::cmx_config::platforms_add(platform, ctx)?
+                    crate::cmx_config::platforms_add(platform, session.ctx)?
                 }
                 PlatformsAction::Remove { platform } => {
-                    crate::cmx_config::platforms_remove(platform, ctx)?
+                    crate::cmx_config::platforms_remove(platform, session.ctx)?
                 }
             };
-            print!("{result}");
+            session.print(&result)?;
             Ok(())
         }
     }
@@ -81,13 +85,19 @@ pub fn handle_config(action: ConfigAction, ctx: &AppContext<'_>) -> Result<()> {
 mod tests {
     use super::*;
     use crate::cli::ExternalAction;
-    use crate::dispatch::test_support::{fake_trio, make_test_ctx, no_json};
+    use crate::dispatch::test_support::{fake_trio, in_session, make_test_ctx, no_json};
 
     #[test]
     fn handle_config_show_default_config_ok() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        assert!(handle_config(ConfigAction::Show { output: no_json() }, &ctx).is_ok());
+        assert!(
+            in_session(&ctx, |session| handle_config(
+                ConfigAction::Show { output: no_json() },
+                session
+            ))
+            .is_ok()
+        );
     }
 
     #[test]
@@ -95,12 +105,12 @@ mod tests {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
         assert!(
-            handle_config(
+            in_session(&ctx, |session| handle_config(
                 ConfigAction::Gateway {
                     value: "openai".to_string()
                 },
-                &ctx
-            )
+                session
+            ))
             .is_ok()
         );
     }
@@ -110,12 +120,12 @@ mod tests {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
         assert!(
-            handle_config(
+            in_session(&ctx, |session| handle_config(
                 ConfigAction::Model {
                     value: "gpt-4".to_string()
                 },
-                &ctx
-            )
+                session
+            ))
             .is_ok()
         );
     }
@@ -125,12 +135,12 @@ mod tests {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
         assert!(
-            handle_config(
+            in_session(&ctx, |session| handle_config(
                 ConfigAction::External {
                     action: ExternalAction::List
                 },
-                &ctx
-            )
+                session
+            ))
             .is_ok()
         );
     }
@@ -140,14 +150,14 @@ mod tests {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
         assert!(
-            handle_config(
+            in_session(&ctx, |session| handle_config(
                 ConfigAction::External {
                     action: ExternalAction::Add {
                         entry: "my-skill".to_string()
                     }
                 },
-                &ctx
-            )
+                session
+            ))
             .is_ok()
         );
     }
@@ -157,14 +167,14 @@ mod tests {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
         assert!(
-            handle_config(
+            in_session(&ctx, |session| handle_config(
                 ConfigAction::External {
                     action: ExternalAction::Remove {
                         entry: "my-skill".to_string()
                     }
                 },
-                &ctx
-            )
+                session
+            ))
             .is_ok()
         );
     }
@@ -173,13 +183,19 @@ mod tests {
     fn handle_home_path_ok() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        assert!(handle_home(&HomeAction::Path { output: no_json() }, &ctx).is_ok());
+        assert!(
+            in_session(&ctx, |session| handle_home(
+                &HomeAction::Path { output: no_json() },
+                session
+            ))
+            .is_ok()
+        );
     }
 
     #[test]
     fn handle_home_init_ok() {
         let (fs, git, clock, paths) = fake_trio();
         let ctx = make_test_ctx(&fs, &git, &clock, &paths);
-        assert!(handle_home(&HomeAction::Init, &ctx).is_ok());
+        assert!(in_session(&ctx, |session| handle_home(&HomeAction::Init, session)).is_ok());
     }
 }

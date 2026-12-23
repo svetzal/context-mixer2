@@ -7,7 +7,7 @@ Every case is generated from the Rust reference implementation with:
 cargo run -p cmx-core --features test-support --bin generate-conformance-fixtures
 ```
 
-The generator is a dedicated `test-support` binary so regeneration is explicit and reproducible, while the drift-guard test reuses the same library function in CI.
+The generator is a dedicated `test-support` binary so regeneration is explicit and reproducible, while the drift guard reuses the same library function in CI.
 
 ## Fixed environment
 
@@ -313,4 +313,4 @@ Ports should materialize `bundle/`, `pre/tree/`, and `pre/locks/` into an isolat
 
 ## Drift guard
 
-`cargo test --workspace` includes a drift-guard test that regenerates this entire tree into a temp directory and compares it against the committed fixtures. JSON files are compared by parsed value; all other files are compared byte-for-byte.
+The same command with `-- --check` at its end changes nothing. It generates this entire tree again in memory, compares it with the committed fixtures, and fails when they differ. JSON files are compared by parsed value; all other files are compared byte-for-byte. It is one of the quality gates.

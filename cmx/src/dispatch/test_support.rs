@@ -1,6 +1,7 @@
 //! Shared test helpers for command dispatch tests, a submodule of
 //! `cmx/src/dispatch/mod.rs`.
 
+use super::Session;
 use crate::cli::OutputArgs;
 use crate::context::AppContext;
 use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
@@ -37,4 +38,16 @@ pub(crate) fn fake_trio() -> (FakeFilesystem, FakeGitClient, FakeClock, ConfigPa
 
 pub(crate) fn no_json() -> OutputArgs {
     OutputArgs { json: false }
+}
+
+/// Do `work` in a session that has no LLM, and whose outputs nobody reads. What a
+/// command prints is tested in `cmx/tests/commands`.
+pub(crate) fn in_session<T>(ctx: &AppContext<'_>, work: impl FnOnce(&mut Session<'_>) -> T) -> T {
+    work(&mut Session {
+        ctx,
+        out: &mut std::io::sink(),
+        err: &mut std::io::sink(),
+        #[cfg(feature = "llm")]
+        connect: &|_| anyhow::bail!("there is no LLM in this test"),
+    })
 }

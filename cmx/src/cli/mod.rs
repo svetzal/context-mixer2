@@ -7,6 +7,7 @@
 // otherwise interprets the same intentional text as an unresolved link.
 #![allow(rustdoc::broken_intra_doc_links)]
 
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
@@ -38,13 +39,13 @@ pub(crate) const DRY_RUN_DEPRECATED_WARNING: &str =
 /// to each hand-roll this same `if dry_run { warn; Plan } else {
 /// from_flag(apply) }` branch. `--dry-run` wins when both are passed (it's the
 /// deprecated spelling of "don't apply," so it can only ever request `Plan`,
-/// never override an explicit `--apply` into applying).
-pub(crate) fn run_mode(dry_run: bool, apply: bool) -> RunMode {
+/// never override an explicit `--apply` into applying). The warning goes to `notices`.
+pub(crate) fn run_mode(dry_run: bool, apply: bool, notices: &mut dyn Write) -> io::Result<RunMode> {
     if dry_run {
-        eprintln!("{DRY_RUN_DEPRECATED_WARNING}");
-        RunMode::Plan
+        writeln!(notices, "{DRY_RUN_DEPRECATED_WARNING}")?;
+        Ok(RunMode::Plan)
     } else {
-        RunMode::from_flag(apply)
+        Ok(RunMode::from_flag(apply))
     }
 }
 
@@ -82,7 +83,6 @@ pub struct Cli {
         value_enum,
         hide_possible_values = true,
         global = true,
-        env = "CMX_PLATFORM",
         help = "Target AI coding assistant platform (see 'cmx --help' for the full list)",
         long_help = "Target AI coding assistant platform (see 'cmx --help' for the full list)"
     )]
@@ -92,6 +92,15 @@ pub struct Cli {
     #[command(subcommand)]
     /// The subcommand to execute.
     pub command: Commands,
+}
+
+impl Cli {
+    /// The platform that paths are worked out for: the one that was asked for, or
+    /// Claude. The config root is the same for every platform, so this matters only
+    /// to commands that work with one platform, such as `info` and `update`.
+    pub fn active_platform(&self) -> Platform {
+        self.platform.unwrap_or(Platform::Claude)
+    }
 }
 
 /// All top-level cmx subcommands.
@@ -267,7 +276,6 @@ mod tests {
         let help = help_for(&["source", "add"]);
         assert!(help.contains("--platform <PLATFORM>"), "{help}");
         assert!(help.contains("see 'cmx --help' for the full list"), "{help}");
-        assert!(help.contains("CMX_PLATFORM"), "{help}");
         assert!(!help.contains("opencode — markdown agents"), "{help}");
         assert!(!help.contains("Codex CLI — TOML agents"), "{help}");
         assert!(!help.contains("Possible values:"), "{help}");

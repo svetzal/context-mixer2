@@ -1,0 +1,340 @@
+//! What commands tell a person, and on which of the two outputs they say it.
+
+use crate::world::{World, populated, tracked_lock_entry, versioned_agent, versioned_skill};
+use cmx::platform::Platform;
+use cmx::types::{ArtifactKind, SetDef, SetMember, SetState, SetsFile};
+use std::path::PathBuf;
+
+const HAND_AUTHORED_SKILL: &str =
+    "---\ndescription: A hand-authored skill.\nversion: 1.0.0\n---\n# focus-skill\n";
+
+/// Put a skill that nothing tracks in Claude's skills folder, which is returned.
+fn add_orphan_skill(world: &World) -> PathBuf {
+    let skills = world.home.join(".claude/skills");
+    world.fs.add_file(skills.join("focus-skill/SKILL.md"), HAND_AUTHORED_SKILL);
+    skills
+}
+
+/// Give the source a plugin `workbench` with its agent and its skill.
+fn add_plugin(world: &World) {
+    world.fs.add_file(
+        world.source_root.join(".claude-plugin/marketplace.json"),
+        r#"{"name":"test","plugins":[{"name":"workbench","agents":["./agents/rust-agent.md"],"skills":["./focus-skill"]}]}"#,
+    );
+}
+
+/// A skill that is installed for three platforms, has a newer version in the source,
+/// and was edited in the copies of Codex and Hermes.
+fn skill_drifted_on_two_platforms() -> World {
+    let world = World::new();
+    let source = world.source_root.join("focus-skill");
+    let installed = [
+        (world.home.join(".claude/skills/focus-skill"), "cmx-lock.json"),
+        (world.home.join(".agents/skills/focus-skill"), "cmx-lock-codex.json"),
+        (world.home.join(".hermes/skills/focus-skill"), "cmx-lock-hermes.json"),
+    ];
+    let original = versioned_skill("A test skill", "1.0.0");
+    world.fs.add_file(source.join("SKILL.md"), original.clone());
+    world.register_source("guidelines", &world.source_root);
+    world.configure(vec![Platform::Claude, Platform::Codex, Platform::Hermes], vec![]);
+    for (skill, lock) in &installed {
+        world.fs.add_file(skill.join("SKILL.md"), original.clone());
+        world.write_lock(
+            &world.config_dir.join(lock),
+            "focus-skill",
+            tracked_lock_entry(
+                ArtifactKind::Skill,
+                "focus-skill",
+                world.checksum(ArtifactKind::Skill, &source),
+                world.checksum(ArtifactKind::Skill, skill),
+            ),
+        );
+    }
+
+    let [_, (codex, _), (hermes, _)] = &installed;
+    world
+        .fs
+        .add_file(source.join("SKILL.md"), versioned_skill("A test skill", "2.0.0"));
+    world
+        .fs
+        .add_file(codex.join("SKILL.md"), versioned_skill("Codex local edit", "1.1.0"));
+    world
+        .fs
+        .add_file(hermes.join("SKILL.md"), versioned_skill("Hermes local edit", "1.2.0"));
+    world
+}
+
+/// An agent that is installed for two platforms, has a newer version in the source,
+/// and was edited in the copy of Cursor.
+fn agent_drifted_on_one_platform() -> World {
+    let world = World::new();
+    let source = world.source_root.join("agents/rust-agent.md");
+    let cursor = world.home.join(".cursor/agents/rust-agent.md");
+    let installed = [
+        (world.home.join(".claude/agents/rust-agent.md"), "cmx-lock.json"),
+        (cursor.clone(), "cmx-lock-cursor.json"),
+    ];
+    world.fs.add_file(&source, versioned_agent("1.0.0"));
+    world.register_source("guidelines", &world.source_root);
+    world.configure(vec![Platform::Claude, Platform::Cursor], vec![]);
+    for (agent, lock) in &installed {
+        world.fs.add_file(agent, versioned_agent("1.0.0"));
+        world.write_lock(
+            &world.config_dir.join(lock),
+            "rust-agent",
+            tracked_lock_entry(
+                ArtifactKind::Agent,
+                "agents/rust-agent.md",
+                world.checksum(ArtifactKind::Agent, &source),
+                world.checksum(ArtifactKind::Agent, agent),
+            ),
+        );
+    }
+
+    world.fs.add_file(&source, versioned_agent("2.0.0"));
+    world.fs.add_file(&cursor, versioned_agent("1.1.0"));
+    world
+}
+
+#[test]
+fn outdated_empty_state_human_output_is_successful() {
+    let world = World::new();
+    let output = world.run(&["outdated"]);
+    output.assert_success();
+    assert_eq!(&output.stdout, "Everything is up to date.\n");
+}
+
+#[test]
+fn init_force_lists_discarded_file_paths_in_human_output() {
+    let world = World::new();
+    let initial = world.run(&["init"]);
+    initial.assert_success();
+
+    let skill_dir = world.home.join(".claude").join("skills").join("cmx");
+    let skill_md = skill_dir.join("SKILL.md");
+    let local_only = skill_dir.join("local-only.md");
+    world.fs.add_file(
+        &skill_md,
+        concat!(
+            "---\n",
+            "description: Locally edited.\n",
+            "metadata:\n",
+            "  version: \"",
+            env!("CARGO_PKG_VERSION"),
+            "\"\n",
+            "  author: Test\n",
+            "---\n",
+            "# locally edited\n"
+        ),
+    );
+    world.fs.add_file(&local_only, "scratch notes\n");
+
+    let forced = world.run(&["init", "--force"]);
+    forced.assert_success();
+
+    let stdout = &forced.stdout;
+    assert!(stdout.contains("Discarding local modification:"), "{stdout}");
+    assert!(stdout.contains(&skill_md.display().to_string()), "{stdout}");
+    assert!(stdout.contains(&local_only.display().to_string()), "{stdout}");
+    assert!(!world.exists(&local_only), "local-only file should be discarded on forced init");
+}
+
+#[test]
+fn adopt_from_dir_succeeds_without_deprecation_warning() {
+    let world = World::new();
+    let orphans = add_orphan_skill(&world).display().to_string();
+    let output = world.run(&["skill", "adopt", "--all", "--from-dir", &orphans]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    assert!(!stdout.contains("--from is deprecated; use --from-dir"), "{stdout}");
+    assert!(!stderr.contains("--from is deprecated; use --from-dir"), "{stderr}");
+    assert!(world.exists(&world.config_dir.join("home/skills/focus-skill/SKILL.md")));
+}
+
+#[test]
+fn adopt_deprecated_from_warns_on_stderr_only() {
+    let world = World::new();
+    let orphans = add_orphan_skill(&world).display().to_string();
+    let output = world.run(&["skill", "adopt", "--all", "--from", &orphans]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    assert!(!stdout.contains("--from is deprecated; use --from-dir"), "{stdout}");
+    assert!(stderr.contains("--from is deprecated; use --from-dir"), "{stderr}");
+    assert!(world.exists(&world.config_dir.join("home/skills/focus-skill/SKILL.md")));
+}
+
+#[test]
+fn uninstall_without_args_prints_try_line_on_stderr() {
+    let world = populated();
+    let before = world.fs.snapshot_files();
+    let output = world.run(&["skill", "uninstall"]);
+    assert!(!output.success, "command should fail without args");
+    assert_eq!(world.fs.snapshot_files(), before, "a refusal changes nothing");
+    let stderr = &output.stderr;
+    assert!(stderr.contains("Provide artifact name(s) to uninstall"), "{stderr}");
+    assert!(stderr.contains("try: cmx skill uninstall <name>"), "{stderr}");
+}
+
+#[test]
+fn info_near_miss_suggests_closest_artifact() {
+    let world = populated();
+    let output = world.run(&["info", "focus-skll"]);
+    assert!(!output.success, "unknown artifact should fail");
+    let stderr = &output.stderr;
+    assert!(stderr.contains("focus-skll"), "{stderr}");
+    assert!(stderr.contains("Did you mean 'focus-skill'?"), "{stderr}");
+}
+
+#[test]
+fn set_create_from_plugin_succeeds_without_deprecation_warning() {
+    let world = populated();
+    add_plugin(&world);
+
+    let output = world.run(&[
+        "set",
+        "create",
+        "seeded",
+        "--from-plugin",
+        "guidelines:workbench",
+    ]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    assert!(!stdout.contains("--from is deprecated; use --from-plugin"), "{stdout}");
+    assert!(!stderr.contains("--from is deprecated; use --from-plugin"), "{stderr}");
+
+    let sets: SetsFile = world.read_json(&world.config_dir.join("sets.json"));
+    let seeded = sets.sets.get("seeded").expect("set created");
+    assert_eq!(seeded.members.len(), 2);
+}
+
+#[test]
+fn set_create_deprecated_from_warns_on_stderr_only() {
+    let world = populated();
+    add_plugin(&world);
+
+    let output = world.run(&["set", "create", "seeded", "--from", "guidelines:workbench"]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    assert!(!stdout.contains("--from is deprecated; use --from-plugin"), "{stdout}");
+    assert!(stderr.contains("--from is deprecated; use --from-plugin"), "{stderr}");
+
+    let sets: SetsFile = world.read_json(&world.config_dir.join("sets.json"));
+    let seeded = sets.sets.get("seeded").expect("set created");
+    assert_eq!(seeded.members.len(), 2);
+}
+
+#[test]
+fn set_activate_deprecated_dry_run_warns_on_stderr_only() {
+    let world = populated();
+    let sets = [(
+        "focus".to_string(),
+        SetDef {
+            description: None,
+            state: SetState::Inactive,
+            members: vec![SetMember {
+                kind: ArtifactKind::Skill,
+                name: "focus-skill".to_string(),
+                source: Some("guidelines".to_string()),
+            }],
+        },
+    )]
+    .into();
+    world.write_json(&world.config_dir.join("sets.json"), &SetsFile { version: 1, sets });
+
+    let before = world.fs.snapshot_files();
+    let output = world.run(&["set", "activate", "focus", "--dry-run"]);
+    output.assert_success();
+    assert_eq!(world.fs.snapshot_files(), before, "a plan changes nothing");
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    let warning =
+        "--dry-run is deprecated; the plan is now shown by default — pass --apply to execute";
+    assert!(!stdout.contains(warning), "{stdout}");
+    assert!(stderr.contains(warning), "{stderr}");
+    assert!(stdout.contains("Re-run with --apply to make these changes."), "{stdout}");
+
+    let sets: SetsFile = world.read_json(&world.config_dir.join("sets.json"));
+    assert_eq!(sets.sets.get("focus").unwrap().state, SetState::Inactive);
+}
+
+#[test]
+fn update_force_lists_discarded_file_paths() {
+    let world = populated();
+    let skill_dir = world.home.join(".claude").join("skills").join("focus-skill");
+    let skill_md = skill_dir.join("SKILL.md");
+    let extra = skill_dir.join("local-only.md");
+    world.fs.add_file(
+        &skill_md,
+        concat!(
+            "---\n",
+            "description: Locally edited.\n",
+            "version: 2.0.0\n",
+            "---\n",
+            "# locally edited\n"
+        ),
+    );
+    world.fs.add_file(&extra, "local notes\n");
+
+    let output = world.run(&["skill", "update", "focus-skill", "--force"]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    assert!(stdout.contains(&skill_md.display().to_string()), "{stdout}");
+    assert!(stdout.contains(&extra.display().to_string()), "{stdout}");
+    assert!(!world.exists(&extra), "local-only file should be discarded on forced update");
+}
+
+#[test]
+fn skill_update_warns_about_drifted_sibling_platforms_on_stderr() {
+    let world = skill_drifted_on_two_platforms();
+    let output = world.run(&["skill", "update", "focus-skill", "--force"]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    assert!(stdout.contains("Installed focus-skill"), "{stdout}");
+    assert!(stdout.contains("for claude"), "{stdout}");
+    assert!(stderr.contains("codex, hermes"), "{stderr}");
+    assert!(stderr.contains("cmx skill sync focus-skill"), "{stderr}");
+    assert!(stderr.contains("'update' only targets claude"), "{stderr}");
+}
+
+#[test]
+fn skill_update_without_sibling_installs_emits_no_warning_note() {
+    let world = populated();
+    let source_skill = world.source_root.join("focus-skill").join("SKILL.md");
+    world.fs.add_file(&source_skill, versioned_skill("Updated focus", "2.0.0"));
+
+    let output = world.run(&["skill", "update", "focus-skill"]);
+    output.assert_success();
+
+    let stderr = &output.stderr;
+    assert!(!stderr.contains("'update' only targets"), "{stderr}");
+}
+
+#[test]
+fn agent_update_warns_about_drifted_sibling_platforms_on_stderr() {
+    let world = agent_drifted_on_one_platform();
+    let output = world.run(&["agent", "update", "rust-agent"]);
+    output.assert_success();
+
+    let stdout = &output.stdout;
+    let stderr = &output.stderr;
+    assert!(stdout.contains("Installed rust-agent"), "{stdout}");
+    assert!(stdout.contains("for claude"), "{stdout}");
+    assert!(stderr.contains("cursor"), "{stderr}");
+    assert!(
+        stderr.contains("cmx agent update rust-agent --platform <platform> --force"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("'update' only targets claude"), "{stderr}");
+}

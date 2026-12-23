@@ -14,7 +14,7 @@ use super::git::GitClient;
 use crate::error::{CmxError, GitOp, Result};
 
 #[cfg(feature = "llm")]
-use mojentic::llm::gateways::{OllamaGateway, OpenAIGateway};
+use mojentic::llm::gateways::{OllamaConfig, OllamaGateway, OpenAIConfig, OpenAIGateway};
 #[cfg(feature = "llm")]
 use mojentic::llm::{LlmBroker, LlmGateway, LlmMessage};
 #[cfg(feature = "llm")]
@@ -207,13 +207,45 @@ impl MojenticLlmClient {
     pub fn new(config: LlmConfig) -> Self {
         Self { config }
     }
+}
 
-    fn make_broker(&self) -> LlmBroker {
-        let gateway: Arc<dyn LlmGateway + Send + Sync> = match self.config.gateway {
-            LlmGatewayType::OpenAI => Arc::new(OpenAIGateway::default()),
-            LlmGatewayType::Ollama => Arc::new(OllamaGateway::new()),
-        };
-        LlmBroker::new(&self.config.model, gateway, None)
+/// What one call to an LLM needs, worked out before anything is sent.
+#[cfg(feature = "llm")]
+struct LlmRequest {
+    provider: LlmProvider,
+    model: String,
+    messages: [LlmMessage; 2],
+}
+
+/// The provider to call, and how to reach it.
+#[cfg(feature = "llm")]
+enum LlmProvider {
+    OpenAi(OpenAIConfig),
+    Ollama(OllamaConfig),
+}
+
+#[cfg(feature = "llm")]
+impl LlmRequest {
+    /// `openai` and `ollama` say how to reach each provider. Only the one that
+    /// `config` names is asked, because both read the environment.
+    fn new(
+        config: &LlmConfig,
+        system_prompt: &str,
+        user_prompt: &str,
+        openai: impl FnOnce() -> OpenAIConfig,
+        ollama: impl FnOnce() -> OllamaConfig,
+    ) -> Self {
+        Self {
+            provider: match config.gateway {
+                LlmGatewayType::OpenAI => LlmProvider::OpenAi(openai()),
+                LlmGatewayType::Ollama => LlmProvider::Ollama(ollama()),
+            },
+            model: config.model.clone(),
+            messages: [
+                LlmMessage::system(system_prompt),
+                LlmMessage::user(user_prompt),
+            ],
+        }
     }
 }
 
@@ -224,12 +256,23 @@ impl LlmClient for MojenticLlmClient {
         system_prompt: &str,
         user_prompt: &str,
     ) -> Pin<Box<dyn Future<Output = crate::error::Result<String>> + Send + '_>> {
-        // network boundary: cmx/tests/llm_gateway.rs covers it with a stand-in provider
-        let broker = self.make_broker();
-        let messages = vec![
-            LlmMessage::system(system_prompt),
-            LlmMessage::user(user_prompt),
-        ];
+        let LlmRequest {
+            provider,
+            model,
+            messages,
+        } = LlmRequest::new(
+            &self.config,
+            system_prompt,
+            user_prompt,
+            OpenAIConfig::default,
+            OllamaConfig::default,
+        );
+        // network boundary: cmx/tests/program.rs covers it with a stand-in provider
+        let gateway: Arc<dyn LlmGateway + Send + Sync> = match provider {
+            LlmProvider::OpenAi(config) => Arc::new(OpenAIGateway::with_config(config)),
+            LlmProvider::Ollama(config) => Arc::new(OllamaGateway::with_config(config)),
+        };
+        let broker = LlmBroker::new(&model, gateway, None);
         Box::pin(async move {
             broker
                 .generate(&messages, None, None, None)
@@ -319,7 +362,7 @@ mod tests {
     use super::*;
 
     // -----------------------------------------------------------------------
-    // MojenticLlmClient (no network calls; cmx/tests/llm_gateway.rs covers the requests)
+    // MojenticLlmClient (no network calls; cmx/tests/program.rs covers the requests)
     // -----------------------------------------------------------------------
 
     #[test]
@@ -332,6 +375,63 @@ mod tests {
         let client = MojenticLlmClient::new(config.clone());
         assert_eq!(client.config.model, "gpt-4o");
         assert_eq!(client.config.gateway, LlmGatewayType::OpenAI);
+    }
+
+    /// The request for a configuration, with a place for each provider that no
+    /// environment had a say in.
+    fn request(gateway: LlmGatewayType, model: &str) -> LlmRequest {
+        let config = LlmConfig {
+            gateway,
+            model: model.to_string(),
+        };
+        LlmRequest::new(
+            &config,
+            "Be brief.",
+            "What is this?",
+            || OpenAIConfig {
+                api_key: "key".to_string(),
+                base_url: "http://openai.example".to_string(),
+                timeout: None,
+                api: mojentic::llm::gateways::OpenAIApi::default(),
+            },
+            || OllamaConfig {
+                host: "http://ollama.example".to_string(),
+                timeout: None,
+                headers: std::collections::HashMap::new(),
+            },
+        )
+    }
+
+    #[test]
+    fn a_request_goes_to_the_configured_provider_and_model() {
+        let openai = request(LlmGatewayType::OpenAI, "gpt-4o");
+        assert_eq!(openai.model, "gpt-4o");
+        assert!(matches!(
+            openai.provider,
+            LlmProvider::OpenAi(config) if config.base_url == "http://openai.example"
+        ));
+
+        let ollama = request(LlmGatewayType::Ollama, "llama3");
+        assert_eq!(ollama.model, "llama3");
+        assert!(matches!(
+            ollama.provider,
+            LlmProvider::Ollama(config) if config.host == "http://ollama.example"
+        ));
+    }
+
+    #[test]
+    fn a_request_has_the_system_prompt_and_then_the_question() {
+        use mojentic::llm::MessageRole;
+        let said = request(LlmGatewayType::OpenAI, "gpt-4o")
+            .messages
+            .map(|message| (message.role, message.content));
+        assert_eq!(
+            said,
+            [
+                (MessageRole::System, Some("Be brief.".to_string())),
+                (MessageRole::User, Some("What is this?".to_string())),
+            ]
+        );
     }
 
     // -----------------------------------------------------------------------
