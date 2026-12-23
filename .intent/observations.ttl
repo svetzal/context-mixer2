@@ -17,15 +17,15 @@
 observation:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths a o:Observation ;
     o:of intent:craftsperson.cover-edge-cases-and-failure-paths ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:0a7e8f9963914369e190af52ffd537ca9c28499f93335c5725c0646ed9bfe12f" ;
     o:answers evidence:packs.rust.craftsperson.cover-edge-cases-and-failure-paths.1 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "none of the 1385 test(s) accepts just any failure. A check cannot tell which edge cases and failures matter here, or whether a test covers them." ;
     o:hasMeasure measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.1 ,
         measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.2 .
@@ -41,15 +41,15 @@ measure:context-mixer2.craftsperson.cover-edge-cases-and-failure-paths.2 a o:Mea
 observation:context-mixer2.craftsperson.rust.centralize-curated-lint-policy a o:Observation ;
     o:of intent:craftsperson.rust.centralize-curated-lint-policy ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:95b45ea7d5180d01e88256fdc7414c22ad0cb0d93b9aebfcf948794254d8308b" ;
     o:answers evidence:craftsperson.rust.centralize-curated-lint-policy.2 ;
     o:required true ;
     o:found o:borneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.1 ,
         measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.2 ,
         measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.3 ,
@@ -84,15 +84,15 @@ measure:context-mixer2.craftsperson.rust.centralize-curated-lint-policy.6 a o:Me
 observation:context-mixer2.craftsperson.rust.compile-public-documentation a o:Observation ;
     o:of intent:craftsperson.rust.compile-public-documentation ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:962028ca5ab8785b337b6ebec5bb2a13ab72653aab7c15bc6e5a1055a97a5eaa" ;
     o:answers evidence:craftsperson.rust.compile-public-documentation.2 ;
     o:required true ;
     o:found o:borneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.compile-public-documentation.1 ,
         measure:context-mixer2.craftsperson.rust.compile-public-documentation.2 ,
         measure:context-mixer2.craftsperson.rust.compile-public-documentation.3 ,
@@ -122,29 +122,29 @@ measure:context-mixer2.craftsperson.rust.compile-public-documentation.5 a o:Meas
 observation:context-mixer2.craftsperson.rust.isolate-functional-core-from-effects a o:Observation ;
     o:of intent:craftsperson.rust.isolate-functional-core-from-effects ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:4a40fbb5b026d1ca10fc4083ac3aa067dc79f69af045abe8bee69be24e836f4b" ;
     o:answers evidence:craftsperson.rust.isolate-functional-core-from-effects.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "This check needs to know which values in the code are business rules: set business_rule_pattern to a regular expression that matches them, such as the rates and limits the project works with." .
 
 observation:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries a o:Observation ;
     o:of intent:craftsperson.rust.prefer-fakes-at-boundaries ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:5ed136df88079ff96417a09a32e10caf794855ef5b2a1f5e1f087e197dce0ad3" ;
     o:answers evidence:craftsperson.rust.prefer-fakes-at-boundaries.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "4 of 4 owned trait(s) have a fake. A check cannot tell whether the tests use the fakes well, or whether a trait without one needs it." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.1 ,
         measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.2 .
@@ -160,15 +160,15 @@ measure:context-mixer2.craftsperson.rust.prefer-fakes-at-boundaries.2 a o:Measur
 observation:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries a o:Observation ;
     o:of intent:craftsperson.rust.put-gateways-at-effect-boundaries ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:c8f282beb015494a071bf5c044e2aa7eb6b55da93022458bc17a2452786d35ee" ;
     o:answers evidence:craftsperson.rust.put-gateways-at-effect-boundaries.2 ;
     o:required true ;
     o:found o:borneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.1 ,
         measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.2 ,
         measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.3 ,
@@ -193,49 +193,64 @@ measure:context-mixer2.craftsperson.rust.put-gateways-at-effect-boundaries.4 a o
 observation:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers a o:Observation ;
     o:of intent:craftsperson.rust.use-purpose-specific-test-layers ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
-    o:intentFingerprint "sha256:82b35028352333381841e691db73a3a099eebb7ecfecb3f9a3f541afd4df55dd" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
+    o:intentFingerprint "sha256:25a26fd25b226819b00de7cd86226e15ff0e684e8528e21d2530fead47b3daf1" ;
     o:answers evidence:craftsperson.rust.use-purpose-specific-test-layers.3 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
-    o:note "unit tests and integration tests are both present, and no test under src was found to call the file system, the network, another process, the clock, sleep or randomness itself. A check cannot tell whether each behavior is tested in the layer that suits it, or whether the code a test runs reaches outside." ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
+    o:note "unit tests and integration tests are both present, and no test under src was found to call the file system, the network, another process, the clock, sleep or randomness itself. 163 of 166 public function(s) that a library offers its callers have no doctest, which does not refute the intent yet. A check cannot tell whether each behavior is tested in the layer that suits it, or whether the code a test runs reaches outside. 124 of 124 public function(s) have no doctest in a library beside a program, which no other package here depends on. A person decides whether that library is only for its program, and so needs none." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 ,
         measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 ,
         measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 ,
-        measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.4 .
+        measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.4 ,
+        measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.5 ,
+        measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.6 ,
+        measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.7 .
 
 measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.1 a o:Measure ;
-    o:name "documented examples" ;
-    o:value 5 .
-
-measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 a o:Measure ;
     o:name "fast layer reaches" ;
     o:value 0 .
 
-measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:Measure ;
+measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.2 a o:Measure ;
     o:name "inline unit modules" ;
     o:value 112 .
 
-measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.4 a o:Measure ;
+measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.3 a o:Measure ;
     o:name "integration test files" ;
     o:value 15 .
+
+measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.4 a o:Measure ;
+    o:name "public functions with a doctest" ;
+    o:value 3 .
+
+measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.5 a o:Measure ;
+    o:name "public functions with documentation from elsewhere" ;
+    o:value 0 .
+
+measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.6 a o:Measure ;
+    o:name "public functions without a doctest" ;
+    o:value 163 .
+
+measure:context-mixer2.craftsperson.rust.use-purpose-specific-test-layers.7 a o:Measure ;
+    o:name "public functions without a doctest beside a program" ;
+    o:value 124 .
 
 observation:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors a o:Observation ;
     o:of intent:craftsperson.rust.use-results-for-recoverable-library-errors ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:6e4fbd9f03977908fda806f04b1a56369762a07c61abf9ac83594911f164b525" ;
     o:answers evidence:craftsperson.rust.use-results-for-recoverable-library-errors.3 ;
     o:required true ;
     o:found o:notBorneOut ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "Cargo.toml does not set panic, todo, unimplemented or unwrap_used. Add panic = \"warn\", todo = \"warn\", unimplemented = \"warn\" and unwrap_used = \"warn\" under [workspace.lints.clippy]." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.1 ,
         measure:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-errors.2 ,
@@ -285,15 +300,15 @@ finding:context-mixer2.craftsperson.rust.use-results-for-recoverable-library-err
 observation:context-mixer2.craftsperson.rust.use-structured-tracing a o:Observation ;
     o:of intent:craftsperson.rust.use-structured-tracing ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:f7453595e23912a151f11c80c9eba088e9c6ff727ca87c6167612baafb1f3b78" ;
     o:answers evidence:craftsperson.rust.use-structured-tracing.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "no diagnostic messages were found, traced or printed. A check cannot tell whether the code has operations that are worth tracing." ;
     o:hasMeasure measure:context-mixer2.craftsperson.rust.use-structured-tracing.1 ,
         measure:context-mixer2.craftsperson.rust.use-structured-tracing.2 ,
@@ -339,15 +354,15 @@ measure:context-mixer2.craftsperson.rust.use-structured-tracing.8 a o:Measure ;
 observation:context-mixer2.craftsperson.test-observable-behavior a o:Observation ;
     o:of intent:craftsperson.test-observable-behavior ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:083a721b696a06e34409c05f9f32307182e60ab15d674975704275ba238691cb" ;
     o:answers evidence:packs.rust.craftsperson.test-observable-behavior.1 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "each of the 1385 test(s) can fail on an outcome. A check cannot tell whether a test asserts the behavior that matters, or only how the code is built." ;
     o:hasMeasure measure:context-mixer2.craftsperson.test-observable-behavior.1 ,
         measure:context-mixer2.craftsperson.test-observable-behavior.2 .
@@ -363,15 +378,15 @@ measure:context-mixer2.craftsperson.test-observable-behavior.2 a o:Measure ;
 observation:context-mixer2.craftsperson.typescript.colocate-tests-with-modules a o:Observation ;
     o:of intent:craftsperson.typescript.colocate-tests-with-modules ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:c5ef29bf5965045bfb454a1c44f5dfc40aa8f32192a7d56d1f781ed35aae6164" ;
     o:answers evidence:craftsperson.typescript.colocate-tests-with-modules.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "In cmx-core-ts: 7 specs beside the module with the same name, and none in another folder than its module. 1 spec: src/conformance_spec.ts. No module has the same name. That is no fault in a spec of several modules or of a contract. Decide whether a reader finds it where it is. 13 modules without a spec beside: scripts/fix-dist-dts.ts, src/checksum.ts, src/declared-version.ts, src/frontmatter.ts, src/gateway.ts and 8 more. That is no fault in itself: a file with only types, one that only exports others, and a thin gateway need none. A check cannot tell which modules need a spec, or whether a spec covers the whole module." ;
     o:hasMeasure measure:context-mixer2.craftsperson.typescript.colocate-tests-with-modules.1 ,
         measure:context-mixer2.craftsperson.typescript.colocate-tests-with-modules.2 ,
@@ -412,15 +427,15 @@ measure:context-mixer2.craftsperson.typescript.colocate-tests-with-modules.7 a o
 observation:context-mixer2.craftsperson.typescript.handle-absent-values-explicitly a o:Observation ;
     o:of intent:craftsperson.typescript.handle-absent-values-explicitly ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:42feb037ab5a02acf948212bfc8a2bbb73564bbce06ac799a92adcce20bde24f" ;
     o:answers evidence:craftsperson.typescript.handle-absent-values-explicitly.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "In cmx-core-ts: The settings switch on style/noNonNullAssertion of Biome. Only settings were read, so this cannot tell whether the code passes, or where the code switches a rule off." ;
     o:hasMeasure measure:context-mixer2.craftsperson.typescript.handle-absent-values-explicitly.1 ,
         measure:context-mixer2.craftsperson.typescript.handle-absent-values-explicitly.2 ,
@@ -441,15 +456,15 @@ measure:context-mixer2.craftsperson.typescript.handle-absent-values-explicitly.3
 observation:context-mixer2.craftsperson.typescript.name-tests-as-specifications a o:Observation ;
     o:of intent:craftsperson.typescript.name-tests-as-specifications ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:2ea231e96eea5c680034f5b119604d0502e272dc6c6a1acb8d2b0cc5608bddeb" ;
     o:answers evidence:craftsperson.typescript.name-tests-as-specifications.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "In cmx-core-ts: the name of each of the 8 test files ends in _spec. A check cannot tell whether a spec states what the program has to do, or only runs its code." ;
     o:hasMeasure measure:context-mixer2.craftsperson.typescript.name-tests-as-specifications.1 ,
         measure:context-mixer2.craftsperson.typescript.name-tests-as-specifications.2 ,
@@ -485,15 +500,15 @@ measure:context-mixer2.craftsperson.typescript.name-tests-as-specifications.6 a 
 observation:context-mixer2.craftsperson.typescript.narrow-unknown-inputs a o:Observation ;
     o:of intent:craftsperson.typescript.narrow-unknown-inputs ;
     o:inCodebase codebase:context-mixer2 ;
-    o:atRevision "9424cceba424becff8ec4fab5d174b252278666c" ;
-    o:atAtlasRevision "39b7c68e8a4f4269f4a8509e74052f7d7d9ccb27" ;
+    o:atRevision "78eb5b3f3df7b526582005bb07b8336e94408290" ;
+    o:atAtlasRevision "112f04ed2ccb5576a71976c197d136afdbdd48a0" ;
     o:intentFingerprint "sha256:6b5121341705b0162b7c2954aca7c40b00699916629c76488fe43240922141c4" ;
     o:answers evidence:craftsperson.typescript.narrow-unknown-inputs.2 ;
     o:required true ;
     o:found o:undetermined ;
     o:observedBy agent:assay ;
     o:method o:toolRun ;
-    o:observedAt "2026-12-23T01:51:32Z"^^xsd:dateTime ;
+    o:observedAt "2026-12-23T02:13:35Z"^^xsd:dateTime ;
     o:note "In cmx-core-ts: The settings switch on suspicious/noExplicitAny of Biome. Only settings were read, so this cannot tell whether the code passes, or where the code switches a rule off." ;
     o:hasMeasure measure:context-mixer2.craftsperson.typescript.narrow-unknown-inputs.1 ,
         measure:context-mixer2.craftsperson.typescript.narrow-unknown-inputs.2 ,
