@@ -5,7 +5,7 @@ import { checksumBytes } from "./checksum.ts";
 import { loadConfig, managedPlatforms, mutateSources, resolveArtifactHome } from "./config.ts";
 import { readDeclaredVersion } from "./declared-version.ts";
 import { reconcileDocumentVersion } from "./frontmatter.ts";
-import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
+import { entryOfKind, LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { Platform } from "./platform.ts";
 import { Replacements } from "./replace.ts";
 import {
@@ -135,7 +135,7 @@ export class ArtifactInstaller {
       );
       const installedChecksum = checksumBytes(installedBytes);
       const lock = await loadLockFile(scope, context.fs, platformPaths);
-      const entry = lock.packages[this.artifact.name];
+      const entry = entryOfKind(lock, this.artifact.name, "agent");
       let diskState: "missing" | "matches-source" | "drifted" = "missing";
       if (await context.fs.exists(destPath)) {
         diskState =

@@ -20,24 +20,60 @@ pub struct SourceArtifactInfo {
     pub deprecated: bool,
 }
 
+/// What the registered sources provide: for each kind, the sources that provide an
+/// artifact, by its name.
+///
+/// An agent and a skill can have the same name, so there is no lookup without the kind.
+#[derive(Default)]
+pub struct SourceArtifacts {
+    agents: BTreeMap<String, Vec<SourceArtifactInfo>>,
+    skills: BTreeMap<String, Vec<SourceArtifactInfo>>,
+}
+
+impl SourceArtifacts {
+    /// Everything of `kind`, by name.
+    pub fn of_kind(&self, kind: ArtifactKind) -> &BTreeMap<String, Vec<SourceArtifactInfo>> {
+        match kind {
+            ArtifactKind::Agent => &self.agents,
+            ArtifactKind::Skill => &self.skills,
+        }
+    }
+
+    /// The sources that provide the artifact of `kind` named `name`.
+    pub fn get(&self, name: &str, kind: ArtifactKind) -> Option<&Vec<SourceArtifactInfo>> {
+        self.of_kind(kind).get(name)
+    }
+
+    fn add(&mut self, name: String, kind: ArtifactKind, info: SourceArtifactInfo) {
+        let of_kind = match kind {
+            ArtifactKind::Agent => &mut self.agents,
+            ArtifactKind::Skill => &mut self.skills,
+        };
+        of_kind.entry(name).or_default().push(info);
+    }
+}
+
 /// Scan all registered sources for all artifact kinds, computing a checksum for
-/// each.  Returns a map keyed by artifact name containing all sources that
-/// provide each artifact.
+/// each.
 pub fn scan_all_with_checksums(
     sources: &BTreeMap<String, SourceEntry>,
     fs: &dyn Filesystem,
-) -> Result<BTreeMap<String, Vec<SourceArtifactInfo>>> {
-    let mut result: BTreeMap<String, Vec<SourceArtifactInfo>> = BTreeMap::new();
+) -> Result<SourceArtifacts> {
+    let mut result = SourceArtifacts::default();
 
     for sa in each_source_artifact(sources, fs)? {
         let cs = checksum::checksum_artifact(&sa.artifact.path, sa.artifact.kind, fs)?;
         let deprecated = sa.artifact.is_deprecated();
-        result.entry(sa.artifact.name).or_default().push(SourceArtifactInfo {
-            source_name: sa.source_name,
-            version: sa.artifact.version,
-            checksum: cs,
-            deprecated,
-        });
+        result.add(
+            sa.artifact.name,
+            sa.artifact.kind,
+            SourceArtifactInfo {
+                source_name: sa.source_name,
+                version: sa.artifact.version,
+                checksum: cs,
+                deprecated,
+            },
+        );
     }
 
     Ok(result)
@@ -91,9 +127,7 @@ pub fn all_artifacts(ctx: &AppContext<'_>) -> Result<Vec<SourceArtifact>> {
 /// Scan all registered sources and compute checksums for every artifact.
 ///
 /// Convenience wrapper around `config::load_sources_with` + `scan_all_with_checksums`.
-pub fn all_with_checksums(
-    ctx: &AppContext<'_>,
-) -> Result<BTreeMap<String, Vec<SourceArtifactInfo>>> {
+pub fn all_with_checksums(ctx: &AppContext<'_>) -> Result<SourceArtifacts> {
     let sources = config::load_sources(ctx.fs, ctx.paths)?;
     scan_all_with_checksums(&sources.sources, ctx.fs)
 }
@@ -212,12 +246,31 @@ mod tests {
 
         let result = scan_all_with_checksums(&sources, &fs).unwrap();
 
-        let infos = result.get("my-agent").expect("should have my-agent");
+        let infos = result.get("my-agent", ArtifactKind::Agent).expect("should have my-agent");
         assert_eq!(infos.len(), 2, "should have entries from both sources");
 
         let source_names: Vec<&str> = infos.iter().map(|i| i.source_name.as_str()).collect();
         assert!(source_names.contains(&"source-a"));
         assert!(source_names.contains(&"source-b"));
+    }
+
+    #[test]
+    fn scan_all_with_checksums_keeps_an_agent_and_a_skill_of_one_name_apart() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/agents/twin.md", versioned_agent_content("twin", "Agent", "1.0.0"));
+        fs.add_file("/repo/twin/SKILL.md", versioned_agent_content("twin", "Skill", "2.0.0"));
+        let sources = BTreeMap::from([("repo".to_string(), make_local_entry("/repo", None))]);
+
+        let result = scan_all_with_checksums(&sources, &fs).unwrap();
+
+        for (kind, version) in [
+            (ArtifactKind::Agent, "1.0.0"),
+            (ArtifactKind::Skill, "2.0.0"),
+        ] {
+            let infos = result.get("twin", kind).expect("the source has it");
+            let versions: Vec<_> = infos.iter().map(|info| info.version.as_deref()).collect();
+            assert_eq!(versions, [Some(version)]);
+        }
     }
 
     #[test]

@@ -57,12 +57,8 @@ pub(crate) fn lock_entries_for(
     let mut entries = Vec::new();
     let candidates = sharing::with_sharing(candidates, kind, scope);
     for view in platform_iter::views_for(ctx.paths, candidates, kind) {
-        if let Some(entry) = lockfile::load(scope, ctx.fs, &view.paths)?
-            .packages
-            .remove(name)
-            .filter(|entry| entry.artifact_type == kind)
-        {
-            entries.push((view.platform, entry));
+        if let Some(entry) = lockfile::load(scope, ctx.fs, &view.paths)?.entry(name, kind) {
+            entries.push((view.platform, entry.clone()));
         }
     }
     Ok(entries)

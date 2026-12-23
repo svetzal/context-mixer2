@@ -244,7 +244,7 @@ pub fn holders(
     let mut holders = Vec::new();
     for member in sharing(platform, kind, scope) {
         let lock = lockfile::load(scope, ctx.fs, &ctx.paths.with_platform(member))?;
-        if lock.packages.get(name).is_some_and(|entry| entry.artifact_type == kind) {
+        if lock.entry(name, kind).is_some() {
             holders.push(member);
         }
     }

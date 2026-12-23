@@ -97,7 +97,8 @@ pub fn installed_names(
 }
 
 /// Pair each installed artifact name (from [`installed_names`]) with its matching
-/// entry in `lock`, if any, as an [`InstalledArtifact`].
+/// entry in `lock`, if any, as an [`InstalledArtifact`]. An entry of the other kind
+/// under the same name does not match.
 ///
 /// ```
 /// use cmx_core::config::installed_with_lock_data;
@@ -130,7 +131,7 @@ pub fn installed_with_lock_data<'a>(
     Ok(names
         .into_iter()
         .map(|name| {
-            let lock_entry = lock.packages.get(&name);
+            let lock_entry = lock.entry(&name, kind);
             let installed_version = lock_entry.and_then(|e| e.version.clone());
             InstalledArtifact {
                 name,
@@ -141,11 +142,10 @@ pub fn installed_with_lock_data<'a>(
         .collect())
 }
 
-/// Look up a single installed artifact by name in the lock file.
+/// Look up a single installed artifact by name and kind in the lock file.
 ///
 /// Returns `Some(InstalledArtifact)` if the artifact is present in `lock`,
-/// or `None` if there is no lock entry for `name`.  The kind is not looked at:
-/// an entry of the other kind under the same name is returned too.
+/// or `None` if there is no lock entry for `name`, or only one of the other kind.
 ///
 /// ```
 /// use cmx_core::config::installed_single_with_lock_data;
@@ -160,13 +160,16 @@ pub fn installed_with_lock_data<'a>(
 ///
 /// assert_eq!(version_of("my-agent").as_deref(), Some("1.0.0"));
 /// assert_eq!(version_of("by-hand"), None);
+///
+/// // The entry is for an agent, so it says nothing about a skill with that name.
+/// assert!(installed_single_with_lock_data("my-agent", &lock, ArtifactKind::Skill).is_none());
 /// ```
 pub fn installed_single_with_lock_data<'a>(
     name: &str,
     lock: &'a LockFile,
-    _kind: ArtifactKind,
+    kind: ArtifactKind,
 ) -> Option<InstalledArtifact<'a>> {
-    let lock_entry = lock.packages.get(name)?;
+    let lock_entry = lock.entry(name, kind)?;
     Some(InstalledArtifact {
         name: name.to_string(),
         lock_entry: Some(lock_entry),
@@ -183,7 +186,8 @@ pub type InstalledWithSources<'a, S> = (InstalledArtifact<'a>, Option<&'a Vec<S>
 ///
 /// Calls [`installed_with_lock_data`] internally and enriches each result with
 /// a reference to the matching `Vec<S>` in `source_map` (keyed by artifact
-/// name), returning `None` for the source slot when no entry exists.
+/// name), returning `None` for the source slot when no entry exists. The names in
+/// `source_map` do not say the kind, so pass a map that only has artifacts of `kind`.
 ///
 /// ```
 /// use cmx_core::config::match_installed_to_sources;
@@ -461,6 +465,35 @@ mod tests {
         assert_eq!(artifacts[0].name, "my-agent");
         assert!(artifacts[0].lock_entry.is_none());
         assert!(artifacts[0].installed_version.is_none());
+    }
+
+    #[test]
+    fn an_entry_of_the_other_kind_gives_no_lock_data() {
+        let fs = FakeFilesystem::new();
+        let paths = test_paths();
+        let agents = paths.install_dir(ArtifactKind::Agent, InstallScope::Global).unwrap();
+        let skills = paths.install_dir(ArtifactKind::Skill, InstallScope::Global).unwrap();
+        fs.add_file(agents.join("twin.md"), "# agent");
+        add_skill(&fs, &skills, "twin", "");
+
+        for (kind, other) in [
+            (ArtifactKind::Agent, ArtifactKind::Skill),
+            (ArtifactKind::Skill, ArtifactKind::Agent),
+        ] {
+            let mut lock = LockFile::default();
+            lock.packages.insert(
+                "twin".to_string(),
+                make_lock_entry_versioned(other, "2.0.0", "guidelines", "twin"),
+            );
+
+            let found =
+                installed_with_lock_data(kind, InstallScope::Global, &lock, &fs, &paths).unwrap();
+            assert_eq!(found.len(), 1);
+            assert!(found[0].lock_entry.is_none());
+            assert_eq!(found[0].installed_version, None);
+            assert!(installed_single_with_lock_data("twin", &lock, kind).is_none());
+            assert!(installed_single_with_lock_data("twin", &lock, other).is_some());
+        }
     }
 
     // --- installed_single_with_lock_data ---

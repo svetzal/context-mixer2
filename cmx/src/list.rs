@@ -248,7 +248,7 @@ fn rows_by_scope(
         .iter()
         .filter(|a| a.kind == kind && (include_external || a.state != ArtifactState::External))
     {
-        let infos = source_versions.get(&a.name);
+        let infos = source_versions.get(&a.name, a.kind);
         let available = available_version(infos, a.source.as_deref());
         let preferred = preferred_source_info(infos, a.source.as_deref());
         let deprecated = preferred.is_some_and(|i| i.deprecated);
@@ -257,8 +257,7 @@ fn rows_by_scope(
             .tools
             .iter()
             .filter_map(|&platform| locks.get(&(platform, a.scope)))
-            .filter_map(|lock| lock.packages.get(&a.name))
-            .filter(|entry| entry.artifact_type == a.kind)
+            .filter_map(|lock| lock.entry(&a.name, a.kind))
             .collect();
 
         by_scope.entry(a.scope).or_default().push(Row {

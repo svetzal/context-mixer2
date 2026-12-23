@@ -95,6 +95,34 @@ describe("ArtifactInstaller", () => {
     });
   }
 
+  for (const kind of ["agent", "skill"] as const) {
+    test(`the entry of the other kind with the same name does not decide for a new ${kind}`, async () => {
+      const fixture = await makeTempFilesystem();
+      try {
+        const context = { fs: fixture.fs, clock: new FixedClock(), paths: fixture.paths };
+        const markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+        const bundles = {
+          agent: BundledArtifact.agent(markdown),
+          skill: BundledArtifact.skillMd(markdown),
+        };
+        const other = kind === "agent" ? "skill" : "agent";
+        const newer = new ArtifactInstaller(new ArtifactIdentity("helper", "5.0.0"));
+        await newer.apply(
+          bundles[other],
+          await newer.plan(bundles[other], "global", false, context),
+          context,
+        );
+
+        const older = new ArtifactInstaller(new ArtifactIdentity("helper", "1.0.0"));
+        const plan = await older.plan(bundles[kind], "global", false, context);
+
+        expect(plan.plan.targets[0]?.action).toEqual({ kind: "install" });
+      } finally {
+        await fixture.cleanup();
+      }
+    });
+  }
+
   test("an untracked skill whose SKILL.md cannot be read is installed over", async () => {
     const notUtf8 = new Uint8Array([
       ...new TextEncoder().encode("---\nversion: 9.0.0\n---\n"),

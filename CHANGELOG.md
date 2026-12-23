@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent and a skill with the same name no longer get each other's data. The lock file
+  has room for one of them, the one you installed last, and the other is untracked. `info`,
+  `outdated`, `list`, `diff` and `update` compared the untracked one with the lock file
+  entry or the source of the other, and showed the wrong version and "locally modified" or
+  "outdated". `outdated` also left one of the two out when both were behind.
+- `install` puts an untracked one of such a pair back in the lock file when it is
+  what the source has. If it is not, `install` still asks for `--force`, so it does not
+  overwrite your edits.
+
 ## [4.2.0] - 2026-12-21
 
 ### Changed

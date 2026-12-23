@@ -34,6 +34,14 @@ cmx agent install python-craftsperson --local
 
 This installs to the platform's project-scoped directory (e.g. `.claude/agents/` for Claude Code).
 
+## An agent and a skill with the same name
+
+You can install both, but the lock file has one entry for each name. The one you install
+last is tracked, and the other becomes untracked: `cmx outdated` lists it, and
+`cmx agent update` or `cmx skill update` leaves it alone. To track it again, install it
+again, which makes the first one untracked. If its files are not the same as in the source,
+`install` asks for `--force`, because it can no longer tell whether you edited them.
+
 ## Choosing a platform
 
 By default — with no `--platform` — cmx installs to **every platform already in

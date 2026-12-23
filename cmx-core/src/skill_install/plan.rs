@@ -173,7 +173,7 @@ impl SkillInstaller {
     ) -> Result<TargetAction> {
         let pv = ctx.paths.with_platform(platform);
         let lock = lockfile::load(scope.to_install_scope(), ctx.fs, &pv)?;
-        let entry = lock.packages.get(&self.tool.name);
+        let entry = lock.entry(&self.tool.name, ArtifactKind::Skill);
         if let Some(guarded) = declared_version::guard(
             &skill_dest.join("SKILL.md"),
             entry.and_then(|entry| entry.version.as_deref()),
@@ -231,16 +231,13 @@ impl SkillInstaller {
             .filter(|&other| other != platform);
         let mut equal = None;
         for view in platform_iter::views_for(ctx.paths, others, ArtifactKind::Skill) {
-            let mut lock = lockfile::load(install_scope, ctx.fs, &view.paths)?;
-            let Some(entry) = lock.packages.remove(&self.tool.name) else {
+            let lock = lockfile::load(install_scope, ctx.fs, &view.paths)?;
+            let Some(entry) = lock.entry(&self.tool.name, ArtifactKind::Skill) else {
                 continue;
             };
-            if entry.artifact_type != ArtifactKind::Skill {
-                continue;
-            }
-            match against_bundle(&entry) {
-                Ordering::Greater => return Ok(Some(entry)),
-                Ordering::Equal if equal.is_none() => equal = Some(entry),
+            match against_bundle(entry) {
+                Ordering::Greater => return Ok(Some(entry.clone())),
+                Ordering::Equal if equal.is_none() => equal = Some(entry.clone()),
                 Ordering::Equal | Ordering::Less => {}
             }
         }

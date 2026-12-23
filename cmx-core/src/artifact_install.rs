@@ -412,7 +412,7 @@ impl ArtifactInstaller {
             };
             let installed_checksum = checksum::checksum_bytes(&installed);
             let lock = lockfile::load(install_scope, ctx.fs, &pv)?;
-            let entry = lock.packages.get(&self.artifact.name);
+            let entry = lock.entry(&self.artifact.name, ArtifactKind::Agent);
             let action = if let Some(guarded) = declared_version::guard(
                 &dest_path,
                 entry.and_then(|entry| entry.version.as_deref()),
@@ -704,6 +704,29 @@ mod tests {
         let contents = t.fs.read_to_string(&path).unwrap();
         assert!(path.ends_with("helper.toml"));
         assert!(contents.contains("developer_instructions = \"Be helpful.\""));
+    }
+
+    #[test]
+    fn the_entry_of_the_other_kind_with_the_same_name_does_not_decide() {
+        let markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+        for (bundle, other) in [
+            (BundledArtifact::agent(markdown), BundledArtifact::skill_md(markdown)),
+            (BundledArtifact::skill_md(markdown), BundledArtifact::agent(markdown)),
+        ] {
+            let t = TestContext::new();
+            let newer = ArtifactInstaller::new(ArtifactIdentity::new("helper", "5.0.0"));
+            let plan = newer.plan(&other, Scope::Global, false, &t.ctx()).unwrap();
+            newer.apply(&other, &plan, &t.ctx()).unwrap();
+
+            let plan = ArtifactInstaller::new(ArtifactIdentity::new("helper", "1.0.0"))
+                .plan(&bundle, Scope::Global, false, &t.ctx())
+                .unwrap();
+            let action = match &plan {
+                ArtifactInstallPlan::Agent(plan) => &plan.targets[0].action,
+                ArtifactInstallPlan::Skill(plan) => &plan.targets[0].action,
+            };
+            assert!(matches!(action, TargetAction::Install), "{action:?}");
+        }
     }
 
     #[test]

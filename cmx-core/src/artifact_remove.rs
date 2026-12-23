@@ -113,7 +113,7 @@ pub fn remove_artifact_across_platforms(
         }
 
         let lock = lockfile::load(scope, ctx.fs, &pv)?;
-        if lock.packages.get(name).is_some_and(|entry| entry.artifact_type == kind) {
+        if lock.entry(name, kind).is_some() {
             lockfile::mutate(scope, ctx.fs, &pv, |l| {
                 l.packages.remove(name);
             })?;

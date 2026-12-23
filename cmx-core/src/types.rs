@@ -176,7 +176,33 @@ pub struct LockFile {
     /// Schema version, currently always `1`.
     pub version: u32,
     /// Installed artifacts, keyed by artifact name.
+    ///
+    /// The key does not say the kind, so an agent and a skill with one name share an
+    /// entry, and the one installed last has it. Look up with [`LockFile::entry`],
+    /// which does not give you the entry of the other kind.
     pub packages: BTreeMap<String, LockEntry>,
+}
+
+impl LockFile {
+    /// The entry of the artifact of `kind` named `name`.
+    ///
+    /// `None` when there is no entry, and also when the entry is for an artifact of the
+    /// other kind with the same name: this one is then untracked.
+    ///
+    /// ```
+    /// use cmx_core::test_support::sample_lock_file;
+    /// use cmx_core::types::ArtifactKind;
+    ///
+    /// let lock = sample_lock_file(); // records the agent `my-agent` at 1.0.0
+    ///
+    /// let agent = lock.entry("my-agent", ArtifactKind::Agent);
+    /// assert_eq!(agent.and_then(|entry| entry.version.as_deref()), Some("1.0.0"));
+    /// // A skill that is also called `my-agent` has no record.
+    /// assert!(lock.entry("my-agent", ArtifactKind::Skill).is_none());
+    /// ```
+    pub fn entry(&self, name: &str, kind: ArtifactKind) -> Option<&LockEntry> {
+        self.packages.get(name).filter(|entry| entry.artifact_type == kind)
+    }
 }
 
 impl Default for LockFile {

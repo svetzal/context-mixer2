@@ -8,4 +8,5 @@ mod json_output;
 #[cfg(feature = "llm")]
 mod llm;
 mod notices;
+mod same_name;
 mod world;

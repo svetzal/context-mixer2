@@ -153,6 +153,9 @@ Field rules (contract):
 - **`version`** (top level): integer, currently `1`.
 - **`packages`**: object keyed by artifact name. **Serialized in sorted key
   order** (Rust uses `BTreeMap`; ports must sort keys on write — see §3.3).
+  The key does not have the kind, so an agent and a skill with the same name share
+  one entry, and the last one installed has it. A reader compares `type` first: an
+  entry of the other kind counts as no entry, and the artifact as untracked.
 - **`type`**: `"skill"` or `"agent"`, lowercase. cmx-core writes `"skill"` for
   `SkillInstaller` and `"agent"` for generated-agent installs.
 - **`version`** (per entry): optional string. **Omitted entirely when absent**

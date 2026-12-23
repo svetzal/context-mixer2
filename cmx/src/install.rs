@@ -144,7 +144,7 @@ fn install_resolved(
     // Version guard: refuse to downgrade a newer-installed copy unless forced.
     if facts.already_installed && !force.is_yes() {
         let lock = sharing::load_group_lock(scope, ctx)?;
-        if let Some(entry) = lock.packages.get(artifact_name) {
+        if let Some(entry) = lock.entry(artifact_name, kind) {
             if artifact_status::installed_is_newer(
                 entry.version.as_deref(),
                 plan.version.as_deref(),
@@ -205,8 +205,7 @@ fn install_resolved(
 /// Resolve the platforms an install targets, given the optional `--platform`
 /// selector.
 ///
-/// - `Some(p)` — exactly that platform (a later `ensure_supports` check fails
-///   loudly if it can't host `kind`).
+/// - `Some(p)` — exactly that platform, or an error if it can't host `kind`.
 /// - `None`, explicit managed set configured — every managed platform that
 ///   supports `kind`. The user has declared which tools cmx manages, so that
 ///   list is authoritative.
@@ -337,10 +336,8 @@ fn find_group_entry(
     ctx: &AppContext<'_>,
 ) -> Result<Option<(LockEntry, InstallScope)>> {
     for scope in InstallScope::ALL {
-        let mut lock = sharing::load_group_lock(scope, ctx)?;
-        if let Some(entry) = lock.packages.remove(name).filter(|entry| entry.artifact_type == kind)
-        {
-            return Ok(Some((entry, scope)));
+        if let Some(entry) = sharing::load_group_lock(scope, ctx)?.entry(name, kind) {
+            return Ok(Some((entry.clone(), scope)));
         }
     }
     Ok(None)
@@ -385,7 +382,7 @@ fn install_all_one(
             continue;
         }
         // Skip if the source is not considered outdated relative to the lock entry
-        if let Some(lock_entry) = lock.packages.get(&sa.artifact.name) {
+        if let Some(lock_entry) = lock.entry(&sa.artifact.name, kind) {
             let source_cs = checksum::checksum_artifact(&sa.artifact.path, kind, ctx.fs)?;
             if !artifact_status::source_outdated(
                 Some(lock_entry),
@@ -434,7 +431,7 @@ pub fn update_all(
                 continue;
             }
 
-            if let Some(source_infos) = all_source_info.get(name)
+            if let Some(source_infos) = all_source_info.get(name, kind)
                 && source_infos.iter().any(|si| {
                     si.source_name == entry.source.repo
                         && artifact_status::source_outdated(
@@ -486,6 +483,11 @@ pub(crate) struct InstallFacts {
 /// `install_checksum` is the checksum the install is about to write; a copy
 /// already equal to it is not treated as locally modified. Pass `None` when
 /// nothing is about to be written (e.g. `cmx set deactivate` probing drift).
+///
+/// An artifact of the other kind with the same name takes over the lock entry when it is
+/// installed later. The copy here is then untracked, but cmx may well have installed
+/// it, and the checksum that could show it unedited is gone. It counts as locally
+/// modified unless it is what the install writes, so edits are not lost without `--force`.
 pub(crate) fn gather_install_facts(
     artifact_name: &str,
     kind: ArtifactKind,
@@ -495,15 +497,21 @@ pub(crate) fn gather_install_facts(
     ctx: &AppContext<'_>,
 ) -> Result<InstallFacts> {
     let lock = sharing::load_group_lock(scope, ctx)?;
-    let lock_entry = lock.packages.get(artifact_name);
-    let locally_modified =
-        local_modification::for_artifact(artifact_name, kind, scope, lock_entry, ctx)?
-            .conflicts_with_install(install_checksum);
+    let lock_entry = lock.entry(artifact_name, kind);
     let already_installed = ctx.paths.is_installed(kind, artifact_name, scope, ctx.fs);
+    let record_replaced = lock_entry.is_none() && lock.packages.contains_key(artifact_name);
+    let locally_modified = if record_replaced && already_installed {
+        let path = ctx.paths.require_installed_artifact_path(kind, artifact_name, scope)?;
+        let on_disk = checksum::checksum_artifact(&path, kind, ctx.fs)?;
+        Some(on_disk.as_str()) != install_checksum
+    } else {
+        local_modification::for_artifact(artifact_name, kind, scope, lock_entry, ctx)?
+            .conflicts_with_install(install_checksum)
+    };
     Ok(InstallFacts {
         locally_modified: locally_modified && (!force.is_yes() || already_installed),
         already_installed,
-        tracked: lock_entry.is_some_and(|entry| entry.artifact_type == kind),
+        tracked: lock_entry.is_some(),
     })
 }
 
@@ -648,9 +656,7 @@ fn drifted_sibling_platforms(
         |copy| {
             let pv = ctx.paths.with_platform(copy.readers[0]);
             let lock = sharing::load_group_lock(scope, &ctx.with_paths(&pv))?;
-            let Some(entry) =
-                lock.packages.get(artifact_name).filter(|entry| entry.artifact_type == kind)
-            else {
+            let Some(entry) = lock.entry(artifact_name, kind) else {
                 return Ok(None);
             };
 

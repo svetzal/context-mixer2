@@ -5,16 +5,17 @@ use crate::error::Result;
 use crate::context::AppContext;
 use crate::platform::Platform;
 use crate::sharing;
-use crate::types::InstallScope;
+use crate::types::{ArtifactKind, InstallScope};
 
 use super::discovery::InstalledCopy;
 use super::{FocusedComparison, Reconciliation};
 
 /// Read the focus copy's lock baseline (from any platform that reads it): its
 /// recorded version, and whether the copy was edited after install (its bytes no
-/// longer match the lock's checksum).
+/// longer match the lock's checksum). Neither is known for an untracked copy.
 pub(super) fn focus_lock_state(
     name: &str,
+    kind: ArtifactKind,
     copy: &InstalledCopy,
     checksum: &str,
     scope: InstallScope,
@@ -22,7 +23,7 @@ pub(super) fn focus_lock_state(
 ) -> Result<(Option<String>, bool)> {
     let pv = ctx.paths.with_platform(copy.readers[0]);
     let lock = sharing::load_group_lock(scope, &ctx.with_paths(&pv))?;
-    Ok(lock.packages.get(name).map_or((None, false), |entry| {
+    Ok(lock.entry(name, kind).map_or((None, false), |entry| {
         (entry.version.clone(), entry.installed_checksum != checksum)
     }))
 }
@@ -70,7 +71,6 @@ pub(super) fn reconciliations(
 mod tests {
     use super::*;
     use crate::platform::Platform;
-    use crate::types::ArtifactKind;
 
     // --- reconciliations ---
 

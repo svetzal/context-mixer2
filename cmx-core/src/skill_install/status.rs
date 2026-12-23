@@ -45,10 +45,7 @@ impl SkillInstaller {
             let installed = skill_dir.as_ref().is_some_and(|d| ctx.fs.exists(d));
 
             let lock = sharing::load_group_lock(install_scope, &ctx.with_paths(&pv))?;
-            let lock_entry = lock
-                .packages
-                .get(&self.tool.name)
-                .filter(|entry| entry.artifact_type == ArtifactKind::Skill);
+            let lock_entry = lock.entry(&self.tool.name, ArtifactKind::Skill);
             let tracked = lock_entry.is_some();
             let installed_version = lock_entry.and_then(|e| e.version.clone());
 

@@ -16,7 +16,8 @@
 //! descends from the source state the winner was installed from), and leaves
 //! every other source baseline untouched.
 //!
-//! A platform whose lock file has no entry for `name` at `scope` is skipped
+//! A platform whose lock file has no entry for the artifact at `scope`, or only one
+//! for an artifact of the other kind with the same name, is skipped
 //! rather than mutated, so this never creates a lock entry — only refreshes
 //! one that already exists.
 
@@ -24,7 +25,7 @@ use crate::context::AppContext;
 use crate::error::Result;
 use crate::lockfile;
 use crate::platform::Platform;
-use crate::types::InstallScope;
+use crate::types::{ArtifactKind, InstallScope};
 
 /// The lock-entry fields a baseline refresh writes. Grouped into a struct
 /// (rather than four positional parameters) to keep `refresh_baseline`'s
@@ -40,10 +41,11 @@ pub(crate) struct BaselineUpdate<'a> {
     pub now: &'a str,
 }
 
-/// Refresh `name`'s lock entry at `scope`, for each platform in `platforms`
+/// Refresh the lock entry of `kind` `name` at `scope`, for each platform in `platforms`
 /// that already tracks it, to the fields in `update`.
 pub(crate) fn refresh_baseline(
     name: &str,
+    kind: ArtifactKind,
     scope: InstallScope,
     platforms: &[Platform],
     update: &BaselineUpdate<'_>,
@@ -51,7 +53,7 @@ pub(crate) fn refresh_baseline(
 ) -> Result<()> {
     for &platform in platforms {
         let pv = ctx.paths.with_platform(platform);
-        if !lockfile::load(scope, ctx.fs, &pv)?.packages.contains_key(name) {
+        if lockfile::load(scope, ctx.fs, &pv)?.entry(name, kind).is_none() {
             continue;
         }
         lockfile::mutate(scope, ctx.fs, &pv, |lock| {
@@ -73,7 +75,6 @@ mod tests {
     use super::*;
     use crate::platform::Platform;
     use crate::test_support::{TestContext, make_lock_entry_builder, save_lock_with_entry};
-    use crate::types::ArtifactKind;
 
     #[test]
     fn refresh_baseline_updates_checksum_version_and_timestamp() {
@@ -91,6 +92,7 @@ mod tests {
 
         refresh_baseline(
             "pf",
+            ArtifactKind::Skill,
             InstallScope::Global,
             &[Platform::Claude],
             &BaselineUpdate {
@@ -130,6 +132,7 @@ mod tests {
 
         refresh_baseline(
             "pf",
+            ArtifactKind::Skill,
             InstallScope::Global,
             &[Platform::Claude],
             &BaselineUpdate {
@@ -158,6 +161,7 @@ mod tests {
         // No lock entry saved for Claude at all.
         refresh_baseline(
             "ghost",
+            ArtifactKind::Skill,
             InstallScope::Global,
             &[Platform::Claude],
             &BaselineUpdate {
@@ -173,5 +177,40 @@ mod tests {
         let pv = t.paths.with_platform(Platform::Claude);
         let lock = lockfile::load(InstallScope::Global, &t.fs, &pv).unwrap();
         assert!(!lock.packages.contains_key("ghost"), "no entry created");
+    }
+
+    #[test]
+    fn refresh_baseline_leaves_the_entry_of_the_other_kind_alone() {
+        for (kind, other) in [
+            (ArtifactKind::Agent, ArtifactKind::Skill),
+            (ArtifactKind::Skill, ArtifactKind::Agent),
+        ] {
+            let t = TestContext::new();
+            save_lock_with_entry(
+                &t.fs,
+                &t.paths,
+                "twin",
+                make_lock_entry_builder(other, "guidelines", "twin"),
+                InstallScope::Global,
+            );
+            let before = t.fs.snapshot_files();
+
+            refresh_baseline(
+                "twin",
+                kind,
+                InstallScope::Global,
+                &[Platform::Claude],
+                &BaselineUpdate {
+                    checksum: "sha256:new",
+                    version: Some("2.0.0"),
+                    source_checksum: Some("sha256:new"),
+                    now: "2026-01-01T00:00:00+00:00",
+                },
+                &t.ctx(),
+            )
+            .unwrap();
+
+            assert_eq!(t.fs.snapshot_files(), before);
+        }
     }
 }

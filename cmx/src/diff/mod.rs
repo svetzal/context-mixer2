@@ -250,7 +250,7 @@ pub(crate) fn gather_diff_with(
     // Version + "locally edited" come from the focus copy's lock baseline.
     let focus_checksum = evals[focus_idx].copy.checksum.clone();
     let (installed_version, locally_modified) =
-        focus_lock_state(name, &evals[focus_idx].copy, &focus_checksum, scope, ctx)?;
+        focus_lock_state(name, kind, &evals[focus_idx].copy, &focus_checksum, scope, ctx)?;
 
     let cmp = FocusedComparison {
         name,

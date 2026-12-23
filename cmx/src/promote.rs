@@ -161,7 +161,15 @@ pub fn promote(
 
     let still_divergent = planned_still_divergent(name, kind, scope, &named, &installed_cs, ctx)?;
     if mode.is_apply() {
-        refresh_home_baselines(name, scope, &home_tracked, &installed_cs, version.as_deref(), ctx)?;
+        refresh_home_baselines(
+            name,
+            kind,
+            scope,
+            &home_tracked,
+            &installed_cs,
+            version.as_deref(),
+            ctx,
+        )?;
     }
     locks.keep();
     copies.commit();
@@ -449,6 +457,7 @@ fn planned_still_divergent(
 /// installed copy into it means the source baseline now matches too.
 fn refresh_home_baselines(
     name: &str,
+    kind: ArtifactKind,
     scope: InstallScope,
     home_tracked: &[Platform],
     installed_cs: &str,
@@ -458,6 +467,7 @@ fn refresh_home_baselines(
     let now = crate::timestamp::to_rfc3339(ctx.clock.now());
     crate::lock_baseline::refresh_baseline(
         name,
+        kind,
         scope,
         home_tracked,
         &crate::lock_baseline::BaselineUpdate {

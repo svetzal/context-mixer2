@@ -17,7 +17,7 @@ use crate::error::Result;
 use crate::platform::Platform;
 use crate::scan;
 use crate::sharing;
-use crate::types::{ArtifactKind, InstallScope, LockEntry, LockFile};
+use crate::types::{ArtifactKind, InstallScope, LockFile};
 
 use super::locations::LocationAgg;
 use super::types::{ArtifactState, DoctorRow, Representation};
@@ -50,7 +50,7 @@ pub(crate) fn classify_installed(
         let Some(lock) = locks.get(&(platform, agg.scope)) else {
             continue;
         };
-        if let Some(entry) = recorded(lock, agg.kind, name) {
+        if let Some(entry) = lock.entry(name, agg.kind) {
             found_entry = true;
             if content_checksum == entry.installed_checksum {
                 return ArtifactState::Tracked;
@@ -64,11 +64,6 @@ pub(crate) fn classify_installed(
     } else {
         ArtifactState::Orphaned
     }
-}
-
-/// `lock`'s entry for `name`, when it is for an artifact of `kind`.
-fn recorded<'a>(lock: &'a LockFile, kind: ArtifactKind, name: &str) -> Option<&'a LockEntry> {
-    lock.packages.get(name).filter(|entry| entry.artifact_type == kind)
 }
 
 /// The source an installed artifact came from, for the doctor `Source` column:
@@ -85,7 +80,7 @@ pub(crate) fn source_of(
         ArtifactState::Tracked | ArtifactState::Drifted => agg.platforms.iter().find_map(|p| {
             locks
                 .get(&(*p, agg.scope))
-                .and_then(|l| recorded(l, agg.kind, name))
+                .and_then(|l| l.entry(name, agg.kind))
                 .map(|e| e.source.repo.clone())
         }),
         ArtifactState::Untracked => available_in_source
@@ -107,7 +102,7 @@ pub(crate) fn source_checksum_of(
         ArtifactState::Tracked | ArtifactState::Drifted => agg.platforms.iter().find_map(|p| {
             locks
                 .get(&(*p, agg.scope))
-                .and_then(|l| recorded(l, agg.kind, name))
+                .and_then(|l| l.entry(name, agg.kind))
                 .map(|e| e.source_checksum.clone())
         }),
         ArtifactState::Untracked | ArtifactState::Orphaned | ArtifactState::External => None,
@@ -185,7 +180,7 @@ pub(crate) fn lock_recorded_version(
     agg.platforms.iter().find_map(|p| {
         locks
             .get(&(*p, agg.scope))
-            .and_then(|l| recorded(l, agg.kind, name))
+            .and_then(|l| l.entry(name, agg.kind))
             .and_then(|e| e.version.clone())
     })
 }
@@ -238,7 +233,7 @@ pub(crate) fn build_rows(
             let is_tracked = agg.platforms.iter().any(|platform| {
                 locks
                     .get(&(*platform, agg.scope))
-                    .is_some_and(|lock| recorded(lock, agg.kind, &name).is_some())
+                    .is_some_and(|lock| lock.entry(&name, agg.kind).is_some())
             });
             let tracked_for = if is_tracked {
                 named_platforms.clone()

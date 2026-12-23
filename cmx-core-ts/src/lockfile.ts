@@ -2,7 +2,13 @@ import type { Filesystem } from "./gateway.ts";
 import { loadJson, saveJson, writeAtomically } from "./json-file.ts";
 import type { ConfigPaths } from "./paths.ts";
 import type { Platform } from "./platform.ts";
-import { defaultLockFile, type InstallScope, type LockEntry, type LockFile } from "./types.ts";
+import {
+  type ArtifactKind,
+  defaultLockFile,
+  type InstallScope,
+  type LockEntry,
+  type LockFile,
+} from "./types.ts";
 
 const normalizeLockEntry = (entry: LockEntry): LockEntry => ({
   type: entry.type,
@@ -24,6 +30,19 @@ const normalizeLockFile = (lockFile: LockFile): LockFile => ({
       .map(([name, entry]) => [name, normalizeLockEntry(entry)]),
   ),
 });
+
+/**
+ * The entry for the artifact of `kind` named `name`. An agent and a skill with the
+ * same name share one key, so an entry of the other kind counts as none.
+ */
+export const entryOfKind = (
+  lockFile: LockFile,
+  name: string,
+  kind: ArtifactKind,
+): LockEntry | undefined => {
+  const entry = lockFile.packages[name];
+  return entry?.type === kind ? entry : undefined;
+};
 
 export const loadLockFileFrom = async (targetPath: string, fs: Filesystem): Promise<LockFile> =>
   normalizeLockFile(await loadJson(targetPath, fs, defaultLockFile));

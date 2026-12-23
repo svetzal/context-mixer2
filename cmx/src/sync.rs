@@ -321,6 +321,7 @@ fn apply_winner(
     for (group, source_checksum) in [(&same_source, winner_source_checksum), (&other, None)] {
         crate::lock_baseline::refresh_baseline(
             name,
+            kind,
             scope,
             group,
             &crate::lock_baseline::BaselineUpdate {
@@ -371,10 +372,7 @@ fn lock_entry(
     ctx: &AppContext<'_>,
 ) -> Result<Option<crate::types::LockEntry>> {
     let pv = ctx.paths.with_platform(platform);
-    Ok(crate::lockfile::load(scope, ctx.fs, &pv)?
-        .packages
-        .remove(name)
-        .filter(|entry| entry.artifact_type == kind))
+    Ok(crate::lockfile::load(scope, ctx.fs, &pv)?.entry(name, kind).cloned())
 }
 
 // ---------------------------------------------------------------------------

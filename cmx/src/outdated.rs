@@ -2,7 +2,7 @@
 
 use crate::error::Result;
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
 use crate::artifact_status::source_outdated;
 use crate::config;
@@ -11,7 +11,7 @@ use crate::context::{AppContext, LoadedState};
 use crate::local_modification;
 use crate::scope_alias;
 use crate::source_iter;
-use crate::source_iter::SourceArtifactInfo;
+use crate::source_iter::{SourceArtifactInfo, SourceArtifacts};
 use crate::types::{ArtifactKind, InstallScope, LockEntry, LockFile};
 
 // ---------------------------------------------------------------------------
@@ -92,7 +92,7 @@ pub fn outdated(ctx: &AppContext<'_>) -> Result<OutdatedReport> {
     }
 
     let mut seen = BTreeSet::new();
-    rows.retain(|r| seen.insert((r.name.clone(), r.source.clone())));
+    rows.retain(|r| seen.insert((r.name.clone(), r.kind.to_string(), r.source.clone())));
 
     Ok(OutdatedReport(rows))
 }
@@ -144,12 +144,18 @@ fn collect_outdated_for_scope_with(
     kind: ArtifactKind,
     scope: InstallScope,
     lock: &LockFile,
-    source_artifacts: &BTreeMap<String, Vec<SourceArtifactInfo>>,
+    source_artifacts: &SourceArtifacts,
     rows: &mut Vec<OutdatedRow>,
     ctx: &AppContext<'_>,
 ) -> Result<()> {
-    let pairs =
-        config::match_installed_to_sources(kind, scope, lock, source_artifacts, ctx.fs, ctx.paths)?;
+    let pairs = config::match_installed_to_sources(
+        kind,
+        scope,
+        lock,
+        source_artifacts.of_kind(kind),
+        ctx.fs,
+        ctx.paths,
+    )?;
     let names: Vec<&str> = pairs.iter().map(|(ia, _)| ia.name.as_str()).collect();
     let modifications = compute_modification_status(kind, scope, &names, lock, ctx)?;
     rows.extend(compare_versions(kind, scope, pairs, &modifications));
@@ -166,7 +172,7 @@ fn compute_modification_status(
     names
         .iter()
         .map(|&name| {
-            let lock_entry = lock.packages.get(name);
+            let lock_entry = lock.entry(name, kind);
             let modified =
                 local_modification::for_artifact(name, kind, scope, lock_entry, ctx)?.modified;
             Ok((name.to_string(), modified))

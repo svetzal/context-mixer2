@@ -13,7 +13,7 @@ import {
 import { isNewest, readDeclaredVersion } from "./declared-version.ts";
 import { reconcileSkillVersion } from "./frontmatter.ts";
 import type { Clock, Filesystem } from "./gateway.ts";
-import { LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
+import { entryOfKind, LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { ConfigPaths } from "./paths.ts";
 import { PLATFORM_VALUES, type Platform } from "./platform.ts";
 import { discardLeftovers, Replacements } from "./replace.ts";
@@ -372,7 +372,7 @@ export class SkillInstaller {
         dest_path: path.join(skillDest, file.relPath),
       }));
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
-      const entry = lockFile.packages[this.tool.name];
+      const entry = entryOfKind(lockFile, this.tool.name, "skill");
       const mate = await this.entrySharingDir(entry, platform, scope, context);
       const guard = {
         bundledVersion: this.tool.version,
@@ -441,8 +441,9 @@ export class SkillInstaller {
     for (const other of sharing(platform, "skill", scope)) {
       if (other === platform) continue;
       const paths = context.paths.withPlatform(other);
-      const entry = (await loadLockFile(scope, context.fs, paths)).packages[this.tool.name];
-      if (entry?.type !== "skill") continue;
+      const lockFile = await loadLockFile(scope, context.fs, paths);
+      const entry = entryOfKind(lockFile, this.tool.name, "skill");
+      if (entry === undefined) continue;
       const comparison = againstBundle(entry);
       if (comparison > 0) return entry;
       if (comparison === 0) equal ??= entry;
@@ -597,8 +598,7 @@ export class SkillInstaller {
       const skillDir = path.join(platformPaths.requireInstallDir("skill", scope), this.tool.name);
       const installed = await context.fs.exists(skillDir);
       const lockFile = await loadGroupLock(scope, { fs: context.fs, paths: platformPaths });
-      const locked = lockFile.packages[this.tool.name];
-      const entry = locked?.type === "skill" ? locked : undefined;
+      const entry = entryOfKind(lockFile, this.tool.name, "skill");
       const tracked = entry !== undefined;
       const drifted =
         installed && tracked

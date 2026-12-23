@@ -177,6 +177,10 @@ pub fn load_both(
 /// Search both scopes (global first, then local) for a lock entry by name.
 /// Returns the entry and the scope it was found in, or `None` if not found.
 ///
+/// The entry can be of either kind, because an agent and a skill with one name share
+/// an entry. Compare its `artifact_type`, or use [`LockFile::entry`] when you know which
+/// kind you want.
+///
 /// ```
 /// use cmx_core::lockfile::find_entry;
 /// use cmx_core::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};

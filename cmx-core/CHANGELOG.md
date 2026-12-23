@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rust, feature `test-support`: `conformance::conformance_drift`, and `--check` for
   `generate-conformance-fixtures`, which says how the committed fixtures differ from the
   generated ones and writes nothing.
+- `LockFile::entry(name, kind)` in Rust, the entry of an artifact of that kind. Use it in
+  place of `packages.get(name)`, which can give you the entry of the other kind.
+  TypeScript: `entryOfKind(lockFile, name, kind)`.
 
 ### Changed
 
@@ -26,14 +29,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   make a folder where a file is, and to remove or canonicalize what is not there. A test
   that relied on one of these must first make the folder with `add_dir`.
 
+### Fixed
+
+- An agent and a skill with the same name share one lock file entry, and the one installed
+  last has it. The entry is now used only for an artifact of its own kind (SPEC §3.1), and
+  the other is untracked. `ArtifactInstaller` and `SkillInstaller` took its version for
+  that of the other, and could refuse, skip or update for the wrong reason. In Rust this is
+  also fixed in `installed_with_lock_data`, `installed_single_with_lock_data` and
+  `match_installed_to_sources`. The file format is the same.
+
 ### Documentation
 
 - Rust: every public function and method has an example. The examples run in memory, except
   those that need the real environment, which are only compiled.
 - Rust: corrected what the documentation says about `InstalledArtifact::installed_version`
-  (the version in the lock entry, not one read from the file), the ignored kind of
-  `installed_single_with_lock_data`, `gateway::fakes` and `LlmClient` (available without a
-  feature), and the platforms without agents (Devin is one).
+  (the version in the lock entry, not one read from the file), `gateway::fakes` and
+  `LlmClient` (available without a feature), and the platforms without agents (Devin is one).
 
 ## [0.8.0] - 2026-12-21
 
