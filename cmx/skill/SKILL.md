@@ -50,8 +50,9 @@ cmx list --json / cmx skill|agent list --json / cmx outdated --json
   {"artifacts": [{"name", "kind": "skill"|"agent", "scope": "global"|"local",
                   "source", "platforms": [..],
                   "installed_version": str|null, "available_version": str|null,
-                  "status": "ok"|"unversioned"|"outdated"|..,
+                  "status": "ok"|"unversioned"|"outdated"|"untracked"|..,
                   "locally_modified": bool (outdated only)}]}
+  ("untracked", outdated only = no lock entry; `update` refuses it, use `install`)
   (version null = no version metadata in frontmatter, not "not installed")
 
 cmx search <q> --json   → results with full untruncated "description"

@@ -99,10 +99,10 @@ The `test-support` feature exposes `test_support::TestContext`, an in-memory con
 
 ```toml
 [dependencies]
-cmx-core = { version = "0.8" }
+cmx-core = { version = "0.9" }
 
 [dev-dependencies]
-cmx-core = { version = "0.8", features = ["test-support"] }
+cmx-core = { version = "0.9", features = ["test-support"] }
 ```
 
 ## `TargetAction` is non-exhaustive

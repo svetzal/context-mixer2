@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.1] - 2026-12-23
+
 ### Fixed
 
 - An agent and a skill with the same name no longer get each other's data. The lock file
@@ -24,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   version, and not to an untracked one when the source has no version.
 - When `cmx` cannot reach Ollama, the message names the server in `OLLAMA_HOST`. It always
   said `localhost:11434`, or did not mention Ollama at all.
+
+### Changed
+
+- Picks up cmx-core 0.9.0.
 
 ## [4.2.0] - 2026-12-21
 
