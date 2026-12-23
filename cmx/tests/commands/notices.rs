@@ -338,3 +338,42 @@ fn agent_update_warns_about_drifted_sibling_platforms_on_stderr() {
     );
     assert!(stderr.contains("'update' only targets claude"), "{stderr}");
 }
+
+/// Devin has no agents. Each command says so in the way that it reports other failures.
+#[test]
+fn a_platform_without_agents_is_refused_as_any_other_failure() {
+    const REASON: &str =
+        "The devin platform does not support agents. devin has no native agent concept.";
+    let world = populated();
+    let before = world.fs.snapshot_files();
+    let refused = |args: &[&str]| {
+        let outcome = world.run(&[&["--platform", "devin"], args].concat());
+        assert!(!outcome.success, "{}", outcome.stdout);
+        assert_eq!(world.fs.snapshot_files(), before);
+        (outcome.stdout, outcome.stderr)
+    };
+
+    assert_eq!(
+        refused(&["agent", "install", "rust-agent", "guidelines:other"]),
+        (
+            format!("Failed: rust-agent — {REASON}\nFailed: guidelines:other — {REASON}\n"),
+            String::new()
+        )
+    );
+    assert_eq!(
+        refused(&["agent", "install", "--all"]),
+        (String::new(), format!("Error: {REASON}\n"))
+    );
+    let (stdout, stderr) = refused(&["agent", "install"]);
+    assert_eq!(stdout, "");
+    assert!(stderr.contains("Provide artifact name(s) or use --all"), "{stderr}");
+    assert_eq!(
+        refused(&["agent", "uninstall", "rust-agent"]),
+        (
+            "Not found (nothing to uninstall): rust-agent. It is installed for claude. \
+             Re-run with '--platform claude'.\n"
+                .to_string(),
+            String::new()
+        )
+    );
+}

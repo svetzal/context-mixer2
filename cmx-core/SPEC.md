@@ -485,6 +485,8 @@ write files; applying that plan installs a Codex agent as TOML or a Codex skill
 under `.agents/skills`. It records the selected platform's lock entry, and
 replaces the entry of each platform in its group that already has one (§4.1).
 The same version, drift, and source-checksum guards apply to explicit plans.
+A selector for a platform that does not support the kind (Pi, for example, has
+no agents) is an error, not an empty plan.
 
 When the selector is omitted, `plan` and `plan_for_platform` / `planForPlatform`
 use the existing resolution order:

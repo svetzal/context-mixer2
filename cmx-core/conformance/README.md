@@ -263,9 +263,10 @@ Schema:
 
 `selector` is `null` for inferred targets or a platform name for an explicit
 target. `kind` is `agent` or `skill`. `non_empty_locks` lists the platforms
-whose scope-specific lockfiles were pre-populated before resolution. The
-explicit and implicit Codex cases are also replayed through both artifact
-installers' plan/apply APIs.
+whose scope-specific lockfiles were pre-populated before resolution. When the
+explicit target does not support the kind, `expected` has only `error`, the
+message of the error, and no `resolved_platforms`. The explicit and implicit
+Codex cases are also replayed through both artifact installers' plan/apply APIs.
 
 ### `install-e2e/manifest.json`
 

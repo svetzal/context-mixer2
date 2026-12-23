@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::declared_version;
+use crate::error::CmxError;
 use crate::frontmatter;
 use crate::gateway::Filesystem;
 use crate::gateway::fakes::FakeFilesystem;
@@ -1725,9 +1726,12 @@ struct TargetResolveInput {
     non_empty_locks: Vec<String>,
 }
 
+/// Either the platforms, or the message of the error that refuses the selector.
 #[derive(Serialize)]
-struct TargetResolveExpected {
-    resolved_platforms: Vec<String>,
+#[serde(rename_all = "snake_case")]
+enum TargetResolveExpected {
+    ResolvedPlatforms(Vec<String>),
+    Error(String),
 }
 
 fn observe_target_resolution(
@@ -1735,7 +1739,7 @@ fn observe_target_resolution(
     selector: Option<Platform>,
     config_platforms: &[Platform],
     non_empty_locks: &[Platform],
-) -> Result<Vec<String>> {
+) -> Result<TargetResolveExpected> {
     let test = TestContext::at(fixed_time());
     if !config_platforms.is_empty() {
         let cfg = CmxConfig {
@@ -1759,8 +1763,15 @@ fn observe_target_resolution(
         lockfile::save(&lock, InstallScope::Global, &test.fs, &paths)?;
     }
 
-    let resolved = targets::resolve_targets(selector, kind, InstallScope::Global, &test.ctx())?;
-    Ok(resolved.into_iter().map(|platform| platform.to_string()).collect())
+    match targets::resolve_targets(selector, kind, InstallScope::Global, &test.ctx()) {
+        Ok(resolved) => Ok(TargetResolveExpected::ResolvedPlatforms(
+            resolved.into_iter().map(|platform| platform.to_string()).collect(),
+        )),
+        Err(refused @ CmxError::UnsupportedArtifact { .. }) => {
+            Ok(TargetResolveExpected::Error(refused.to_string()))
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn generate_target_resolve_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
@@ -1808,6 +1819,14 @@ fn generate_target_resolve_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<(
             Some(Platform::Codex),
         ),
         (
+            "explicit-platform-without-agents",
+            "An explicit target that does not support the kind is an error; the managed set does not replace it.",
+            vec![Platform::Claude],
+            vec![],
+            ArtifactKind::Agent,
+            Some(Platform::Pi),
+        ),
+        (
             "implicit-agent-keeps-config",
             "Without a selector, agent installation retains managed Claude resolution.",
             vec![Platform::Claude],
@@ -1845,9 +1864,7 @@ fn generate_target_resolve_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<(
                     .map(|platform| platform.to_string())
                     .collect(),
             },
-            expected: TargetResolveExpected {
-                resolved_platforms: expected,
-            },
+            expected,
         });
     }
 
@@ -2527,9 +2544,10 @@ Schema:
 
 `selector` is `null` for inferred targets or a platform name for an explicit
 target. `kind` is `agent` or `skill`. `non_empty_locks` lists the platforms
-whose scope-specific lockfiles were pre-populated before resolution. The
-explicit and implicit Codex cases are also replayed through both artifact
-installers' plan/apply APIs.
+whose scope-specific lockfiles were pre-populated before resolution. When the
+explicit target does not support the kind, `expected` has only `error`, the
+message of the error, and no `resolved_platforms`. The explicit and implicit
+Codex cases are also replayed through both artifact installers' plan/apply APIs.
 
 ### `install-e2e/manifest.json`
 
@@ -2728,6 +2746,36 @@ mod tests {
         ]
         .map(|(name, kind, version)| (name, kind.to_string(), version.map(str::to_string)));
         assert_eq!(decided, expected);
+    }
+
+    #[test]
+    fn a_refused_target_replays_shared_fixtures() {
+        let manifest: Value =
+            serde_json::from_str(include_str!("../conformance/target-resolve/manifest.json"))
+                .unwrap();
+        let mut replayed = 0;
+        for case in manifest["cases"].as_array().unwrap() {
+            let Some(expected) = case["expected"]["error"].as_str() else {
+                continue;
+            };
+            let name = case["name"].as_str().unwrap();
+            assert_eq!(case["input"]["kind"], "agent", "{name}");
+            let selector = case["input"]["selector"].as_str().unwrap();
+            let selector = Platform::ALL.into_iter().find(|p| p.slug() == selector).unwrap();
+            let refused = ArtifactInstaller::new(ArtifactIdentity::new("helper", "1.0.0"))
+                .plan_for_platform(
+                    &BundledArtifact::agent("---\ndescription: Helps\n---\nBe helpful.\n"),
+                    Scope::Global,
+                    false,
+                    Some(selector),
+                    &TestContext::at(fixed_time()).ctx(),
+                )
+                .err()
+                .unwrap();
+            assert_eq!(refused.to_string(), expected, "{name}");
+            replayed += 1;
+        }
+        assert_eq!(replayed, 1);
     }
 
     #[test]

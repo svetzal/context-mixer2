@@ -6,9 +6,13 @@ use std::process::ExitCode;
 
 use crate::cli::{self, ArtifactAction};
 use crate::dispatch::scope_from;
+use crate::error::CliError;
 use crate::flags::{Force, RunMode, Selection};
+use crate::install::InstallManyResult;
 use crate::platform::{Platform, platforms_label};
 use crate::types::{ArtifactKind, InstallScope};
+
+use cmx_core::error::CmxError;
 
 use super::{Session, usage_error};
 
@@ -24,8 +28,8 @@ pub fn handle_install(
     session: &mut Session<'_>,
 ) -> Result<ExitCode> {
     crate::source_update::ensure_fresh(session.ctx)?;
-    let targets = crate::install::resolve_targets(selector, kind, scope, session.ctx)?;
     if all.is_all() {
+        let targets = crate::install::resolve_targets(selector, kind, scope, session.ctx)?;
         let result = crate::install::install_all(kind, scope, force, &targets, session.ctx)?;
         session.print(&result)?;
         Ok(ExitCode::SUCCESS)
@@ -35,8 +39,21 @@ pub fn handle_install(
             &format!("cmx {kind} install <name>"),
         ))
     } else {
-        let result =
-            crate::install::install_many(names, kind, scope, force, &targets, session.ctx)?;
+        let result = match crate::install::resolve_targets(selector, kind, scope, session.ctx) {
+            Ok(targets) => {
+                crate::install::install_many(names, kind, scope, force, &targets, session.ctx)?
+            }
+            // The chosen platform cannot have any of them: report it for each name, as
+            // every other reason that an install by name fails.
+            Err(CliError::Core(refused @ CmxError::UnsupportedArtifact { .. })) => {
+                InstallManyResult {
+                    kind,
+                    installed: Vec::new(),
+                    failed: names.iter().map(|name| (name.clone(), refused.to_string())).collect(),
+                }
+            }
+            Err(error) => return Err(error.into()),
+        };
         let any_failed = !result.failed.is_empty();
         session.print(&result)?;
         Ok(if any_failed {

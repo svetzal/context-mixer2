@@ -97,6 +97,22 @@
       }
     },
     {
+      "name": "explicit-platform-without-agents",
+      "description": "An explicit target that does not support the kind is an error; the managed set does not replace it.",
+      "input": {
+        "scope": "global",
+        "kind": "agent",
+        "selector": "pi",
+        "config_platforms": [
+          "claude"
+        ],
+        "non_empty_locks": []
+      },
+      "expected": {
+        "error": "The pi platform does not support agents. pi has no native agent concept."
+      }
+    },
+    {
       "name": "implicit-agent-keeps-config",
       "description": "Without a selector, agent installation retains managed Claude resolution.",
       "input": {

@@ -160,7 +160,7 @@ const targetResolveManifest = await loadFixtureJson<{
       config_platforms: string[];
       non_empty_locks: string[];
     };
-    expected: { resolved_platforms: string[] };
+    expected: { resolved_platforms: string[] } | { error: string };
   }>;
 }>(path.join(fixtureRoot, "target-resolve/manifest.json"));
 const installE2eManifest = await loadFixtureJson<{
@@ -496,12 +496,17 @@ describe("target resolve fixtures", () => {
         );
       }
 
-      const resolved = await resolveTargets(
+      const resolving = resolveTargets(
         fixture.input.selector ?? undefined,
         fixture.input.kind,
         fixture.input.scope,
         { fs, paths },
       );
+      if ("error" in fixture.expected) {
+        await expect(resolving).rejects.toThrow(new Error(fixture.expected.error));
+        return;
+      }
+      const resolved = await resolving;
       expect([...resolved] as string[]).toEqual([...fixture.expected.resolved_platforms]);
 
       if (fixture.name.startsWith("explicit-codex-") || fixture.name.startsWith("implicit-")) {

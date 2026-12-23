@@ -4,7 +4,8 @@
 //! the `cmx` CLI (`cmx skill install`) and the embeddable `SkillInstaller` API.
 //! The logic is the same in both cases:
 //!
-//! - An explicit selector (`Some(p)`) → just that platform.
+//! - An explicit selector (`Some(p)`) → just that platform, or an error when it does
+//!   not support `kind`.
 //! - Explicit managed set in config → every managed platform that supports `kind`.
 //! - No managed set → every platform with a non-empty lock file at `scope`
 //!   (i.e. platforms "in use"), falling back to `[Claude]` on a fresh machine.
@@ -17,9 +18,15 @@ use crate::platform::Platform;
 use crate::platform_iter;
 use crate::types::{ArtifactKind, InstallScope};
 
-/// Resolve the platforms a default (no `--platform`) install should target.
+/// Resolve the platforms an install should target.
 ///
 /// See module-level documentation for the resolution rules.
+///
+/// # Errors
+///
+/// [`CmxError::UnsupportedArtifact`](crate::error::CmxError::UnsupportedArtifact) when
+/// `selector` is a platform without artifacts of `kind`. Nobody asked for the managed
+/// platforms by name, so those without support for `kind` are left out instead.
 ///
 /// ```
 /// use cmx_core::config::save_config;
@@ -42,8 +49,10 @@ use crate::types::{ArtifactKind, InstallScope};
 /// // Pi has no agents, so it is left out.
 /// assert_eq!(targets(None, ArtifactKind::Agent)?, [Platform::Codex]);
 ///
-/// // What the user asks for comes before the settings, and is not checked here.
-/// assert_eq!(targets(Some(Platform::Pi), ArtifactKind::Agent)?, [Platform::Pi]);
+/// // What the user asks for comes before the settings.
+/// assert_eq!(targets(Some(Platform::Cursor), ArtifactKind::Agent)?, [Platform::Cursor]);
+/// let refused = targets(Some(Platform::Pi), ArtifactKind::Agent).unwrap_err();
+/// assert_eq!(refused.code(), "unsupported-artifact");
 /// # Ok::<(), cmx_core::error::CmxError>(())
 /// ```
 pub fn resolve_targets(
@@ -53,6 +62,7 @@ pub fn resolve_targets(
     ctx: &AppContext<'_>,
 ) -> Result<Vec<Platform>> {
     if let Some(p) = selector {
+        ctx.paths.with_platform(p).ensure_supports(kind)?;
         return Ok(vec![p]);
     }
     if let Some(managed) = crate::config::managed_platforms(ctx.fs, ctx.paths)? {
@@ -74,6 +84,7 @@ pub fn resolve_targets(
 mod tests {
     use super::*;
     use crate::config;
+    use crate::error::CmxError;
     use crate::test_support::{TestContext, sample_lock_entry, save_lock_with_entry};
     use crate::types::{ArtifactKind, CmxConfig, InstallScope};
 
@@ -94,6 +105,27 @@ mod tests {
             resolve_targets(Some(Platform::Codex), ArtifactKind::Skill, InstallScope::Global, &ctx)
                 .unwrap();
         assert_eq!(targets, vec![Platform::Codex]);
+    }
+
+    #[test]
+    fn explicit_selector_without_support_for_the_kind_is_refused() {
+        let t = TestContext::new();
+        let refused = resolve_targets(
+            Some(Platform::Devin),
+            ArtifactKind::Agent,
+            InstallScope::Global,
+            &t.ctx(),
+        );
+        assert!(
+            matches!(
+                refused,
+                Err(CmxError::UnsupportedArtifact {
+                    platform: Platform::Devin,
+                    kind: ArtifactKind::Agent,
+                })
+            ),
+            "{refused:?}"
+        );
     }
 
     #[test]

@@ -17,6 +17,7 @@ export const resolveTargets = async (
   context: TargetResolutionContext,
 ): Promise<Platform[]> => {
   if (selector !== undefined) {
+    context.paths.withPlatform(selector).ensureSupports(kind);
     return [selector];
   }
 
