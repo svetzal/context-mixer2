@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `LockFile::entry(name, kind)` in Rust, the entry of an artifact of that kind. Use it in
   place of `packages.get(name)`, which can give you the entry of the other kind.
   TypeScript: `entryOfKind(lockFile, name, kind)`.
+- Rust: `error_summary::is_about_ollama` says whether an error is about an Ollama server.
 
 ### Changed
 
@@ -37,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that of the other, and could refuse, skip or update for the wrong reason. In Rust this is
   also fixed in `installed_with_lock_data`, `installed_single_with_lock_data` and
   `match_installed_to_sources`. The file format is the same.
+- Rust: `summarize_gateway_error` and `classify_mojentic_error` name an unreachable Ollama
+  server by the host and port in the URL that was called. They said `localhost:11434` for
+  every server, or did not see that it was Ollama. When the error has no address,
+  `LlmError::Unreachable` has an empty `endpoint` and reads "Ollama unreachable".
 
 ### Documentation
 

@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `install` puts an untracked one of such a pair back in the lock file when it is
   what the source has. If it is not, `install` still asks for `--force`, so it does not
   overwrite your edits.
+- When `cmx` cannot reach Ollama, the message names the server in `OLLAMA_HOST`. It always
+  said `localhost:11434`, or did not mention Ollama at all.
 
 ## [4.2.0] - 2026-12-21
 

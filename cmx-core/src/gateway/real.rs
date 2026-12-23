@@ -308,8 +308,9 @@ impl LlmClient for MojenticLlmClient {
 ///
 /// 1. If the formatted chain contains `" API error:"` preceded by a provider
 ///    name, classify as [`LlmError::Provider`].
-/// 2. If the chain mentions an Ollama host and a connection failure, classify
-///    as [`LlmError::Unreachable`].
+/// 2. If the chain tells of a failed connection to an Ollama server (see
+///    [`is_about_ollama`](crate::error_summary::is_about_ollama)), classify as
+///    [`LlmError::Unreachable`] with the host and port of the URL in the chain.
 /// 3. Everything else falls through to [`LlmError::Other`].
 ///
 /// ```
@@ -328,8 +329,13 @@ impl LlmClient for MojenticLlmClient {
 /// );
 ///
 /// let not_started =
-///     anyhow::anyhow!("error sending request for url (http://localhost:11434/api)");
-/// assert!(matches!(classify_mojentic_error(&not_started), LlmError::Unreachable { .. }));
+///     anyhow::anyhow!("error sending request for url (http://gpu-box:11434/api/chat)");
+/// assert_eq!(
+///     classify_mojentic_error(&not_started),
+///     LlmError::Unreachable {
+///         endpoint: "gpu-box:11434".to_string(),
+///     },
+/// );
 /// ```
 #[cfg(feature = "llm")]
 pub fn classify_mojentic_error(e: &anyhow::Error) -> LlmError {
@@ -346,12 +352,10 @@ pub fn classify_mojentic_error(e: &anyhow::Error) -> LlmError {
         return provider_err;
     }
 
-    // Ollama unreachable — classifies the same provider-error shape as
-    // `error_summary::summarize_gateway_error`, so it must not diverge either.
-    if crate::error_summary::looks_like_ollama_unreachable(stripped) {
-        let endpoint =
-            extract_ollama_endpoint(stripped).unwrap_or_else(|| "localhost:11434".to_string());
-        return LlmError::Unreachable { endpoint };
+    // The same function `error_summary::summarize_gateway_error` uses, so the two
+    // cannot disagree on what is an unreachable Ollama, or on where it is.
+    if let Some(unreachable) = crate::error_summary::ollama_unreachable(stripped) {
+        return unreachable;
     }
 
     LlmError::Other(crate::error_summary::truncate_summary(stripped))
@@ -374,22 +378,6 @@ fn extract_provider_error(text: &str) -> Option<LlmError> {
         status,
         message,
     })
-}
-
-#[cfg(feature = "llm")]
-fn extract_ollama_endpoint(text: &str) -> Option<String> {
-    // Try to find "localhost:NNNNN" in the message
-    let lower = text.to_ascii_lowercase();
-    let start = lower.find("localhost:")?;
-    let port_start = start + "localhost:".len();
-    let port_end = lower[port_start..]
-        .find(|c: char| !c.is_ascii_digit())
-        .map_or(lower.len(), |i| port_start + i);
-    if port_start < port_end {
-        Some(format!("localhost:{}", &text[port_start..port_end]))
-    } else {
-        Some("localhost:11434".to_string())
-    }
 }
 
 #[cfg(all(test, feature = "llm"))]
@@ -507,6 +495,33 @@ mod tests {
             matches!(classified, LlmError::Unreachable { .. }),
             "expected Unreachable, got {classified:?}"
         );
+    }
+
+    #[test]
+    fn classify_names_the_ollama_host_that_was_called() {
+        let refused = |url: &str| {
+            classify_mojentic_error(&anyhow::anyhow!(
+                "HTTP error: error sending request for url ({url}): client error (Connect): tcp \
+                 connect error: Connection refused (os error 61)"
+            ))
+        };
+        for (url, endpoint) in [
+            ("http://localhost:11434/api/chat", "localhost:11434"),
+            ("http://gpu-box:8080/api/chat", "gpu-box:8080"),
+            ("http://user:pass@[::1]:11434/api/chat", "[::1]:11434"),
+        ] {
+            let endpoint = endpoint.to_string();
+            assert_eq!(refused(url), LlmError::Unreachable { endpoint });
+        }
+        let openai = refused("https://api.openai.com/v1/responses");
+        assert!(matches!(openai, LlmError::Other(_)), "{openai:?}");
+    }
+
+    #[test]
+    fn classify_does_not_invent_an_address() {
+        let error = classify_mojentic_error(&anyhow::anyhow!("Ollama: connection refused"));
+        assert!(matches!(error, LlmError::Unreachable { .. }), "{error:?}");
+        assert_eq!(error.to_string(), "Ollama unreachable");
     }
 
     #[test]

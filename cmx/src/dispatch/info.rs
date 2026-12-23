@@ -34,8 +34,8 @@ fn is_gateway_failure(e: &anyhow::Error) -> bool {
     let rendered = format!("{e:#}");
     rendered.contains("LLM gateway error")
         || rendered.contains("OpenAI API error")
-        || rendered.contains("localhost:11434")
         || rendered.contains("Ollama")
+        || crate::error_summary::is_about_ollama(&rendered)
 }
 
 /// Show details for an installed artifact. `kind` is `Some` for the kind-scoped
@@ -83,6 +83,22 @@ mod tests {
     use super::*;
     use crate::dispatch::test_support::{fake_trio, in_session, make_test_ctx};
     use crate::error::CliError;
+
+    #[cfg(feature = "llm")]
+    #[test]
+    fn an_unreachable_ollama_on_any_host_is_a_gateway_failure() {
+        for text in [
+            "Ollama unreachable at gpu-box:8080",
+            "HTTP error: error sending request for url (http://gpu-box:8080/api/chat): client \
+             error (Connect): tcp connect error: Connection refused",
+        ] {
+            assert_eq!(
+                summary_unavailable_message(&anyhow::anyhow!(text)),
+                "summary unavailable — Ollama unreachable at gpu-box:8080. Fix with 'cmx config \
+                 gateway'/'cmx config model' or set OPENAI_API_KEY."
+            );
+        }
+    }
 
     #[test]
     fn handle_info_unknown_errors() {

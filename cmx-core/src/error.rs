@@ -42,9 +42,10 @@ pub enum LlmError {
     },
 
     /// The LLM endpoint could not be reached.
-    #[error("Ollama unreachable at {endpoint}")]
+    #[error("Ollama unreachable{}{endpoint}", if endpoint.is_empty() { "" } else { " at " })]
     Unreachable {
-        /// The endpoint that could not be reached (e.g. `"localhost:11434"`).
+        /// The host, and the port when it is known, that could not be reached (e.g.
+        /// `"localhost:11434"`). Empty when the failure does not say where it is.
         endpoint: String,
     },
 
