@@ -10,6 +10,9 @@ use super::{Scope, SkillInstaller, Status, TargetStatus};
 impl SkillInstaller {
     /// Query the install status of this skill across relevant platforms.
     ///
+    /// Fails when a tracked copy cannot be read, because it is then unknown whether
+    /// the copy has drifted.
+    ///
     /// ```
     /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
     /// use cmx_core::test_support::TestContext;
@@ -57,8 +60,7 @@ impl SkillInstaller {
                     // calling the lower-level checksum comparison directly here is
                     // correct — cmx-core cannot depend on the cmx-crate helper anyway
                     // (see AGENTS.md, "cmx-core & cmx-core-ts").
-                    checksum::is_locally_modified(dir, ArtifactKind::Skill, entry, ctx.fs)
-                        .unwrap_or(false)
+                    checksum::is_locally_modified(dir, ArtifactKind::Skill, entry, ctx.fs)?
                 } else {
                     false
                 }
@@ -87,6 +89,8 @@ impl SkillInstaller {
 mod tests {
     use super::super::test_support::{installer, sample_skill};
     use crate::config;
+    use crate::error::CmxError;
+    use crate::gateway::filesystem::Filesystem;
     use crate::platform::Platform;
     use crate::skill_install::Scope;
     use crate::test_support::TestContext;
@@ -136,6 +140,21 @@ mod tests {
         assert_eq!(status.targets[0].platform, Platform::Pi);
         assert!(status.targets[0].tracked && !status.targets[0].drifted);
         assert_eq!(status.targets[0].installed_version.as_deref(), Some("1.0.0"));
+    }
+
+    #[test]
+    fn a_tracked_copy_that_cannot_be_read_is_an_error() {
+        let t = TestContext::new();
+        let (tool, skill, ctx) = (installer("1.0.0"), sample_skill("1.0.0"), t.ctx());
+        let plan = tool.plan(&skill, Scope::Global, false, &ctx).unwrap();
+        tool.apply(&skill, &plan, &ctx).unwrap();
+        // A file is where the folder of the skill should be.
+        let copy = plan.targets[0].dest_dir.clone();
+        t.fs.remove_dir_all(&copy).unwrap();
+        t.fs.add_file(&copy, "not a folder");
+
+        let error = tool.status(Scope::Global, &ctx).unwrap_err();
+        assert!(matches!(&error, CmxError::Io { path, .. } if *path == copy), "{error:?}");
     }
 
     #[test]

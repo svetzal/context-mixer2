@@ -1,5 +1,6 @@
 //! YAML frontmatter parsing for artifact detection.
 
+use std::fmt;
 use std::path::PathBuf;
 
 use saphyr::{ScalarOwned, YamlOwned};
@@ -9,10 +10,35 @@ use super::yaml_repair::{
 };
 use crate::types::{Artifact, ArtifactKind, Deprecation};
 
+#[derive(Debug)]
 pub(crate) struct Frontmatter {
     pub(crate) description: String,
     pub(crate) version: Option<String>,
     pub(crate) deprecation: Option<Deprecation>,
+}
+
+/// Why a document gives no usable frontmatter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FrontmatterProblem {
+    /// The document does not start with a `---` line.
+    Absent,
+    /// The document starts with a `---` line, and no second one closes the block.
+    Unterminated,
+    /// The block is not YAML that gives keys and values, even when read leniently.
+    Unparseable,
+    /// The block has no field of this name, which this kind of artifact must have.
+    MissingField(&'static str),
+}
+
+impl fmt::Display for FrontmatterProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Absent => write!(f, "it has no frontmatter"),
+            Self::Unterminated => write!(f, "no second '---' line closes its frontmatter"),
+            Self::Unparseable => write!(f, "its frontmatter is not valid YAML"),
+            Self::MissingField(field) => write!(f, "its frontmatter has no '{field}' field"),
+        }
+    }
 }
 
 pub(crate) fn artifact_from_frontmatter(
@@ -97,24 +123,42 @@ pub fn split_frontmatter_and_body(content: &str) -> (Option<String>, &str) {
     (Some(spans.inner.to_string()), body)
 }
 
-pub(crate) fn parse_frontmatter_str(content: &str) -> Option<Frontmatter> {
+pub(crate) fn parse_frontmatter_str(content: &str) -> Result<Frontmatter, FrontmatterProblem> {
     parse_frontmatter_impl(content, &[])
 }
 
-pub(crate) fn parse_agent_frontmatter_str(content: &str) -> Option<Frontmatter> {
+pub(crate) fn parse_agent_frontmatter_str(
+    content: &str,
+) -> Result<Frontmatter, FrontmatterProblem> {
     parse_frontmatter_impl(content, &["name", "description"])
 }
 
-fn parse_frontmatter_impl(content: &str, required_fields: &[&str]) -> Option<Frontmatter> {
-    let (fm_opt, _) = split_frontmatter_and_body(content);
-    let fm_text = fm_opt.as_deref()?;
-    let mapping = parse_yaml_mapping(fm_text)?;
+/// Whether `content` starts with a frontmatter fence, closed or not.
+///
+/// Closes the block itself and asks the canonical splitter, so that what counts as a
+/// fence stays defined in one place.
+fn opens_a_fence(content: &str) -> bool {
+    split_frontmatter_and_body(&format!("{content}\n---\n")).0.is_some()
+}
+
+fn parse_frontmatter_impl(
+    content: &str,
+    required_fields: &[&'static str],
+) -> Result<Frontmatter, FrontmatterProblem> {
+    let (Some(fm_text), _) = split_frontmatter_and_body(content) else {
+        return Err(if opens_a_fence(content) {
+            FrontmatterProblem::Unterminated
+        } else {
+            FrontmatterProblem::Absent
+        });
+    };
+    let mapping = parse_yaml_mapping(&fm_text).ok_or(FrontmatterProblem::Unparseable)?;
     for field in required_fields {
         if !mapping.contains_key(&key(field)) {
-            return None;
+            return Err(FrontmatterProblem::MissingField(field));
         }
     }
-    Some(Frontmatter {
+    Ok(Frontmatter {
         description: field_from_mapping(&mapping, "description").unwrap_or_default(),
         version: version_from_mapping(&mapping),
         deprecation: deprecation_from_mapping(&mapping),
@@ -498,29 +542,48 @@ mod tests {
     #[test]
     fn parse_frontmatter_str_valid_all_fields() {
         let content = "---\ndescription: Test skill\nversion: 1.2.3\n---\n# content";
-        let fm = parse_frontmatter_str(content).expect("expected Some");
+        let fm = parse_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.description, "Test skill");
         assert_eq!(fm.version.as_deref(), Some("1.2.3"));
         assert!(fm.deprecation.is_none());
     }
 
     #[test]
-    fn parse_frontmatter_str_no_delimiters_returns_none() {
+    fn parse_frontmatter_str_no_delimiters_is_absent() {
         let content = "description: Test skill\n# content";
-        assert!(parse_frontmatter_str(content).is_none());
+        assert_eq!(parse_frontmatter_str(content).unwrap_err(), FrontmatterProblem::Absent);
     }
 
     #[test]
-    fn parse_frontmatter_str_missing_closing_delimiter_returns_none() {
+    fn parse_frontmatter_str_missing_closing_delimiter_is_unterminated() {
         let content = "---\ndescription: Test skill\n# content";
         // "---\n" then rest="description: Test skill\n# content", no "---" found
-        assert!(parse_frontmatter_str(content).is_none());
+        assert_eq!(parse_frontmatter_str(content).unwrap_err(), FrontmatterProblem::Unterminated);
+    }
+
+    #[test]
+    fn parse_frontmatter_str_unterminated_whatever_the_line_ending() {
+        for content in ["---", "---\n", "---\r\ndescription: Test\r\n# body\r\n"] {
+            assert_eq!(
+                parse_frontmatter_str(content).unwrap_err(),
+                FrontmatterProblem::Unterminated,
+                "{content:?}"
+            );
+        }
+        // Four dashes are a rule in the text, not a fence.
+        assert_eq!(parse_frontmatter_str("----\n").unwrap_err(), FrontmatterProblem::Absent);
+    }
+
+    #[test]
+    fn parse_frontmatter_str_without_keys_is_unparseable() {
+        let content = "---\n  just indented prose, no keys\n---\n# body";
+        assert_eq!(parse_frontmatter_str(content).unwrap_err(), FrontmatterProblem::Unparseable);
     }
 
     #[test]
     fn parse_frontmatter_str_without_version() {
         let content = "---\ndescription: No version here\n---\n";
-        let fm = parse_frontmatter_str(content).expect("expected Some");
+        let fm = parse_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.description, "No version here");
         assert!(fm.version.is_none());
     }
@@ -529,7 +592,7 @@ mod tests {
     fn parse_frontmatter_str_with_deprecation() {
         let content =
             "---\ndescription: Old skill\ndeprecated: true\ndeprecated_reason: Replaced\n---\n";
-        let fm = parse_frontmatter_str(content).expect("expected Some");
+        let fm = parse_frontmatter_str(content).expect("the frontmatter is valid");
         let dep = fm.deprecation.expect("expected deprecation");
         assert_eq!(dep.reason.as_deref(), Some("Replaced"));
     }
@@ -538,7 +601,7 @@ mod tests {
     fn parse_frontmatter_str_metadata_version() {
         let content =
             "---\ndescription: Test skill\nmetadata:\n  version: \"2.1.0\"\n  author: Test\n---\n";
-        let fm = parse_frontmatter_str(content).expect("expected Some");
+        let fm = parse_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.version.as_deref(), Some("2.1.0"));
     }
 
@@ -546,7 +609,7 @@ mod tests {
     fn parse_frontmatter_str_root_version_preferred_over_metadata() {
         let content =
             "---\ndescription: Test\nversion: 1.0.0\nmetadata:\n  version: \"2.0.0\"\n---\n";
-        let fm = parse_frontmatter_str(content).expect("expected Some");
+        let fm = parse_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.version.as_deref(), Some("1.0.0"));
     }
 
@@ -555,39 +618,45 @@ mod tests {
     #[test]
     fn parse_agent_frontmatter_str_valid() {
         let content = "---\nname: my-agent\ndescription: Does things\n---\n# body";
-        let fm = parse_agent_frontmatter_str(content).expect("expected Some");
+        let fm = parse_agent_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.description, "Does things");
     }
 
     #[test]
-    fn parse_agent_frontmatter_str_missing_name_returns_none() {
+    fn parse_agent_frontmatter_str_missing_name_names_the_field() {
         let content = "---\ndescription: Does things\n---\n# body";
-        assert!(parse_agent_frontmatter_str(content).is_none());
+        assert_eq!(
+            parse_agent_frontmatter_str(content).unwrap_err(),
+            FrontmatterProblem::MissingField("name")
+        );
     }
 
     #[test]
-    fn parse_agent_frontmatter_str_missing_description_returns_none() {
+    fn parse_agent_frontmatter_str_missing_description_names_the_field() {
         let content = "---\nname: my-agent\n---\n# body";
-        assert!(parse_agent_frontmatter_str(content).is_none());
+        assert_eq!(
+            parse_agent_frontmatter_str(content).unwrap_err(),
+            FrontmatterProblem::MissingField("description")
+        );
     }
 
     #[test]
-    fn parse_agent_frontmatter_str_no_delimiters_returns_none() {
+    fn parse_agent_frontmatter_str_no_delimiters_is_absent() {
         let content = "name: my-agent\ndescription: Does things\n# body";
-        assert!(parse_agent_frontmatter_str(content).is_none());
+        assert_eq!(parse_agent_frontmatter_str(content).unwrap_err(), FrontmatterProblem::Absent);
     }
 
     #[test]
     fn parse_agent_frontmatter_str_metadata_version() {
         let content = "---\nname: my-agent\ndescription: Does things\nmetadata:\n  version: \"1.3.2\"\n  author: Test\n---\n# body";
-        let fm = parse_agent_frontmatter_str(content).expect("expected Some");
+        let fm = parse_agent_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.version.as_deref(), Some("1.3.2"));
     }
 
     #[test]
     fn parse_agent_frontmatter_str_root_version_preferred_over_metadata() {
         let content = "---\nname: my-agent\ndescription: Does things\nversion: 1.0.0\nmetadata:\n  version: \"2.0.0\"\n---\n# body";
-        let fm = parse_agent_frontmatter_str(content).expect("expected Some");
+        let fm = parse_agent_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.version.as_deref(), Some("1.0.0"));
     }
 
@@ -595,7 +664,10 @@ mod tests {
     fn parse_frontmatter_impl_no_prefix_collision_on_required_field() {
         // "namespace" field must not satisfy the "name" requirement
         let content = "---\nnamespace: foo\ndescription: bar\n---\n";
-        assert!(parse_agent_frontmatter_str(content).is_none());
+        assert_eq!(
+            parse_agent_frontmatter_str(content).unwrap_err(),
+            FrontmatterProblem::MissingField("name")
+        );
     }
 
     // --- single-parse regression: description + version + deprecation all populated ---
@@ -603,7 +675,7 @@ mod tests {
     #[test]
     fn parse_frontmatter_str_all_fields_from_single_parse() {
         let content = "---\ndescription: My skill\nversion: 1.0.0\ndeprecated: true\ndeprecated_reason: Use new-skill instead\ndeprecated_replacement: new-skill\n---\n# body";
-        let fm = parse_frontmatter_str(content).expect("expected Some");
+        let fm = parse_frontmatter_str(content).expect("the frontmatter is valid");
         assert_eq!(fm.description, "My skill");
         assert_eq!(fm.version.as_deref(), Some("1.0.0"));
         let dep = fm.deprecation.expect("expected deprecation");

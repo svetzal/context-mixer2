@@ -82,6 +82,10 @@ output notes this explicitly.
 `remove_for_platform()` does the same for one platform and the platforms that share its
 skills directory. The others keep their copies.
 
+Both fail, and remove nothing, when `sources.json` is there and cannot be read or
+parsed. Show the error to the person, because it names the file to repair. `status()`
+fails in the same way when an installed copy that a lock file records cannot be read.
+
 ## Multi-file bundles
 
 Skills with more than one file build the bundle from `SkillFile::text` entries; relative paths (including subdirectories) are preserved under the installed skill directory:

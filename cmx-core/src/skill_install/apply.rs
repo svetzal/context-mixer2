@@ -594,6 +594,25 @@ mod tests {
         assert!(err.to_string().contains("injected write failure"), "unexpected: {err}");
     }
 
+    /// `LockRollback::capture` leaves out a lock file that it cannot read. The apply
+    /// itself still reads that file, so the failure is not lost.
+    #[test]
+    fn apply_fails_on_a_lock_file_that_is_not_utf8_and_changes_nothing() {
+        let t = TestContext::new();
+        let (tool, skill, ctx) = (installer("1.0.0"), sample_skill("1.0.0"), t.ctx());
+        let plan = tool.plan(&skill, Scope::Global, false, &ctx).unwrap();
+        let lock_path = t.paths.lock_path(InstallScope::Global);
+        t.fs.add_file(&lock_path, [0xff, 0xfe]);
+        let before = t.fs.snapshot_files();
+
+        let error = tool.apply(&skill, &plan, &ctx).unwrap_err();
+        assert!(
+            matches!(error.downcast_ref(), Some(CmxError::Io { path, .. }) if *path == lock_path),
+            "{error:?}"
+        );
+        assert_eq!(t.fs.snapshot_files(), before);
+    }
+
     #[test]
     fn failed_apply_leaves_every_platform_as_it_was() {
         let (t, skill_dir, lock) = two_platforms_installed();

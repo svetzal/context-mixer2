@@ -269,14 +269,15 @@ pub fn looks_like_url(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gateway::GitClient;
     use crate::gateway::fakes::{FakeClock, FakeFilesystem, FakeGitClient};
     use crate::test_support::{
-        TestContext, fixed_now, make_ctx, make_git_entry, make_local_entry, setup_empty_sources,
-        setup_sources_from_entries, test_paths,
+        TestContext, agent_content, fixed_now, make_ctx, make_git_entry, make_local_entry,
+        setup_empty_sources, setup_sources_from_entries, test_paths,
     };
     use cmx_core::error::{CmxError, GitOp};
     use std::cell::RefCell;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     // --- looks_like_url ---
 
@@ -367,17 +368,41 @@ mod tests {
         assert_eq!(result.skills_found, 0, "empty repo has no skills");
     }
 
+    /// A git client whose clones put a working copy with one agent on `fs`.
+    struct CloningGit<'a> {
+        fs: &'a FakeFilesystem,
+        calls: FakeGitClient,
+    }
+
+    impl GitClient for CloningGit<'_> {
+        fn clone_repo(&self, url: &str, dest: &Path) -> cmx_core::error::Result<()> {
+            self.fs
+                .add_file(dest.join("agents/cloned.md"), agent_content("cloned", "An agent"));
+            self.calls.clone_repo(url, dest)
+        }
+
+        fn pull(&self, repo_path: &Path) -> cmx_core::error::Result<()> {
+            self.calls.pull(repo_path)
+        }
+    }
+
     #[test]
     fn add_detects_url_and_clones() {
         let t = TestContext::new();
-
         setup_empty_sources(&t.fs, &t.paths);
+        let git = CloningGit {
+            fs: &t.fs,
+            calls: FakeGitClient::new(),
+        };
+        let ctx = AppContext {
+            git: &git,
+            ..t.ctx()
+        };
 
-        let ctx = t.ctx();
-        let result = add("git-source", "https://github.com/example/repo.git", &ctx);
-        assert!(result.is_ok(), "expected ok: {:?}", result.err());
+        let result = add("git-source", "https://github.com/example/repo.git", &ctx).unwrap();
 
-        let cloned = t.git.cloned.borrow();
+        assert_eq!(result.agents_found, 1);
+        let cloned = git.calls.cloned.borrow();
         assert_eq!(cloned.len(), 1, "expected one git clone");
         assert_eq!(cloned[0].0, "https://github.com/example/repo.git");
     }

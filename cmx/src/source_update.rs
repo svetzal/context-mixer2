@@ -97,13 +97,14 @@ pub(crate) fn perform_pull_with(name: &str, ctx: &AppContext<'_>) -> Result<Sour
         })
     })?;
 
-    let (agents_found, skills_found, _) = crate::source::scan_and_count(&updated_entry, ctx.fs)?;
+    let (agents_found, skills_found, warnings) =
+        crate::source::scan_and_count(&updated_entry, ctx.fs)?;
 
     Ok(SourceScanResult {
         name: name.to_string(),
         agents_found,
         skills_found,
-        warnings: vec![],
+        warnings,
     })
 }
 
@@ -298,6 +299,30 @@ mod tests {
             Some(crate::timestamp::to_rfc3339(fixed_now())),
             "the pull should stamp the source with the clock's time"
         );
+    }
+
+    #[test]
+    fn update_reports_a_malformed_agent_in_the_source() {
+        let t = TestContext::new();
+        let clone_path = PathBuf::from("/clones/git-source");
+        setup_source_git(
+            &t.fs,
+            &t.paths,
+            "git-source",
+            "https://github.com/example/repo.git",
+            clone_path.clone(),
+            "main",
+            None,
+        );
+        t.fs.add_file(clone_path.join("agents/broken.md"), "---\nname: broken\n---\n");
+
+        let output = update(Some("git-source"), &t.ctx()).unwrap();
+        let SourceUpdateOutput::SingleUpdate(result) = output else {
+            panic!("one source was named");
+        };
+        assert_eq!(result.agents_found, 0);
+        assert_eq!(result.warnings.len(), 1, "{:?}", result.warnings);
+        assert!(result.warnings[0].message.contains("agents/broken.md"), "{:?}", result.warnings);
     }
 
     #[test]

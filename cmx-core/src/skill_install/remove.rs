@@ -11,6 +11,8 @@ use super::{RemoveReport, Scope, SkillInstaller};
 impl SkillInstaller {
     /// Remove this skill from all relevant platforms.
     ///
+    /// Fails, and removes nothing, when `sources.json` cannot be read or parsed.
+    ///
     /// ```
     /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
     /// use cmx_core::test_support::TestContext;
@@ -40,6 +42,9 @@ impl SkillInstaller {
     ///
     /// With a platform, the bundled source stays registered while any platform
     /// still has the skill recorded, at either scope.
+    ///
+    /// Fails, and removes nothing, when `sources.json` cannot be read or parsed. That
+    /// is so with a platform too.
     ///
     /// ```
     /// use cmx_core::platform::Platform;
@@ -74,6 +79,10 @@ impl SkillInstaller {
             None => config::managed_or_all_platforms(ctx.fs, ctx.paths)?,
         };
 
+        // Before anything is deleted: whether the bundled source is registered must be
+        // known, or it would stay behind without a word.
+        let sources = config::load_sources(ctx.fs, ctx.paths)?;
+
         let removal = remove_artifact_across_platforms(
             &self.tool.name,
             ArtifactKind::Skill,
@@ -86,12 +95,9 @@ impl SkillInstaller {
         // shared remove primitive.
         let source_name = format!("bundled:{}", self.tool.name);
         let source_in_use = platform.is_some() && self.is_recorded_anywhere(ctx)?;
-        let source_unregistered = if source_in_use {
-            false
-        } else if let Ok(sources) = config::load_sources(ctx.fs, ctx.paths) {
-            if sources.sources.contains_key(&source_name) {
-                if let Some(entry) = sources.sources.get(&source_name)
-                    && let Some(path) = &entry.path
+        let source_unregistered = match sources.sources.get(&source_name) {
+            Some(entry) if !source_in_use => {
+                if let Some(path) = &entry.path
                     && ctx.fs.exists(path)
                 {
                     ctx.fs.remove_dir_all(path)?;
@@ -102,11 +108,8 @@ impl SkillInstaller {
                     Ok(())
                 })?;
                 true
-            } else {
-                false
             }
-        } else {
-            false
+            _ => false,
         };
 
         Ok(RemoveReport {
@@ -139,6 +142,7 @@ impl SkillInstaller {
 mod tests {
     use super::super::test_support::{installer, sample_skill};
     use crate::config;
+    use crate::error::CmxError;
     use crate::gateway::filesystem::Filesystem;
     use crate::lockfile;
     use crate::platform::Platform;
@@ -245,6 +249,25 @@ mod tests {
 
         let sources_after = config::load_sources(&t.fs, &t.paths).unwrap();
         assert!(!sources_after.sources.contains_key("bundled:sample"));
+    }
+
+    #[test]
+    fn unparseable_sources_file_stops_every_remove_before_it_deletes_anything() {
+        let t = TestContext::new();
+        let (tool, skill, ctx) = (installer("1.0.0"), sample_skill("1.0.0"), t.ctx());
+        let plan = tool.plan(&skill, Scope::Global, false, &ctx).unwrap();
+        tool.apply(&skill, &plan, &ctx).unwrap();
+        t.fs.add_file(t.paths.sources_path(), "not JSON");
+        let before = t.fs.snapshot_files();
+
+        for platform in [None, Some(Platform::Claude)] {
+            let error = tool.remove_for_platform(Scope::Global, platform, &ctx).unwrap_err();
+            assert!(
+                matches!(&error, CmxError::Json { path, .. } if *path == t.paths.sources_path()),
+                "{error:?}"
+            );
+            assert_eq!(t.fs.snapshot_files(), before);
+        }
     }
 
     #[test]

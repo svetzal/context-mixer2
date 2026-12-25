@@ -2,7 +2,7 @@
 
 use crate::world::{World, populated, tracked_lock_entry, versioned_agent, versioned_skill};
 use cmx::platform::Platform;
-use cmx::types::{ArtifactKind, SetDef, SetMember, SetState, SetsFile};
+use cmx::types::{ArtifactKind, SetDef, SetMember, SetState, SetsFile, SourcesFile};
 use std::path::PathBuf;
 
 const HAND_AUTHORED_SKILL: &str =
@@ -375,5 +375,85 @@ fn a_platform_without_agents_is_refused_as_any_other_failure() {
                 .to_string(),
             String::new()
         )
+    );
+}
+
+/// A populated world whose source also has a skill that nobody closed the frontmatter of.
+fn with_malformed_skill() -> World {
+    let world = populated();
+    world
+        .fs
+        .add_file(world.source_root.join("broken-skill/SKILL.md"), "---\ndescription: Oops\n");
+    world
+}
+
+const MALFORMED_NOTICE: &str = "Warning: source 'guidelines': skipped skill \
+    '/work/guidelines/broken-skill/SKILL.md': no second '---' line closes its frontmatter\n";
+
+#[test]
+fn installing_a_malformed_skill_says_why_it_is_not_found() {
+    let world = with_malformed_skill();
+    let output = world.run(&["skill", "install", "broken-skill"]);
+    assert!(!output.success, "{}", output.stdout);
+    assert_eq!(output.stderr, MALFORMED_NOTICE);
+}
+
+#[test]
+fn a_command_that_fails_with_an_error_gives_the_notice_and_its_own_error() {
+    let world = with_malformed_skill();
+    let output = world.run(&["info", "broken-skill"]);
+    assert!(!output.success, "{}", output.stdout);
+    let error = output.stderr.strip_prefix(MALFORMED_NOTICE).expect(&output.stderr);
+    assert!(error.starts_with("Error: ") && error.contains("broken-skill"), "{error}");
+}
+
+#[test]
+fn installing_all_skills_names_the_one_that_was_skipped() {
+    let world = with_malformed_skill();
+    let output = world.run(&["skill", "install", "--all"]);
+    output.assert_success();
+    assert_eq!(output.stderr, MALFORMED_NOTICE);
+}
+
+#[test]
+fn json_of_outdated_is_the_same_with_a_malformed_skill_in_the_source() {
+    let clean = populated().run_json(&["outdated", "--json"]);
+    let world = with_malformed_skill();
+    assert_eq!(world.run_json(&["outdated", "--json"]), clean);
+    assert_eq!(world.run(&["outdated", "--json"]).stderr, MALFORMED_NOTICE);
+}
+
+#[test]
+fn a_clean_source_gives_no_notice() {
+    let output = populated().run(&["outdated"]);
+    output.assert_success();
+    assert_eq!(output.stderr, "");
+}
+
+/// The set is made from one source. That another one cannot be scanned is worth a
+/// notice, and does not turn the success into a failure.
+#[test]
+fn a_source_that_cannot_be_scanned_does_not_fail_a_command_that_succeeded() {
+    let world = populated();
+    add_plugin(&world);
+    let mut sources: SourcesFile = world.read_json(&world.config_dir.join("sources.json"));
+    let mut other = sources.sources["guidelines"].clone();
+    other.path = Some(PathBuf::from("/work/other"));
+    sources.sources.insert("other".to_string(), other);
+    world.write_json(&world.config_dir.join("sources.json"), &sources);
+    world.fs.add_file("/work/other/.claude-plugin/marketplace.json", "not JSON");
+
+    let output = world.run(&[
+        "set",
+        "create",
+        "seeded",
+        "--from-plugin",
+        "guidelines:workbench",
+    ]);
+    output.assert_success();
+    assert!(
+        output.stderr.contains("/work/other/.claude-plugin/marketplace.json"),
+        "{}",
+        output.stderr
     );
 }

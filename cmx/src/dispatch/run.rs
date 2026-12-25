@@ -5,7 +5,7 @@
 use anyhow::{Result, bail};
 use std::process::ExitCode;
 
-use crate::cli::{Cli, Commands, OutputArgs};
+use crate::cli::{ArtifactAction, Cli, Commands, OutputArgs, SetAction, SourceAction};
 use crate::flags::{Force, SurveyScope};
 use crate::platform::Platform;
 use crate::types::{ArtifactKind, InstallScope};
@@ -18,8 +18,67 @@ use super::{
 /// Run one parsed command line, and say what the program must exit with.
 ///
 /// An error is for the caller to report. Everything else that there is to say is
-/// written to the outputs of `session`.
+/// written to the outputs of `session`. That includes a notice for each artifact that a
+/// source has and that cannot be used, after a command that reads the sources: the
+/// command itself works as if the artifact were not there.
 pub fn run(cli: Cli, session: &mut Session<'_>) -> Result<ExitCode> {
+    let reads_sources = reads_sources(&cli.command);
+    let result = run_command(cli, session);
+    if !reads_sources {
+        return result;
+    }
+    let noticed = match crate::source_iter::skipped_artifacts(session.ctx) {
+        Ok(skipped) => skipped.iter().try_for_each(|entry| session.notice(&entry.to_string())),
+        // The command did its work, so this does not change its exit code.
+        Err(error) if result.is_ok() => session.notice(&format!(
+            "Warning: could not look for artifacts that cannot be used in the sources: {error}"
+        )),
+        // The error of the command is the one to report.
+        Err(_) => Ok(()),
+    };
+    let exit_code = result?;
+    noticed?;
+    Ok(exit_code)
+}
+
+/// Whether what `command` says or does depends on which artifacts the sources provide.
+///
+/// `source add` and `source update` are not among them, because they report what they
+/// skip as part of their answer.
+fn reads_sources(command: &Commands) -> bool {
+    match command {
+        Commands::Agent { action } | Commands::Skill { action } => matches!(
+            action,
+            ArtifactAction::Install { .. }
+                | ArtifactAction::Update { .. }
+                | ArtifactAction::List { .. }
+                | ArtifactAction::Info { .. }
+                | ArtifactAction::Diff { .. }
+        ),
+        Commands::Source { action } => matches!(action, SourceAction::Browse { .. }),
+        Commands::Set { action } => matches!(
+            action,
+            SetAction::Create {
+                from_plugin: Some(_),
+                ..
+            } | SetAction::Create {
+                deprecated_from: Some(_),
+                ..
+            }
+        ),
+        Commands::List { .. }
+        | Commands::Info { .. }
+        | Commands::Outdated { .. }
+        | Commands::Search { .. }
+        | Commands::Doctor { .. } => true,
+        Commands::Home { .. }
+        | Commands::Config { .. }
+        | Commands::Completions { .. }
+        | Commands::Init { .. } => false,
+    }
+}
+
+fn run_command(cli: Cli, session: &mut Session<'_>) -> Result<ExitCode> {
     let Cli {
         platform: selector,
         command,
@@ -187,6 +246,47 @@ mod tests {
     use crate::paths::ConfigPaths;
     use crate::test_support::{fixed_now, metadata_versioned_skill_content};
     use std::path::PathBuf;
+
+    #[test]
+    fn commands_that_depend_on_the_sources_are_known() {
+        use clap::Parser;
+        let reads = |line: &str| {
+            let cli = Cli::try_parse_from(line.split(' ')).unwrap_or_else(|e| panic!("{e}"));
+            reads_sources(&cli.command)
+        };
+        for line in [
+            "cmx agent install a",
+            "cmx skill install --all",
+            "cmx skill update a",
+            "cmx agent list",
+            "cmx skill info a",
+            "cmx skill diff a",
+            "cmx list",
+            "cmx info a",
+            "cmx outdated",
+            "cmx search a",
+            "cmx doctor",
+            "cmx source browse a",
+            "cmx set create a --from-plugin s:p",
+            "cmx set create a --from s:p",
+        ] {
+            assert!(reads(line), "{line}");
+        }
+        for line in [
+            "cmx source add a /a",
+            "cmx source update",
+            "cmx source list",
+            "cmx skill uninstall a",
+            "cmx set create a",
+            "cmx set list",
+            "cmx home path",
+            "cmx config show",
+            "cmx completions zsh",
+            "cmx init",
+        ] {
+            assert!(!reads(line), "{line}");
+        }
+    }
 
     #[test]
     fn run_list_all_returns_ok() {

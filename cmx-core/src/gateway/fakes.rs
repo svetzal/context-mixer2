@@ -40,6 +40,7 @@ pub struct FakeFilesystem {
     dirs: RefCell<BTreeSet<PathBuf>>,
     aliases: RefCell<BTreeMap<PathBuf, PathBuf>>,
     current_dir: RefCell<Option<PathBuf>>,
+    fail_on_read: RefCell<Option<PathBuf>>,
     fail_on_write: RefCell<Option<PathBuf>>,
     fail_on_rename: RefCell<Option<PathBuf>>,
     fail_on_rename_once: RefCell<Option<PathBuf>>,
@@ -69,6 +70,7 @@ impl FakeFilesystem {
             dirs: RefCell::new(BTreeSet::new()),
             aliases: RefCell::new(BTreeMap::new()),
             current_dir: RefCell::new(None),
+            fail_on_read: RefCell::new(None),
             fail_on_write: RefCell::new(None),
             fail_on_rename: RefCell::new(None),
             fail_on_rename_once: RefCell::new(None),
@@ -115,6 +117,33 @@ impl FakeFilesystem {
                 .filter(|folder| *folder != Path::new(""))
                 .map(Path::to_path_buf),
         );
+    }
+
+    /// Cause every `read()`, `read_to_string()` and `read_dir()` of the given path to
+    /// return an error. The path still exists.
+    ///
+    /// ```
+    /// use cmx_core::gateway::Filesystem;
+    /// use cmx_core::gateway::fakes::FakeFilesystem;
+    /// use std::path::Path;
+    ///
+    /// // Show what your tool does with a file that it has no permission to read.
+    /// let fs = FakeFilesystem::new();
+    /// fs.add_file("/notes/private.md", "secret");
+    /// fs.add_file("/notes/today.md", "mine");
+    /// fs.set_fail_on_read("/notes/private.md");
+    ///
+    /// assert!(fs.exists(Path::new("/notes/private.md")));
+    /// assert!(fs.read_to_string(Path::new("/notes/private.md")).is_err());
+    /// assert_eq!(fs.read_to_string(Path::new("/notes/today.md"))?, "mine");
+    /// # Ok::<(), cmx_core::error::CmxError>(())
+    /// ```
+    pub fn set_fail_on_read(&self, path: impl Into<PathBuf>) {
+        *self.fail_on_read.borrow_mut() = Some(self.at(&path.into()));
+    }
+
+    fn fails_on_read(&self, path: &Path) -> bool {
+        self.fail_on_read.borrow().as_ref() == Some(&self.at(path))
     }
 
     /// Cause every `write()` and `write_bytes()` to the given path to return an error.
@@ -438,6 +467,9 @@ impl Filesystem for FakeFilesystem {
     }
 
     fn read(&self, path: &Path) -> Result<Vec<u8>> {
+        if self.fails_on_read(path) {
+            return Err(failed("read", path, injected("read")));
+        }
         self.get_file_content(path)
             .ok_or_else(|| failed("read", path, self.why_not_a_file(path)))
     }
@@ -519,6 +551,9 @@ impl Filesystem for FakeFilesystem {
     }
 
     fn read_dir(&self, path: &Path) -> Result<Vec<DirEntry>> {
+        if self.fails_on_read(path) {
+            return Err(failed("read directory", path, injected("read")));
+        }
         if !self.is_dir(path) {
             return Err(failed("read directory", path, self.why_not_a_dir(path)));
         }
@@ -930,6 +965,29 @@ mod tests {
             Some(("sys2".to_string(), "usr2".to_string())),
             "last_call returns the most recent"
         );
+    }
+
+    #[test]
+    fn fake_filesystem_reads_fail_on_the_configured_path_only() {
+        let fs = FakeFilesystem::new();
+        let (file, folder) = (Path::new("/repo/a.md"), Path::new("/repo/sub"));
+        fs.add_file(file, "text");
+        fs.add_file("/repo/sub/b.md", "text");
+        let is_injected = |error: CmxError, path: &Path| {
+            matches!(error, CmxError::Io { path: named, source, .. }
+                if named == path && source.kind() == ErrorKind::PermissionDenied)
+        };
+
+        fs.set_fail_on_read(file);
+        assert!(is_injected(fs.read(file).unwrap_err(), file));
+        assert!(is_injected(fs.read_to_string(file).unwrap_err(), file));
+        assert_eq!(fs.read_dir(folder).unwrap().len(), 1);
+
+        fs.set_fail_on_read(folder);
+        assert!(is_injected(fs.read_dir(folder).err().unwrap(), folder));
+        assert_eq!(fs.read(file).unwrap(), b"text");
+        assert_eq!(fs.read_to_string(Path::new("/repo/sub/b.md")).unwrap(), "text");
+        assert_eq!(fs.read_dir(Path::new("/repo")).unwrap().len(), 2);
     }
 
     #[test]

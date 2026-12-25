@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent or skill in a source that `cmx` could not read, or whose frontmatter is
+  malformed, was left out without a word, as if the source did not have it. `cmx` now
+  names the file and the reason. `source add` and `source update` print it with the result.
+  `install`, `update`, `list`, `info`, `diff`, `outdated`, `search`, `doctor`,
+  `source browse` and `set create --from-plugin` print it to stderr. Their stdout, `--json`
+  output and exit codes stay the same.
+- `source update` dropped the warnings that `source add` gives, such as the one for a
+  plugin with a remote source. It now prints them.
+- A folder inside a source that cannot be listed gives a warning, and the rest of the source
+  is still scanned. A source whose own folder cannot be listed is now an error. It
+  counted as an empty source.
+- `init --remove` fails, and removes nothing, when `sources.json` cannot be read or parsed.
+  It removed the skill and left its source registered.
+
 ## [4.2.1] - 2026-12-23
 
 ### Fixed

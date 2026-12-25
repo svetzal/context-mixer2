@@ -83,6 +83,11 @@ cmx list --json | jq -e '.artifacts[] | select(.name=="foo")'    # is foo instal
 cmx info foo --json | jq -r '.locally_modified'                  # safe to update?
 ```
 
+**Skipped artifacts are on stderr.** `Warning: source '<name>': skipped …` after a
+command that reads the sources names a file that `cmx` cannot read, or whose frontmatter
+is malformed, and the reason. It does not change stdout, `--json` or the exit code. If
+an artifact that should be in a source is "not found", look there first.
+
 **Exit codes are API:** `cmx doctor` exits `2` when it finds actionable
 issues, `0` when clean (both human and `--json` forms). Any other non-zero
 exit means the command itself failed.

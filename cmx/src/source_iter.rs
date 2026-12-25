@@ -9,7 +9,7 @@ use crate::checksum;
 use crate::config;
 use crate::context::AppContext;
 use crate::gateway::filesystem::Filesystem;
-use crate::scan;
+use crate::scan::{self, ScanResult, ScanWarning, ScanWarningKind};
 use crate::types::{Artifact, ArtifactKind, SourceEntry};
 
 /// Checksum and metadata for a source artifact, used for update/outdated comparisons.
@@ -91,29 +91,79 @@ pub struct SourceArtifact {
 /// Resolves local paths, scans each source, and returns every artifact found
 /// with its source context. Silently skips sources whose local paths do not
 /// exist (sources may not yet be cloned). Propagates errors from sources that
-/// exist but fail to scan.
+/// exist but fail to scan. What a scan skips is in [`skipped_artifacts`].
 pub fn each_source_artifact(
     sources: &BTreeMap<String, SourceEntry>,
     fs: &dyn Filesystem,
 ) -> Result<Vec<SourceArtifact>> {
-    let mut results = Vec::new();
-
-    for (source_name, entry) in sources {
-        let local_path = config::resolve_local_path(entry)?;
-        if !fs.exists(&local_path) {
-            continue;
-        }
-        let scan_result = scan::scan_source(&local_path, fs)?;
-        for artifact in scan_result.artifacts {
-            results.push(SourceArtifact {
-                source_name: source_name.clone(),
-                source_root: local_path.clone(),
+    Ok(scan_each(sources, fs)?
+        .into_iter()
+        .flat_map(|scanned| {
+            scanned.result.artifacts.into_iter().map(move |artifact| SourceArtifact {
+                source_name: scanned.source_name.clone(),
+                source_root: scanned.source_root.clone(),
                 artifact,
+            })
+        })
+        .collect())
+}
+
+/// One source that is on disk, and what the scan of it gave.
+struct ScannedSource {
+    source_name: String,
+    source_root: PathBuf,
+    result: ScanResult,
+}
+
+/// Scan every source whose local path exists.
+fn scan_each(
+    sources: &BTreeMap<String, SourceEntry>,
+    fs: &dyn Filesystem,
+) -> Result<Vec<ScannedSource>> {
+    let mut scanned = Vec::new();
+    for (source_name, entry) in sources {
+        let source_root = config::resolve_local_path(entry)?;
+        if fs.exists(&source_root) {
+            scanned.push(ScannedSource {
+                source_name: source_name.clone(),
+                result: scan::scan_source(&source_root, fs)?,
+                source_root,
             });
         }
     }
+    Ok(scanned)
+}
 
-    Ok(results)
+/// Something in a registered source that cannot be read or is malformed, so that the
+/// source provides less than its author intended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkippedArtifact {
+    /// The registered name of the source.
+    pub source_name: String,
+    /// What was skipped, and why.
+    pub warning: ScanWarning,
+}
+
+/// Everything that the scan of the registered sources skips.
+///
+/// What a marketplace manifest declares and cmx does not support is not in it: `cmx
+/// source add` and `cmx source update` report that.
+pub fn skipped_artifacts(ctx: &AppContext<'_>) -> Result<Vec<SkippedArtifact>> {
+    let sources = config::load_sources(ctx.fs, ctx.paths)?;
+    Ok(scan_each(&sources.sources, ctx.fs)?
+        .into_iter()
+        .flat_map(|scanned| {
+            scanned
+                .result
+                .warnings
+                .into_iter()
+                .filter(|warning| warning.kind == ScanWarningKind::Skipped)
+                .map(move |warning| SkippedArtifact {
+                    source_name: scanned.source_name.clone(),
+                    warning,
+                })
+        })
+        .collect())
 }
 
 /// Load all source artifacts across every registered source via the given `AppContext`.
@@ -194,7 +244,10 @@ pub fn find_unique(
 mod tests {
     use super::*;
     use crate::gateway::fakes::FakeFilesystem;
-    use crate::test_support::{agent_content, make_local_entry, versioned_agent_content};
+    use crate::test_support::{
+        TestContext, agent_content, make_local_entry, setup_sources_from_entries,
+        versioned_agent_content,
+    };
     use crate::types::ArtifactKind;
     use cmx_core::error::CmxError;
     use std::collections::BTreeMap;
@@ -294,6 +347,45 @@ mod tests {
             ),
             "expected the malformed marketplace.json to be named, got {err:?}"
         );
+    }
+
+    #[test]
+    fn each_source_artifact_propagates_a_root_that_cannot_be_read() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/agents/a.md", agent_content("a", "An agent"));
+        fs.set_fail_on_read("/repo");
+        let sources = BTreeMap::from([("repo".to_string(), make_local_entry("/repo", None))]);
+
+        let err = each_source_artifact(&sources, &fs).err().expect("the source cannot be read");
+        assert!(
+            matches!(&err, CliError::Core(CmxError::Io { path, .. }) if path == Path::new("/repo")),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn skipped_artifacts_names_the_source_and_leaves_declarations_out() {
+        let t = TestContext::new();
+        setup_sources_from_entries(
+            &t.fs,
+            &t.paths,
+            &[
+                ("walked", make_local_entry("/walked", None)),
+                ("market", make_local_entry("/market", None)),
+                ("gone", make_local_entry("/gone", None)),
+            ],
+        );
+        t.fs.add_file("/walked/broken/SKILL.md", "# No frontmatter\n");
+        t.fs.add_file("/walked/agents/good.md", agent_content("good", "Works"));
+        t.fs.add_file(
+            "/market/.claude-plugin/marketplace.json",
+            r#"{"name":"m","plugins":[{"name":"p","source":{"source":"url","url":"https://example.com"}}]}"#,
+        );
+
+        let skipped = skipped_artifacts(&t.ctx()).unwrap();
+        assert_eq!(skipped.len(), 1, "{skipped:?}");
+        assert_eq!(skipped[0].source_name, "walked");
+        assert!(skipped[0].warning.message.contains("/walked/broken/SKILL.md"), "{skipped:?}");
     }
 
     #[test]

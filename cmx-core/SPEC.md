@@ -251,7 +251,9 @@ was asked for:
 - **One record.** An entry of any member speaks for the copy. A reader looks at
   its own entry first, then at the others in the order of §4. When the entry found
   that way does not match the copy on disk and another member's does, the matching
-  entry is the record. The `status` operation reads entries this way.
+  entry is the record. The `status` operation reads entries this way. It compares
+  the copy with that entry, so it fails when a tracked copy cannot be read. It does
+  not report such a copy as unedited.
 - **Install.** `apply` writes the lock entry of each targeted platform, and
   replaces the entry of each other member that already has one. It does not add
   entries for members that were neither targeted nor recorded.
@@ -533,6 +535,10 @@ optional platform. With one, the managed set is not used: only that platform, an
 the platforms that share its directory, lose the skill. The `bundled:<name>` source
 and its home copy stay while any platform's lockfile, at either scope, still has a
 skill entry for the tool. Without one, the operation is `remove`.
+
+Both read `sources.json` before they delete or clear anything. When that file is
+there and cannot be read or parsed, the operation fails and changes nothing, also
+for a single platform. A missing file counts as one without sources.
 
 ---
 

@@ -11,6 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Rust: `gateway::fakes::FakeFilesystem::set_fail_on_read`, to make every read of one file
+  or folder fail.
+- Conformance: the `sharing` case `an-unparseable-sources-file-stops-it`, where `expected`
+  has an `error` in place of the report, and `input` has the new optional field
+  `sources_json`.
+
+### Changed
+
+These two change what a tool that embeds `cmx-core` can get back.
+
+- `SkillInstaller::remove` and `remove_for_platform` (TypeScript: `remove` and
+  `removeForPlatform`) fail when `sources.json` is there and cannot be read or parsed, also
+  for a single platform. They check this first, so nothing is removed (SPEC §8.3).
+  They used to remove the skill, leave its source registered, and report success. In
+  TypeScript, a failure to delete the home copy or to save `sources.json` was hidden in the
+  same way, and now rejects.
+- Rust: `SkillInstaller::status` fails when a tracked copy cannot be read (SPEC §4.1). It
+  used to report the copy as not drifted. The TypeScript port already rejected.
+
 ## [0.9.0] - 2026-12-23
 
 ### Added

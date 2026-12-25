@@ -1073,6 +1073,29 @@
           "claude"
         ]
       }
+    },
+    {
+      "name": "an-unparseable-sources-file-stops-it",
+      "description": "Whether the bundled source is registered is unknown, so nothing is deleted.",
+      "selector": "claude",
+      "input": {
+        "config_platforms": [],
+        "sources_json": "not JSON",
+        "home_dirs": [],
+        "skill_dirs": [
+          ".claude/skills"
+        ],
+        "records": [
+          {
+            "platform": "claude",
+            "kind": "skill",
+            "scope": "global"
+          }
+        ]
+      },
+      "expected": {
+        "error": "Failed to parse /home/testuser/.config/context-mixer/sources.json"
+      }
     }
   ]
 }

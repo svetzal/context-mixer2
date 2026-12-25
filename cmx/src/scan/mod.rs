@@ -1,7 +1,8 @@
 //! Artifact detection: walks source repos, matches agents/skills by
 //! frontmatter.
 
-use crate::error::Result;
+use crate::error::{CliError, Result};
+use std::fmt::Display;
 use std::path::Path;
 
 use crate::gateway::filesystem::Filesystem;
@@ -11,7 +12,8 @@ use crate::types::{Artifact, ArtifactKind};
 mod frontmatter;
 pub(crate) mod yaml_repair;
 pub(crate) use frontmatter::{
-    Frontmatter, artifact_from_frontmatter, parse_agent_frontmatter_str, parse_frontmatter_str,
+    Frontmatter, FrontmatterProblem, artifact_from_frontmatter, parse_agent_frontmatter_str,
+    parse_frontmatter_str,
 };
 pub use frontmatter::{
     extract_field, extract_metadata_field, extract_version, extract_version_from_content,
@@ -22,12 +24,51 @@ pub use frontmatter::{
 // Warning types
 // ---------------------------------------------------------------------------
 
+/// What a [`ScanWarning`] is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanWarningKind {
+    /// Something in the source cannot be read or is malformed, so an artifact may be
+    /// missing from what the source seems to provide.
+    Skipped,
+    /// The marketplace manifest declares something that is not there, or that cmx does
+    /// not support.
+    Declaration,
+}
+
 /// A non-fatal issue encountered while scanning a source (e.g. a malformed
 /// artifact that was skipped rather than aborting the whole scan).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanWarning {
+    /// What the issue is about.
+    pub kind: ScanWarningKind,
     /// Human-readable description of the issue.
     pub message: String,
+}
+
+impl ScanWarning {
+    pub(crate) fn skipped(message: String) -> Self {
+        Self {
+            kind: ScanWarningKind::Skipped,
+            message,
+        }
+    }
+
+    pub(crate) fn declaration(message: String) -> Self {
+        Self {
+            kind: ScanWarningKind::Declaration,
+            message,
+        }
+    }
+
+    /// The warning for a folder whose artifacts are unknown, because of `error`.
+    pub(crate) fn skipped_folder(error: &CliError) -> Self {
+        Self::skipped(format!("skipped a folder: {error}"))
+    }
+
+    /// The warning for the file at `path`, which should define an artifact of `kind`.
+    pub(crate) fn skipped_artifact(kind: ArtifactKind, path: &Path, reason: &dyn Display) -> Self {
+        Self::skipped(format!("skipped {kind} '{}': {reason}", path.display()))
+    }
 }
 
 /// Artifacts found in a source repo, plus any non-fatal warnings.
@@ -45,6 +86,9 @@ pub struct ScanResult {
 
 /// Scan a source repository rooted at `root` for agents and skills, either as
 /// a marketplace-structured plugin repo or a bare directory of artifacts.
+///
+/// Fails when `root` itself cannot be read. What cannot be read or understood below it
+/// is left out, with a warning.
 pub fn scan_source(root: &Path, fs: &dyn Filesystem) -> Result<ScanResult> {
     let marketplace = root.join(".claude-plugin").join("marketplace.json");
     let mut warnings = Vec::new();
@@ -53,7 +97,7 @@ pub fn scan_source(root: &Path, fs: &dyn Filesystem) -> Result<ScanResult> {
         scan_marketplace::scan_marketplace_with(root, &marketplace, fs, &mut warnings)?
     } else {
         let mut arts = Vec::new();
-        walk_dir_with(root, &mut arts, fs)?;
+        walk_dir_with(root, &mut arts, &mut warnings, fs)?;
         arts
     };
 
@@ -64,16 +108,56 @@ pub fn scan_source(root: &Path, fs: &dyn Filesystem) -> Result<ScanResult> {
     })
 }
 
+/// What was found at a path where an artifact can be.
+#[derive(Debug)]
+pub(crate) enum ParseOutcome {
+    /// A valid artifact.
+    Found(Artifact),
+    /// Nothing that claims to be an artifact, such as a README among the agents.
+    NotAnArtifact,
+    /// Something that claims to be an artifact, and that cannot be used.
+    Skipped(ScanWarning),
+}
+
 pub(crate) fn try_parse_artifact(
     kind: ArtifactKind,
     path: &Path,
     fs: &dyn Filesystem,
-) -> Option<Artifact> {
+) -> ParseOutcome {
     let content_path = kind.content_path(path);
-    let content = fs.read_to_string(&content_path).ok()?;
-    let fm = parse_frontmatter_for_kind(kind, &content)?;
-    let name = kind.artifact_name_from_path(path)?;
-    Some(artifact_from_frontmatter(kind, name, path.to_path_buf(), fm))
+    if !fs.exists(&content_path) {
+        return ParseOutcome::NotAnArtifact;
+    }
+    match fs.read_to_string(&content_path) {
+        Ok(content) => parse_artifact(kind, path, &content),
+        // The error names the file and the cause.
+        Err(error) => {
+            ParseOutcome::Skipped(ScanWarning::skipped(format!("skipped {kind}: {error}")))
+        }
+    }
+}
+
+/// Decide what the artifact file of `path` is, from its content.
+///
+/// A folder with a `SKILL.md` claims to be a skill, so that file must have frontmatter.
+/// A Markdown file among the agents makes no claim until it has some.
+fn parse_artifact(kind: ArtifactKind, path: &Path, content: &str) -> ParseOutcome {
+    let skipped = |reason: &dyn Display| {
+        ParseOutcome::Skipped(ScanWarning::skipped_artifact(kind, &kind.content_path(path), reason))
+    };
+    let fm = match parse_frontmatter_for_kind(kind, content) {
+        Ok(fm) => fm,
+        Err(FrontmatterProblem::Absent) if kind == ArtifactKind::Agent => {
+            return ParseOutcome::NotAnArtifact;
+        }
+        Err(problem) => return skipped(&problem),
+    };
+    match kind.artifact_name_from_path(path) {
+        Some(name) => {
+            ParseOutcome::Found(artifact_from_frontmatter(kind, name, path.to_path_buf(), fm))
+        }
+        None => skipped(&"its path does not end in a name"),
+    }
 }
 
 /// Pure classification of a directory entry before any I/O is performed.
@@ -115,29 +199,38 @@ pub(crate) fn classify_entry(entry: &crate::gateway::DirEntry, parent_dir: &Path
     EntryAction::Skip
 }
 
+/// Collect the artifacts below `dir`.
+///
+/// Fails when `dir` itself cannot be listed. A folder below it that cannot be listed,
+/// and an artifact that cannot be used, each give a warning, and the walk goes on.
 pub(crate) fn walk_dir_with(
     dir: &Path,
     artifacts: &mut Vec<Artifact>,
+    warnings: &mut Vec<ScanWarning>,
     fs: &dyn Filesystem,
 ) -> Result<()> {
-    let Ok(entries) = fs.read_dir(dir) else {
-        return Ok(());
-    };
-
-    for entry in entries {
+    for entry in fs.read_dir(dir)? {
         match classify_entry(&entry, dir) {
             EntryAction::Recurse => {
-                if let Some(artifact) = try_parse_artifact(ArtifactKind::Skill, &entry.path, fs) {
-                    artifacts.push(artifact);
-                    // Don't recurse into skill directories — .md files inside
-                    // are reference material, not agents
-                } else {
-                    walk_dir_with(&entry.path, artifacts, fs)?;
+                match try_parse_artifact(ArtifactKind::Skill, &entry.path, fs) {
+                    ParseOutcome::Found(artifact) => {
+                        artifacts.push(artifact);
+                        // Don't recurse into skill directories — .md files inside
+                        // are reference material, not agents
+                        continue;
+                    }
+                    ParseOutcome::NotAnArtifact => {}
+                    ParseOutcome::Skipped(warning) => warnings.push(warning),
+                }
+                if let Err(error) = walk_dir_with(&entry.path, artifacts, warnings, fs) {
+                    warnings.push(ScanWarning::skipped_folder(&error));
                 }
             }
             EntryAction::ParseAgent => {
-                if let Some(artifact) = try_parse_artifact(ArtifactKind::Agent, &entry.path, fs) {
-                    artifacts.push(artifact);
+                match try_parse_artifact(ArtifactKind::Agent, &entry.path, fs) {
+                    ParseOutcome::Found(artifact) => artifacts.push(artifact),
+                    ParseOutcome::NotAnArtifact => {}
+                    ParseOutcome::Skipped(warning) => warnings.push(warning),
                 }
             }
             EntryAction::Skip => {}
@@ -154,7 +247,10 @@ pub(crate) fn walk_dir_with(
 /// Parse frontmatter from content using the appropriate strategy for the given
 /// artifact kind.  Agents require `name` and `description` fields; skills only
 /// require the standard frontmatter block.
-pub(crate) fn parse_frontmatter_for_kind(kind: ArtifactKind, content: &str) -> Option<Frontmatter> {
+pub(crate) fn parse_frontmatter_for_kind(
+    kind: ArtifactKind,
+    content: &str,
+) -> std::result::Result<Frontmatter, FrontmatterProblem> {
     match kind {
         ArtifactKind::Agent => parse_agent_frontmatter_str(content),
         ArtifactKind::Skill => parse_frontmatter_str(content),
@@ -216,6 +312,145 @@ mod tests {
     fn classify_entry_non_md_file_is_skip() {
         let entry = make_entry("/repo/agents/script.py", "script.py", false);
         assert_eq!(classify_entry(&entry, Path::new("/repo/agents")), EntryAction::Skip);
+    }
+
+    // --- parse_artifact (pure) and try_parse_artifact ---
+
+    fn skipped_because(outcome: ParseOutcome) -> String {
+        match outcome {
+            ParseOutcome::Skipped(warning) => {
+                assert_eq!(warning.kind, ScanWarningKind::Skipped);
+                warning.message
+            }
+            other => panic!("expected Skipped, got {other:?}"),
+        }
+    }
+
+    fn agent_from(content: &str) -> ParseOutcome {
+        parse_artifact(ArtifactKind::Agent, Path::new("/repo/agents/a.md"), content)
+    }
+
+    fn skill_from(content: &str) -> ParseOutcome {
+        parse_artifact(ArtifactKind::Skill, Path::new("/repo/s"), content)
+    }
+
+    #[test]
+    fn valid_files_are_found() {
+        for (outcome, name) in [
+            (agent_from(&agent_content("a", "An agent")), "a"),
+            (skill_from(&skill_content("A skill")), "s"),
+        ] {
+            assert!(
+                matches!(&outcome, ParseOutcome::Found(artifact) if artifact.name == name),
+                "{outcome:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn folder_without_skill_md_is_not_an_artifact() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/docs/guide.md", "# Guide");
+        let outcome = try_parse_artifact(ArtifactKind::Skill, Path::new("/repo/docs"), &fs);
+        assert!(matches!(outcome, ParseOutcome::NotAnArtifact), "{outcome:?}");
+    }
+
+    #[test]
+    fn agents_file_without_frontmatter_is_not_an_artifact() {
+        let outcome = agent_from("# Our agents\n");
+        assert!(matches!(outcome, ParseOutcome::NotAnArtifact), "{outcome:?}");
+    }
+
+    #[test]
+    fn skill_md_without_frontmatter_is_skipped() {
+        assert_eq!(
+            skipped_because(skill_from("# My skill\n")),
+            "skipped skill '/repo/s/SKILL.md': it has no frontmatter"
+        );
+    }
+
+    #[test]
+    fn malformed_frontmatter_is_skipped_and_the_problem_named() {
+        for (content, problem) in [
+            ("---\nname: a\n", "no second '---' line closes its frontmatter"),
+            ("---\n  prose, no keys\n---\n", "its frontmatter is not valid YAML"),
+            ("---\ndescription: d\n---\n", "its frontmatter has no 'name' field"),
+            ("---\nname: a\n---\n", "its frontmatter has no 'description' field"),
+        ] {
+            assert_eq!(
+                skipped_because(agent_from(content)),
+                format!("skipped agent '/repo/agents/a.md': {problem}")
+            );
+        }
+    }
+
+    #[test]
+    fn unreadable_file_is_skipped_with_path_and_cause() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/s/SKILL.md", skill_content("A skill"));
+        fs.set_fail_on_read("/repo/s/SKILL.md");
+        assert_eq!(
+            skipped_because(try_parse_artifact(ArtifactKind::Skill, Path::new("/repo/s"), &fs)),
+            "skipped skill: Failed to read /repo/s/SKILL.md: injected read failure"
+        );
+    }
+
+    #[test]
+    fn file_that_is_not_utf8_is_skipped_with_path_and_cause() {
+        let fs = FakeFilesystem::new();
+        let path = Path::new("/repo/agents/a.md");
+        fs.add_file(path, [0xff, 0xfe]);
+        let message = skipped_because(try_parse_artifact(ArtifactKind::Agent, path, &fs));
+        assert!(message.contains("/repo/agents/a.md"), "{message}");
+        assert!(message.contains("invalid utf-8"), "{message}");
+    }
+
+    // --- warnings of a whole scan ---
+
+    #[test]
+    fn unreadable_nested_folder_warns_and_its_siblings_are_found() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/a/one/SKILL.md", skill_content("One"));
+        fs.add_file("/repo/b/two/SKILL.md", skill_content("Two"));
+        fs.add_file("/repo/c/three/SKILL.md", skill_content("Three"));
+        fs.set_fail_on_read("/repo/b");
+
+        let result = scan_source(Path::new("/repo"), &fs).unwrap();
+        let names: Vec<_> = result.artifacts.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["one", "three"]);
+        assert_eq!(
+            result.warnings,
+            [ScanWarning::skipped(
+                "skipped a folder: Failed to read directory /repo/b: injected read failure"
+                    .to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn unreadable_root_is_an_error() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/one/SKILL.md", skill_content("One"));
+        fs.set_fail_on_read("/repo");
+        let error = scan_source(Path::new("/repo"), &fs).unwrap_err();
+        assert!(error.to_string().contains("Failed to read directory /repo"), "{error}");
+    }
+
+    #[test]
+    fn malformed_artifacts_warn_and_the_walk_still_goes_into_a_skipped_skill() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/repo/agents/README.md", "# Our agents\n");
+        fs.add_file("/repo/agents/broken.md", "---\nname: broken\n");
+        fs.add_file("/repo/bundle/SKILL.md", "# No frontmatter\n");
+        fs.add_file("/repo/bundle/agents/inner.md", agent_content("inner", "Found"));
+
+        let result = scan_source(Path::new("/repo"), &fs).unwrap();
+        assert_eq!(result.artifacts.len(), 1);
+        assert_eq!(result.artifacts[0].name, "inner");
+        let messages: Vec<_> = result.warnings.iter().map(|w| w.message.as_str()).collect();
+        assert_eq!(messages.len(), 2, "{messages:?}");
+        assert!(messages[0].contains("/repo/agents/broken.md"), "{messages:?}");
+        assert!(messages[1].contains("/repo/bundle/SKILL.md"), "{messages:?}");
     }
 
     // ---------------------------------------------------------------------------

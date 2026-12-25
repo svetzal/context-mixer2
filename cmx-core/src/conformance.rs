@@ -1402,8 +1402,16 @@ struct RemoveCase {
     expected: RemoveExpected,
 }
 
+/// Either what the remove did, or the message of the error that stopped it.
 #[derive(Serialize)]
-struct RemoveExpected {
+#[serde(untagged)]
+enum RemoveExpected {
+    Removed(RemovedExpected),
+    Refused { error: String },
+}
+
+#[derive(Serialize)]
+struct RemovedExpected {
     removed_dirs: Vec<String>,
     platforms_cleared: Vec<String>,
     removed_for: Vec<String>,
@@ -1414,6 +1422,8 @@ struct RemoveExpected {
 #[derive(Serialize)]
 struct MachineInput {
     config_platforms: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sources_json: Option<String>,
     home_dirs: Vec<String>,
     skill_dirs: Vec<String>,
     records: Vec<RecordInput>,
@@ -1428,6 +1438,8 @@ struct RecordInput {
 
 struct Machine {
     managed: &'static [Platform],
+    /// The text of `sources.json`, or `None` when there is no such file.
+    sources_json: Option<&'static str>,
     home_dirs: &'static [&'static str],
     skill_dirs: &'static [&'static str],
     records: &'static [(Platform, ArtifactKind, InstallScope)],
@@ -1438,6 +1450,7 @@ impl Machine {
         let strings = |dirs: &[&str]| dirs.iter().map(ToString::to_string).collect();
         MachineInput {
             config_platforms: platform_names(self.managed),
+            sources_json: self.sources_json.map(ToString::to_string),
             home_dirs: strings(self.home_dirs),
             skill_dirs: strings(self.skill_dirs),
             records: self
@@ -1460,6 +1473,9 @@ impl Machine {
                 ..Default::default()
             };
             config::save_config(&cfg, &test.fs, &test.paths)?;
+        }
+        if let Some(text) = self.sources_json {
+            test.fs.add_file(test.paths.sources_path(), text);
         }
         for dir in self.home_dirs {
             test.fs.create_dir_all(&test.paths.home_dir.join(dir))?;
@@ -1492,6 +1508,7 @@ fn seen_inputs() -> Vec<(&'static str, &'static str, Machine)> {
             "A tool's own configuration folder is a trace of it.",
             Machine {
                 managed: &[],
+                sources_json: None,
                 home_dirs: &[".codex", ".local/share/opencode", ".config/devin"],
                 skill_dirs: &[],
                 records: &[],
@@ -1502,6 +1519,7 @@ fn seen_inputs() -> Vec<(&'static str, &'static str, Machine)> {
             "The managed list and a lock entry at either scope are traces too.",
             Machine {
                 managed: &[Platform::Zed],
+                sources_json: None,
                 home_dirs: &[],
                 skill_dirs: &[],
                 records: &[
@@ -1515,6 +1533,7 @@ fn seen_inputs() -> Vec<(&'static str, &'static str, Machine)> {
             "A folder that several tools read does not say which of them is present.",
             Machine {
                 managed: &[],
+                sources_json: None,
                 home_dirs: &[],
                 skill_dirs: &[".agents/skills", ".config/agents/skills"],
                 records: &[],
@@ -1531,6 +1550,7 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
             None,
             Machine {
                 managed: &[Platform::Pi],
+                sources_json: None,
                 home_dirs: &[".config/zed"],
                 skill_dirs: &[".agents/skills", ".claude/skills"],
                 records: &[
@@ -1545,6 +1565,7 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
             None,
             Machine {
                 managed: &[Platform::Codex],
+                sources_json: None,
                 home_dirs: &[],
                 skill_dirs: &[".agents/skills"],
                 records: &[
@@ -1559,12 +1580,25 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
             Some(Platform::Pi),
             Machine {
                 managed: &[Platform::Claude],
+                sources_json: None,
                 home_dirs: &[],
                 skill_dirs: &[".agents/skills", ".claude/skills"],
                 records: &[
                     (Platform::Codex, ArtifactKind::Skill, InstallScope::Global),
                     (Platform::Claude, ArtifactKind::Skill, InstallScope::Global),
                 ],
+            },
+        ),
+        (
+            "an-unparseable-sources-file-stops-it",
+            "Whether the bundled source is registered is unknown, so nothing is deleted.",
+            Some(Platform::Claude),
+            Machine {
+                managed: &[],
+                sources_json: Some("not JSON"),
+                home_dirs: &[],
+                skill_dirs: &[".claude/skills"],
+                records: &[(Platform::Claude, ArtifactKind::Skill, InstallScope::Global)],
             },
         ),
     ]
@@ -1578,6 +1612,7 @@ fn shared_install_inputs() -> Vec<(&'static str, &'static str, Platform, Machine
             Platform::Codex,
             Machine {
                 managed: &[],
+                sources_json: None,
                 home_dirs: &[".config/zed"],
                 skill_dirs: &[".agents/skills"],
                 records: &[(Platform::Pi, ArtifactKind::Skill, InstallScope::Global)],
@@ -1589,6 +1624,7 @@ fn shared_install_inputs() -> Vec<(&'static str, &'static str, Platform, Machine
             Platform::Codex,
             Machine {
                 managed: &[],
+                sources_json: None,
                 home_dirs: &[],
                 skill_dirs: &[],
                 records: &[(Platform::Opencode, ArtifactKind::Agent, InstallScope::Global)],
@@ -1619,7 +1655,14 @@ fn observe_shared_install(selector: Platform, machine: &Machine) -> Result<Share
 fn observe_remove(selector: Option<Platform>, machine: &Machine) -> Result<RemoveExpected> {
     let test = machine.build()?;
     let tool = installer(FIXTURE_VERSION);
-    let report = tool.remove_for_platform(Scope::Global, selector, &test.ctx())?;
+    let report = match tool.remove_for_platform(Scope::Global, selector, &test.ctx()) {
+        Ok(report) => report,
+        // What a JSON parser says about the fault differs between the ports.
+        Err(CmxError::Json { context, .. }) => {
+            return Ok(RemoveExpected::Refused { error: context });
+        }
+        Err(error) => return Err(error.into()),
+    };
     let mut remaining = Vec::new();
     for platform in Platform::ALL {
         let paths = test.paths.with_platform(platform);
@@ -1628,12 +1671,12 @@ fn observe_remove(selector: Option<Platform>, machine: &Machine) -> Result<Remov
             remaining.push(platform);
         }
     }
-    Ok(RemoveExpected {
+    Ok(RemoveExpected::Removed(RemovedExpected {
         removed_dirs: report.removed_dirs.iter().map(|dir| normalized_path_string(dir)).collect(),
         platforms_cleared: platform_names(&report.platforms_cleared),
         removed_for: platform_names(&report.removed_for),
         remaining_records: platform_names(&remaining),
-    })
+    }))
 }
 
 fn generate_sharing_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<()> {
@@ -2512,9 +2555,9 @@ Four lists of cases:
 - `groups`: for a platform, kind, and scope, `expected.platforms` is every platform that installs into the same directory, itself included, in platform order. Empty when the platform does not support the kind.
 - `seen`: `expected.seen_platforms` is the platforms there is a trace of on the machine in `input`.
 - `install`: `fixture-tool` 2.4.6 is installed for the `selector` platform at global scope, without force. `expected` is the platforms its plan names and the version each lock file then records for `fixture-tool`.
-- `remove`: `fixture-tool` is removed at global scope for the `selector` platform, or for the default targets when it is `null`. `expected` is what the installer reports, and the platforms that still have an entry for `fixture-tool` afterwards.
+- `remove`: `fixture-tool` is removed at global scope for the `selector` platform, or for the default targets when it is `null`. `expected` is what the installer reports, and the platforms that still have an entry for `fixture-tool` afterwards. When the operation fails, `expected` has only `error`, the start of the message of the error, and every file must be as it was before. The rest of the message is the fault as the JSON parser of the port describes it.
 
-The machine in `input`: `config_platforms` is the managed list, `home_dirs` are empty folders under the home directory, `skill_dirs` are the folders under the home directory that hold a copy of `fixture-tool`, and `records` are the lock files that have a version 1.0.0 entry named `fixture-tool`.
+The machine in `input`: `config_platforms` is the managed list, `sources_json` is the text of `sources.json` when there is one, `home_dirs` are empty folders under the home directory, `skill_dirs` are the folders under the home directory that hold a copy of `fixture-tool`, and `records` are the lock files that have a version 1.0.0 entry named `fixture-tool`.
 
 ### `target-resolve/manifest.json`
 

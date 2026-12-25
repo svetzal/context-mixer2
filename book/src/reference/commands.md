@@ -17,6 +17,26 @@ operation to one platform (which also onboards a new tool on install). See
 [Platform Paths](./platforms.md) for the full directory table, and
 `cmx config platforms` (below) to make the managed set explicit.
 
+## Notices about unusable artifacts
+
+A source can have an agent or skill that `cmx` cannot use, because a file cannot be
+read or its frontmatter is malformed. `cmx` works as if that artifact were not there,
+and says so:
+
+```text
+Warning: source 'guidelines': skipped skill '/work/guidelines/my-skill/SKILL.md': no second '---' line closes its frontmatter
+```
+
+`install`, `update`, `list`, `info`, `diff`, `outdated`, `search`, `doctor`,
+`source browse` and `set create --from-plugin` write these notices to **stderr**, for
+every registered source. They do not change stdout, `--json` output or the exit code.
+`source add` and `source update` print the same warnings, without the name of the
+source, as part of their result.
+
+A Markdown file in an `agents/` folder that has no frontmatter, such as a README, is
+not an agent and gives no notice, unless a marketplace manifest declares it. When the
+folder of a source itself cannot be read, the command fails.
+
 ## Source management
 
 | Command | Description |

@@ -6,7 +6,9 @@ use std::path::Path;
 
 use crate::gateway::Filesystem;
 use crate::plugin_types::{Marketplace, MarketplaceEntry, PluginSource};
-use crate::scan::{ScanWarning, try_parse_artifact, walk_dir_with};
+use crate::scan::{
+    FrontmatterProblem, ParseOutcome, ScanWarning, try_parse_artifact, walk_dir_with,
+};
 use crate::types::Artifact;
 use crate::types::ArtifactKind;
 
@@ -34,7 +36,7 @@ pub(crate) fn scan_marketplace_with(
     let mut artifacts = Vec::new();
 
     for plugin in &manifest.plugins {
-        scan_marketplace_entry(root, plugin, &mut artifacts, fs, warnings)?;
+        scan_marketplace_entry(root, plugin, &mut artifacts, fs, warnings);
     }
 
     Ok(artifacts)
@@ -51,11 +53,11 @@ fn scan_marketplace_entry(
     artifacts: &mut Vec<Artifact>,
     fs: &dyn Filesystem,
     warnings: &mut Vec<ScanWarning>,
-) -> Result<()> {
+) {
     // If explicit agents/skills arrays are present, use them directly
     if !plugin.agents.is_empty() || !plugin.skills.is_empty() {
         scan_marketplace_explicit_arrays(root, plugin, artifacts, fs, warnings);
-        return Ok(());
+        return;
     }
 
     // Otherwise, resolve the source field and walk the directory
@@ -63,31 +65,28 @@ fn scan_marketplace_entry(
         Some(PluginSource::Local(source_path)) => {
             let resolved = root.join(source_path);
             if fs.exists(&resolved) {
-                walk_dir_with(&resolved, artifacts, fs)?;
+                // One plugin that cannot be read does not hide the other plugins.
+                if let Err(error) = walk_dir_with(&resolved, artifacts, warnings, fs) {
+                    warnings.push(ScanWarning::skipped_folder(&error));
+                }
             } else {
-                warnings.push(ScanWarning {
-                    message: format!(
-                        "plugin '{}' source path '{}' does not exist",
-                        plugin.name, source_path
-                    ),
-                });
+                warnings.push(ScanWarning::declaration(format!(
+                    "plugin '{}' source path '{}' does not exist",
+                    plugin.name, source_path
+                )));
             }
         }
         Some(source @ PluginSource::Remote(_)) => {
             let source_type = source.source_type_name();
-            warnings.push(ScanWarning {
-                message: format!(
-                    "plugin '{}' uses remote source type '{}' which is not yet supported",
-                    plugin.name, source_type
-                ),
-            });
+            warnings.push(ScanWarning::declaration(format!(
+                "plugin '{}' uses remote source type '{}' which is not yet supported",
+                plugin.name, source_type
+            )));
         }
         None => {
             // No source and no explicit arrays — nothing to scan
         }
     }
-
-    Ok(())
 }
 
 /// Result of resolving a single named plugin from a marketplace, for set seeding.
@@ -128,7 +127,7 @@ pub(crate) fn scan_marketplace_plugin(
     }
 
     let mut artifacts = Vec::new();
-    scan_marketplace_entry(root, plugin, &mut artifacts, fs, warnings)?;
+    scan_marketplace_entry(root, plugin, &mut artifacts, fs, warnings);
     Ok(PluginScan::Found(artifacts))
 }
 
@@ -142,33 +141,47 @@ fn scan_marketplace_explicit_arrays(
     for path_str in &plugin.agents {
         let full_path = root.join(path_str);
         if !fs.exists(&full_path) {
-            warnings.push(ScanWarning {
-                message: format!("marketplace declares agent '{path_str}' but path does not exist"),
-            });
+            warnings.push(ScanWarning::declaration(format!(
+                "marketplace declares agent '{path_str}' but path does not exist"
+            )));
             continue;
         }
-        if let Some(artifact) = try_parse_artifact(ArtifactKind::Agent, &full_path, fs) {
-            artifacts.push(artifact);
-        }
+        add_declared(ArtifactKind::Agent, &full_path, artifacts, fs, warnings);
     }
 
     for path_str in &plugin.skills {
         let full_path = root.join(path_str);
         if !fs.exists(&full_path) {
-            warnings.push(ScanWarning {
-                message: format!("marketplace declares skill '{path_str}' but path does not exist"),
-            });
+            warnings.push(ScanWarning::declaration(format!(
+                "marketplace declares skill '{path_str}' but path does not exist"
+            )));
             continue;
         }
         let skill_md = full_path.join("SKILL.md");
         if !fs.exists(&skill_md) {
-            warnings.push(ScanWarning {
-                message: format!("marketplace declares skill '{path_str}' but SKILL.md is missing"),
-            });
+            warnings.push(ScanWarning::declaration(format!(
+                "marketplace declares skill '{path_str}' but SKILL.md is missing"
+            )));
             continue;
         }
-        if let Some(artifact) = try_parse_artifact(ArtifactKind::Skill, &full_path, fs) {
-            artifacts.push(artifact);
+        add_declared(ArtifactKind::Skill, &full_path, artifacts, fs, warnings);
+    }
+}
+
+/// Add the artifact at `path`, or a warning. The manifest says that there is one, so
+/// a file that makes no claim to be an artifact needs a warning too.
+fn add_declared(
+    kind: ArtifactKind,
+    path: &Path,
+    artifacts: &mut Vec<Artifact>,
+    fs: &dyn Filesystem,
+    warnings: &mut Vec<ScanWarning>,
+) {
+    match try_parse_artifact(kind, path, fs) {
+        ParseOutcome::Found(artifact) => artifacts.push(artifact),
+        ParseOutcome::Skipped(warning) => warnings.push(warning),
+        ParseOutcome::NotAnArtifact => {
+            warnings.push(ScanWarning::skipped_artifact(kind, path, &FrontmatterProblem::Absent));
         }
     }
 }
@@ -177,6 +190,7 @@ fn scan_marketplace_explicit_arrays(
 mod tests {
     use super::*;
     use crate::gateway::fakes::FakeFilesystem;
+    use crate::scan::ScanWarningKind;
     use crate::test_support::{agent_content, skill_content};
 
     fn marketplace_json(plugins_json: &str) -> String {
@@ -351,6 +365,51 @@ mod tests {
             "unexpected: {}",
             warnings[0].message
         );
+    }
+
+    #[test]
+    fn declared_artifacts_that_cannot_be_used_each_give_a_warning() {
+        let fs = FakeFilesystem::new();
+        fs.add_file(
+            "/repo/.claude-plugin/marketplace.json",
+            marketplace_json(
+                r#"{"name":"my-plugin","agents":["./agents/plain.md","./agents/open.md","./agents/good.md"],"skills":["./skills/bare"]}"#,
+            ),
+        );
+        fs.add_file("/repo/agents/plain.md", "# No frontmatter\n");
+        fs.add_file("/repo/agents/open.md", "---\nname: open\n");
+        fs.add_file("/repo/agents/good.md", agent_content("good", "Works"));
+        fs.add_file("/repo/skills/bare/SKILL.md", "# No frontmatter\n");
+
+        let (artifacts, warnings) = run(&fs, "/repo", "/repo/.claude-plugin/marketplace.json");
+        assert_eq!(artifacts.len(), 1);
+        assert_eq!(artifacts[0].name, "good");
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        for (warning, file) in warnings.iter().zip(["plain.md", "open.md", "bare/SKILL.md"]) {
+            assert_eq!(warning.kind, ScanWarningKind::Skipped);
+            assert!(warning.message.contains(file), "{}", warning.message);
+        }
+    }
+
+    #[test]
+    fn plugin_folder_that_cannot_be_read_does_not_hide_the_other_plugins() {
+        let fs = FakeFilesystem::new();
+        fs.add_file(
+            "/repo/.claude-plugin/marketplace.json",
+            marketplace_json(
+                r#"{"name":"locked","source":"./locked"},{"name":"open","source":"./open"}"#,
+            ),
+        );
+        fs.add_file("/repo/locked/agents/hidden.md", agent_content("hidden", "Hidden"));
+        fs.add_file("/repo/open/agents/good.md", agent_content("good", "Works"));
+        fs.set_fail_on_read("/repo/locked");
+
+        let (artifacts, warnings) = run(&fs, "/repo", "/repo/.claude-plugin/marketplace.json");
+        assert_eq!(artifacts.len(), 1);
+        assert_eq!(artifacts[0].name, "good");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(warnings[0].kind, ScanWarningKind::Skipped);
+        assert!(warnings[0].message.contains("locked"), "{}", warnings[0].message);
     }
 
     #[test]

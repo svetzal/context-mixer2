@@ -3,7 +3,10 @@
 
 use std::fmt;
 
-use crate::source::{SourceBrowseResult, SourceListResult, SourceRemoveResult, SourceScanResult};
+use crate::source::{
+    ScanWarning, SourceBrowseResult, SourceListResult, SourceRemoveResult, SourceScanResult,
+};
+use crate::source_iter::SkippedArtifact;
 use crate::source_update::SourceUpdateOutput;
 use crate::table::section;
 use crate::types::format_version_prefix;
@@ -64,10 +67,31 @@ impl fmt::Display for SourceScanResult {
             "Source '{}' registered: {} agent(s), {} skill(s) found.",
             self.name, self.agents_found, self.skills_found
         )?;
-        for warning in &self.warnings {
-            writeln!(f, "Warning: {}", warning.message)?;
-        }
-        Ok(())
+        write_warnings(f, &self.warnings)
+    }
+}
+
+fn write_warnings(f: &mut fmt::Formatter<'_>, warnings: &[ScanWarning]) -> fmt::Result {
+    for warning in warnings {
+        writeln!(f, "Warning: {}", warning.message)?;
+    }
+    Ok(())
+}
+
+/// One updated source: what it provides now, and what was skipped in it.
+fn write_updated(f: &mut fmt::Formatter<'_>, result: &SourceScanResult) -> fmt::Result {
+    writeln!(
+        f,
+        "Source '{}': {} agent(s), {} skill(s).",
+        result.name, result.agents_found, result.skills_found
+    )?;
+    write_warnings(f, &result.warnings)
+}
+
+/// A notice for a person, without the newline.
+impl fmt::Display for SkippedArtifact {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Warning: source '{}': {}", self.source_name, self.warning.message)
     }
 }
 
@@ -85,20 +109,9 @@ impl fmt::Display for SourceUpdateOutput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SourceUpdateOutput::NoGitSources => writeln!(f, "No git-backed sources to update."),
-            SourceUpdateOutput::SingleUpdate(result) => writeln!(
-                f,
-                "Source '{}': {} agent(s), {} skill(s).",
-                result.name, result.agents_found, result.skills_found
-            ),
+            SourceUpdateOutput::SingleUpdate(result) => write_updated(f, result),
             SourceUpdateOutput::BatchUpdate(results) => {
-                for result in results {
-                    writeln!(
-                        f,
-                        "Source '{}': {} agent(s), {} skill(s).",
-                        result.name, result.agents_found, result.skills_found
-                    )?;
-                }
-                Ok(())
+                results.iter().try_for_each(|result| write_updated(f, result))
             }
         }
     }
@@ -107,7 +120,6 @@ impl fmt::Display for SourceUpdateOutput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scan::ScanWarning;
     use crate::source::{BrowseArtifact, BrowseSkill, SourceListEntry};
 
     // --- Step 1: SourceListResult ---
@@ -215,9 +227,7 @@ mod tests {
             name: "src".to_string(),
             agents_found: 0,
             skills_found: 0,
-            warnings: vec![ScanWarning {
-                message: "bad frontmatter".to_string(),
-            }],
+            warnings: vec![ScanWarning::skipped("bad frontmatter".to_string())],
         };
         assert!(r.to_string().contains("Warning: bad frontmatter"));
     }
@@ -267,6 +277,42 @@ mod tests {
         let out = r.to_string();
         assert!(out.contains("guidelines"));
         assert!(out.contains("4 agent(s)"));
+    }
+
+    fn updated_with_warning(name: &str) -> SourceScanResult {
+        SourceScanResult {
+            name: name.to_string(),
+            agents_found: 1,
+            skills_found: 0,
+            warnings: vec![ScanWarning::skipped(format!("bad file in {name}"))],
+        }
+    }
+
+    #[test]
+    fn source_update_output_single_update_shows_warnings() {
+        assert_eq!(
+            SourceUpdateOutput::SingleUpdate(updated_with_warning("src-a")).to_string(),
+            "Source 'src-a': 1 agent(s), 0 skill(s).\nWarning: bad file in src-a\n"
+        );
+    }
+
+    #[test]
+    fn source_update_output_batch_shows_warnings_below_their_source() {
+        let both = ["src-a", "src-b"].map(updated_with_warning).to_vec();
+        assert_eq!(
+            SourceUpdateOutput::BatchUpdate(both).to_string(),
+            "Source 'src-a': 1 agent(s), 0 skill(s).\nWarning: bad file in src-a\n\
+             Source 'src-b': 1 agent(s), 0 skill(s).\nWarning: bad file in src-b\n"
+        );
+    }
+
+    #[test]
+    fn skipped_artifact_names_its_source() {
+        let skipped = SkippedArtifact {
+            source_name: "guidelines".to_string(),
+            warning: ScanWarning::skipped("bad file".to_string()),
+        };
+        assert_eq!(skipped.to_string(), "Warning: source 'guidelines': bad file");
     }
 
     #[test]

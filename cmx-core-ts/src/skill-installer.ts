@@ -589,6 +589,12 @@ export class SkillInstaller {
     };
   }
 
+  /**
+   * The install status of this skill across the relevant platforms.
+   *
+   * Rejects when a tracked copy cannot be read, because it is then unknown whether
+   * the copy has drifted.
+   */
   public async status(scope: Scope, context: InstallerContext): Promise<Status> {
     const targets = await resolveTargets(undefined, "skill", scope, context);
     const statuses: TargetStatus[] = [];
@@ -621,6 +627,11 @@ export class SkillInstaller {
     };
   }
 
+  /**
+   * Remove this skill from all relevant platforms.
+   *
+   * Rejects, and removes nothing, when `sources.json` cannot be read or parsed.
+   */
   public async remove(scope: Scope, context: InstallerContext): Promise<RemoveReport> {
     return this.removeForPlatform(scope, undefined, context);
   }
@@ -631,6 +642,8 @@ export class SkillInstaller {
    *
    * With a platform, the bundled source stays registered while any platform
    * still has the skill recorded, at either scope.
+   *
+   * Rejects, and removes nothing, when `sources.json` cannot be read or parsed.
    */
   public async removeForPlatform(
     scope: Scope,
@@ -639,6 +652,9 @@ export class SkillInstaller {
   ): Promise<RemoveReport> {
     const targets =
       platform === undefined ? await managedOrAllPlatforms(context.fs, context.paths) : [platform];
+    // Before anything is deleted: whether the bundled source is registered must be
+    // known, or it would stay behind without a word.
+    const sources = await loadSources(context.fs, context.paths);
     // Removing a copy removes it for every platform that reads it.
     const platforms = withSharing(targets, "skill", scope);
     // Before anything is cleared: a lock entry is one of the traces.
@@ -677,22 +693,15 @@ export class SkillInstaller {
 
     const sourceName = `bundled:${this.tool.name}`;
     const sourceInUse = platform !== undefined && (await this.isRecordedAnywhere(context));
-    let sourceUnregistered = false;
-    try {
-      const sources = await loadSources(context.fs, context.paths);
-      const entry = sourceInUse ? undefined : sources.sources[sourceName];
-      if (entry !== undefined) {
-        if (entry.path !== undefined && (await context.fs.exists(entry.path))) {
-          await context.fs.removeDirAll(entry.path);
-          await discardLeftovers(entry.path, context.fs);
-        }
-        await mutateSources(context.fs, context.paths, (mutableSources) => {
-          delete mutableSources.sources[sourceName];
-        });
-        sourceUnregistered = true;
+    const entry = sourceInUse ? undefined : sources.sources[sourceName];
+    if (entry !== undefined) {
+      if (entry.path !== undefined && (await context.fs.exists(entry.path))) {
+        await context.fs.removeDirAll(entry.path);
+        await discardLeftovers(entry.path, context.fs);
       }
-    } catch {
-      sourceUnregistered = false;
+      await mutateSources(context.fs, context.paths, (mutableSources) => {
+        delete mutableSources.sources[sourceName];
+      });
     }
 
     return {
@@ -701,7 +710,7 @@ export class SkillInstaller {
       removed_dirs: removedDirs,
       platforms_cleared: platformsCleared,
       removed_for: PLATFORM_VALUES.filter((reader) => removedFor.has(reader)),
-      source_unregistered: sourceUnregistered,
+      source_unregistered: entry !== undefined,
       was_on_disk: removedDirs.length > 0,
       was_tracked: wasTracked,
     };

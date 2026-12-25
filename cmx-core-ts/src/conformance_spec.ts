@@ -117,6 +117,7 @@ const pathsManifest = await loadFixtureJson<{
 }>(path.join(fixtureRoot, "paths/manifest.json"));
 interface MachineInput {
   config_platforms: Platform[];
+  sources_json?: string;
   home_dirs: string[];
   skill_dirs: string[];
   records: Array<{ platform: Platform; kind: "agent" | "skill"; scope: InstallScope }>;
@@ -142,12 +143,14 @@ const sharingManifest = await loadFixtureJson<{
     name: string;
     selector: Platform | null;
     input: MachineInput;
-    expected: {
-      removed_dirs: string[];
-      platforms_cleared: Platform[];
-      removed_for: Platform[];
-      remaining_records: Platform[];
-    };
+    expected:
+      | {
+          removed_dirs: string[];
+          platforms_cleared: Platform[];
+          removed_for: Platform[];
+          remaining_records: Platform[];
+        }
+      | { error: string };
   }>;
 }>(path.join(fixtureRoot, "sharing/manifest.json"));
 const targetResolveManifest = await loadFixtureJson<{
@@ -338,6 +341,10 @@ const buildMachine = async (input: MachineInput) => {
   if (input.config_platforms.length > 0) {
     await saveConfig({ ...defaultCmxConfig(), platforms: input.config_platforms }, fs, paths);
   }
+  if (input.sources_json !== undefined) {
+    await fs.createDirAll(path.dirname(paths.sourcesPath()));
+    await fs.write(paths.sourcesPath(), input.sources_json);
+  }
   for (const dir of input.home_dirs) {
     await fs.createDirAll(`${paths.homeDir}/${dir}`);
   }
@@ -398,7 +405,14 @@ describe("sharing fixtures", () => {
     test(`remove: ${name}`, async () => {
       const context = await buildMachine(input);
       const installer = new SkillInstaller(new ToolIdentity("fixture-tool", "2.4.6"));
-      const report = await installer.removeForPlatform("global", selector ?? undefined, context);
+      const removing = () => installer.removeForPlatform("global", selector ?? undefined, context);
+      if ("error" in expected) {
+        const before = await context.fs.snapshotFiles();
+        await expect(removing()).rejects.toThrow(expected.error);
+        expect(await context.fs.snapshotFiles()).toEqual(before);
+        return;
+      }
+      const report = await removing();
       expect({
         removed_dirs: report.removed_dirs,
         platforms_cleared: report.platforms_cleared,
@@ -426,6 +440,19 @@ describe("sharing fixtures", () => {
     const last = await installer.removeForPlatform("global", "claude", context);
     expect(last.platforms_cleared).toEqual(["claude"]);
     expect(last.source_unregistered).toBe(true);
+  });
+
+  test("status rejects when a tracked copy cannot be read", async () => {
+    const context = await buildMachine({
+      config_platforms: ["claude"],
+      home_dirs: [".claude/skills"],
+      skill_dirs: [],
+      records: [{ platform: "claude", kind: "skill", scope: "global" }],
+    });
+    // A file is where the folder of the skill should be.
+    await context.fs.write("/home/testuser/.claude/skills/fixture-tool", "not a folder");
+    const installer = new SkillInstaller(new ToolIdentity("fixture-tool", "2.4.6"));
+    await expect(installer.status("global", context)).rejects.toThrow("ENOTDIR");
   });
 
   test("the record that matches the copy on disk speaks for the group", async () => {
