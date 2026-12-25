@@ -59,7 +59,7 @@ where
 /// assert_eq!(tmp_path(Path::new("/notes/counts.json")), Path::new("/notes/counts.json.tmp"));
 /// ```
 pub fn tmp_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(std::ffi::OsStr::to_os_string).unwrap_or_default();
+    let mut name = path.file_name().map_or_default(std::ffi::OsStr::to_os_string);
     name.push(".tmp");
     path.with_file_name(name)
 }

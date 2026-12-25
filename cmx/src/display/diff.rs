@@ -113,18 +113,17 @@ impl fmt::Display for DiffOutput {
         // header, file summary, and analysis already convey the shape; `--full`
         // is there when the exact lines matter.
         let has_diff = self.diff_text.as_ref().is_some_and(|d| !d.is_empty());
-        if self.show_full {
-            if let Some(diff) = &self.diff_text {
-                if !diff.is_empty() {
-                    writeln!(
-                        f,
-                        "Line-by-line  (\u{2212} {}, + {}):",
-                        self.source_name, self.changed_label
-                    )?;
-                    write!(f, "{diff}")?;
-                    writeln!(f)?;
-                }
-            }
+        if self.show_full
+            && let Some(diff) = &self.diff_text
+            && !diff.is_empty()
+        {
+            writeln!(
+                f,
+                "Line-by-line  (\u{2212} {}, + {}):",
+                self.source_name, self.changed_label
+            )?;
+            write!(f, "{diff}")?;
+            writeln!(f)?;
         }
 
         if !self.reconciliations.is_empty() {

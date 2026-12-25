@@ -119,11 +119,12 @@ pub(crate) fn scan_marketplace_plugin(
         return Ok(PluginScan::NotFound);
     };
 
-    if plugin.agents.is_empty() && plugin.skills.is_empty() {
-        if let Some(source @ PluginSource::Remote(_)) = &plugin.source {
-            let source_type = source.source_type_name();
-            return Ok(PluginScan::RemoteUnsupported(source_type.to_string()));
-        }
+    if plugin.agents.is_empty()
+        && plugin.skills.is_empty()
+        && let Some(source @ PluginSource::Remote(_)) = &plugin.source
+    {
+        let source_type = source.source_type_name();
+        return Ok(PluginScan::RemoteUnsupported(source_type.to_string()));
     }
 
     let mut artifacts = Vec::new();

@@ -58,8 +58,8 @@ pub(super) fn reconciliations(
 ) -> Vec<Reconciliation> {
     let mut out = Vec::new();
     let source_is_home = cmp.source_name == crate::home_provenance::HOME_SOURCE;
-    let promote_plat = platform.map(|p| format!(" --from {p}")).unwrap_or_default();
-    let update_plat = platform.map(|p| format!(" --platform {p}")).unwrap_or_default();
+    let promote_plat = platform.map_or_default(|p| format!(" --from {p}"));
+    let update_plat = platform.map_or_default(|p| format!(" --platform {p}"));
     let name = cmp.name;
     let kind = cmp.kind;
     let source_name = cmp.source_name;

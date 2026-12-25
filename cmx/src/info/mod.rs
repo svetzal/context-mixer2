@@ -234,10 +234,9 @@ pub(crate) fn gather_info(
             lock_entry,
             &source_checksum,
             sa.artifact.version.as_deref(),
-        ) {
-            if let Some(v) = sa.artifact.version.as_deref() {
-                available_version = Some(v.to_string());
-            }
+        ) && let Some(v) = sa.artifact.version.as_deref()
+        {
+            available_version = Some(v.to_string());
         }
     }
 

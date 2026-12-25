@@ -64,7 +64,7 @@ const PRESERVED_FENCE: &str = "# ---";
 /// ```
 pub fn markdown_to_codex_toml(markdown: &str, fallback_name: &str) -> String {
     let (frontmatter, body) = split_markdown(markdown);
-    let lines = frontmatter.map(frontmatter_lines).unwrap_or_default();
+    let lines = frontmatter.map_or_default(frontmatter_lines);
 
     let name = scalar(&lines, "name")
         .filter(|v| !v.is_empty())

@@ -612,7 +612,7 @@ pub fn display_version(v: Option<&str>) -> &str {
 /// assert_eq!(line(None), "Installed reviewer.");
 /// ```
 pub fn format_version_prefix(version: Option<&str>) -> String {
-    version.map(|v| format!(" v{v}")).unwrap_or_default()
+    version.map_or_default(|v| format!(" v{v}"))
 }
 
 impl SourcesFile {

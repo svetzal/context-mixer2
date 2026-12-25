@@ -161,11 +161,8 @@ pub fn browse(name: &str, ctx: &AppContext<'_>) -> Result<SourceBrowseResult> {
         .iter()
         .filter(|a| a.kind == ArtifactKind::Skill)
         .map(|s| {
-            let files = ctx
-                .fs
-                .read_dir(&s.path)
-                .map(|entries| dir_entry_names(&entries))
-                .unwrap_or_default();
+            let files =
+                ctx.fs.read_dir(&s.path).map_or_default(|entries| dir_entry_names(&entries));
             (s.path.clone(), files)
         })
         .collect();

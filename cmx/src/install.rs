@@ -144,17 +144,17 @@ fn install_resolved(
     // Version guard: refuse to downgrade a newer-installed copy unless forced.
     if facts.already_installed && !force.is_yes() {
         let lock = sharing::load_group_lock(scope, ctx)?;
-        if let Some(entry) = lock.entry(artifact_name, kind) {
-            if artifact_status::installed_is_newer(
+        if let Some(entry) = lock.entry(artifact_name, kind)
+            && artifact_status::installed_is_newer(
                 entry.version.as_deref(),
                 plan.version.as_deref(),
-            ) {
-                return Err(CliError::InstalledNewerThanSource {
-                    name: artifact_name.to_string(),
-                    installed: entry.version.clone().unwrap_or_default(),
-                    source_version: plan.version.clone().unwrap_or_default(),
-                });
-            }
+            )
+        {
+            return Err(CliError::InstalledNewerThanSource {
+                name: artifact_name.to_string(),
+                installed: entry.version.clone().unwrap_or_default(),
+                source_version: plan.version.clone().unwrap_or_default(),
+            });
         }
     }
 

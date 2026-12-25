@@ -52,20 +52,17 @@ impl SkillInstaller {
             let tracked = lock_entry.is_some();
             let installed_version = lock_entry.and_then(|e| e.version.clone());
 
-            let drifted = if installed && tracked {
-                if let (Some(dir), Some(entry)) = (&skill_dir, lock_entry) {
-                    // Deliberately narrower and separate from `cmx/src/local_modification.rs`:
-                    // this loop already resolved `skill_dir` (with its own `installed`
-                    // check above) and has no kind/platform-support guard to apply, so
-                    // calling the lower-level checksum comparison directly here is
-                    // correct — cmx-core cannot depend on the cmx-crate helper anyway
-                    // (see AGENTS.md, "cmx-core & cmx-core-ts").
+            // Deliberately narrower and separate from `cmx/src/local_modification.rs`:
+            // this loop already resolved `skill_dir` (with its own `installed`
+            // check above) and has no kind/platform-support guard to apply, so
+            // calling the lower-level checksum comparison directly here is
+            // correct — cmx-core cannot depend on the cmx-crate helper anyway
+            // (see AGENTS.md, "cmx-core & cmx-core-ts").
+            let drifted = match (&skill_dir, lock_entry) {
+                (Some(dir), Some(entry)) if installed => {
                     checksum::is_locally_modified(dir, ArtifactKind::Skill, entry, ctx.fs)?
-                } else {
-                    false
                 }
-            } else {
-                false
+                _ => false,
             };
 
             target_statuses.push(TargetStatus {

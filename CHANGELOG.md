@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `init --remove` fails, and removes nothing, when `sources.json` cannot be read or parsed.
   It removed the skill and left its source registered.
 
+### Changed
+
+- Building `cmx` or `cmx-core` requires Rust 1.101, the current stable version (was 1.85).
+  Development, CI and release builds use 1.101.0.
+
 ## [4.2.1] - 2026-12-23
 
 ### Fixed

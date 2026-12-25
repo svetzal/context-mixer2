@@ -55,11 +55,12 @@ fn read_summary_source(info: &ArtifactInfo, ctx: &AppContext<'_>) -> Result<Stri
         entries.sort_by(|a, b| a.file_name.cmp(&b.file_name));
         let mut combined = String::new();
         for entry in entries {
-            if !entry.is_dir && entry.file_name.to_ascii_lowercase().ends_with(".md") {
-                if let Ok(text) = ctx.fs.read_to_string(&entry.path) {
-                    combined.push_str(&text);
-                    combined.push('\n');
-                }
+            if !entry.is_dir
+                && entry.file_name.to_ascii_lowercase().ends_with(".md")
+                && let Ok(text) = ctx.fs.read_to_string(&entry.path)
+            {
+                combined.push_str(&text);
+                combined.push('\n');
             }
         }
         if !combined.trim().is_empty() {
