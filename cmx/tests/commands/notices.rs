@@ -457,3 +457,70 @@ fn a_source_that_cannot_be_scanned_does_not_fail_a_command_that_succeeded() {
         output.stderr
     );
 }
+
+const EDITED_SKILL_REFUSED: &str = "'focus-skill' has local modifications. Use --force to \
+     overwrite, or 'cmx skill diff focus-skill' to review changes first.";
+
+/// Run a command that installs a skill for Claude and Codex, where the source has a newer
+/// version and the copy of Claude was edited. It must fail, update the copy of Codex and
+/// leave the edit alone. Its stdout is returned.
+fn install_refused_for_claude_only(args: &[&str]) -> String {
+    let world = World::new();
+    let source = world.source_root.join("focus-skill/SKILL.md");
+    let claude = world.home.join(".claude/skills/focus-skill/SKILL.md");
+    let codex = world.home.join(".agents/skills/focus-skill/SKILL.md");
+    world.fs.add_file(&source, versioned_skill("A test skill", "1.0.0"));
+    world.register_source("guidelines", &world.source_root);
+    world.configure(vec![Platform::Claude, Platform::Codex], vec![]);
+    world.run(&["skill", "install", "focus-skill"]).assert_success();
+    let member = SetMember {
+        kind: ArtifactKind::Skill,
+        name: "focus-skill".to_string(),
+        source: Some("guidelines".to_string()),
+    };
+    let focus = SetDef {
+        description: None,
+        state: SetState::Inactive,
+        members: vec![member],
+    };
+    world.write_json(
+        &world.config_dir.join("sets.json"),
+        &SetsFile {
+            version: 1,
+            sets: [("focus".to_string(), focus)].into(),
+        },
+    );
+    let edited = versioned_skill("Claude local edit", "1.0.0");
+    let newer = versioned_skill("A test skill", "2.0.0");
+    world.fs.add_file(&claude, edited.clone());
+    world.fs.add_file(&source, newer.clone());
+
+    let outcome = world.run(args);
+
+    assert!(!outcome.success, "{}", outcome.stdout);
+    assert_eq!(world.fs.get_file_content(&claude).unwrap(), edited.as_bytes());
+    assert_eq!(world.fs.get_file_content(&codex).unwrap(), newer.as_bytes());
+    outcome.stdout
+}
+
+#[test]
+fn skill_install_names_the_platform_that_refused_and_fails() {
+    let stdout = install_refused_for_claude_only(&["skill", "install", "focus-skill"]);
+    assert!(stdout.contains("Installed focus-skill v2.0.0 (skill) for codex"), "{stdout}");
+    assert!(
+        stdout.contains(&format!("Failed: focus-skill for claude — {EDITED_SKILL_REFUSED}\n")),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn set_activate_names_the_platform_that_refused_and_fails() {
+    let stdout = install_refused_for_claude_only(&["set", "activate", "focus", "--apply"]);
+    assert!(stdout.contains("Set 'focus' partially activated:"), "{stdout}");
+    assert!(
+        stdout.contains(&format!(
+            "skill focus-skill: partially installed (failed for claude: {EDITED_SKILL_REFUSED})\n"
+        )),
+        "{stdout}"
+    );
+}

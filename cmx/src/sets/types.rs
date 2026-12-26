@@ -3,6 +3,7 @@
 use serde::Serialize;
 use std::path::PathBuf;
 
+use crate::install::InstallFailure;
 use crate::platform::Platform;
 use crate::types::{ArtifactKind, SetState};
 
@@ -114,8 +115,11 @@ pub enum MemberActivateOutcome {
     Installed,
     /// Already installed everywhere targeted — an idempotent no-op repair.
     AlreadyInstalled,
+    /// Installed on some target platforms and failed on others, which these
+    /// failures name.
+    PartiallyInstalled(Vec<InstallFailure>),
     /// Failed to install on every target platform.
-    Failed(String),
+    Failed(Vec<InstallFailure>),
     /// The member's pinned source is missing or no longer registered.
     Unresolvable(String),
 }
@@ -156,7 +160,8 @@ pub struct SetActivateResult {
     pub name: String,
     /// Per-member activation status.
     pub members: Vec<MemberActivateStatus>,
-    /// True when any member was unresolvable or failed to install everywhere.
+    /// True when any member was unresolvable, or failed to install on any
+    /// target platform.
     pub any_failed: bool,
     /// True when `--apply` was passed and the plan was executed.
     pub apply: bool,

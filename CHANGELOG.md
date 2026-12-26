@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `skill install <name>`, `agent install <name>` and `set activate --apply` said nothing
+  about a platform that failed when the artifact was installed on another one, for example
+  because the copy on that platform has local edits. They now name each platform that
+  failed and the reason, and exit 1. `set activate` shows such a member as
+  `partially installed`, and the set still becomes active. A script that got exit 0 for
+  such a mixed outcome now gets 1.
+- When an artifact fails on every platform for different reasons, `install` and
+  `set activate` give all the reasons. They gave only the last one.
 - An agent or skill in a source that `cmx` could not read, or whose frontmatter is
   malformed, was left out without a word, as if the source did not have it. `cmx` now
   names the file and the reason. `source add` and `source update` print it with the result.

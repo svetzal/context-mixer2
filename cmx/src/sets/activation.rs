@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::config;
 use crate::context::AppContext;
-use crate::install;
+use crate::install::{self, InstallFailure};
 use crate::platform::Platform;
 use crate::platform_copies::gather_platform_copies;
 use crate::sharing;
@@ -23,15 +23,16 @@ use super::{
 /// resolved install targets (a set does not pin platforms). Best-effort: a
 /// member whose pinned source is no longer registered is reported
 /// unresolvable and the rest still proceed; a member that fails to install on
-/// every target platform is reported failed. Idempotent — already-installed
-/// members are harmless no-ops (`install`'s own `decide_install`), so
-/// re-running `activate` doubles as "repair this set back to fully
-/// installed."
+/// some target platforms is reported partially installed, and one that fails on
+/// all of them is reported failed. Idempotent — already-installed members are
+/// harmless no-ops (`install`'s own `decide_install`), so re-running `activate`
+/// doubles as "repair this set back to fully installed."
 ///
 /// The set's state is persisted as `Active` once at least one resolvable
-/// member installed (or immediately, for an empty set) — never on a run where
-/// every member was unresolvable/failed. Without `--apply`, no install calls
-/// or state writes occur; the command only describes the concrete plan.
+/// member installed on at least one platform (or immediately, for an empty
+/// set) — never on a run where every member was unresolvable/failed. Without
+/// `--apply`, no install calls or state writes occur; the command only
+/// describes the concrete plan.
 pub fn activate(
     name: &str,
     mode: RunMode,
@@ -54,7 +55,9 @@ pub fn activate(
     let any_failed = statuses.iter().any(|s| {
         matches!(
             s.outcome,
-            MemberActivateOutcome::Unresolvable(_) | MemberActivateOutcome::Failed(_)
+            MemberActivateOutcome::Unresolvable(_)
+                | MemberActivateOutcome::PartiallyInstalled(_)
+                | MemberActivateOutcome::Failed(_)
         )
     });
 
@@ -125,23 +128,31 @@ fn activate_kind(
         .map(|m| m.name.as_str())
         .collect();
 
-    let failed: HashMap<String, String> = if mode.is_apply() {
+    // Failures by pin: one member can fail for a different reason on each platform.
+    let mut failed: HashMap<String, Vec<InstallFailure>> = HashMap::new();
+    let mut landed: HashSet<String> = HashSet::new();
+    if mode.is_apply() {
         let pinned: Vec<String> = members
             .iter()
             .map(|m| format!("{}:{}", m.source.as_deref().unwrap_or_default(), m.name))
             .collect();
         let result = install::install_many(&pinned, kind, scope, Force::No, &install_targets, ctx)?;
-        result.failed.into_iter().collect()
-    } else {
-        HashMap::new()
-    };
+        for failure in result.failed {
+            failed.entry(failure.name.clone()).or_default().push(failure);
+        }
+        landed.extend(result.installed.into_iter().map(|copy| copy.artifact_name));
+    }
 
     let mut statuses = Vec::new();
     for m in members {
         let member_targets = build_activation_targets(m, scope, &install_targets, ctx)?;
         let pin = format!("{}:{}", m.source.as_deref().unwrap_or_default(), m.name);
-        let outcome = if let Some(reason) = failed.get(&pin) {
-            MemberActivateOutcome::Failed(reason.clone())
+        let outcome = if let Some(failures) = failed.remove(&pin) {
+            if landed.contains(&m.name) {
+                MemberActivateOutcome::PartiallyInstalled(failures)
+            } else {
+                MemberActivateOutcome::Failed(failures)
+            }
         } else if pre_installed.contains(m.name.as_str()) {
             MemberActivateOutcome::AlreadyInstalled
         } else {
@@ -158,7 +169,8 @@ fn activate_kind(
 }
 
 /// Persist the `Active` state for the set when `mode` is [`RunMode::Apply`]
-/// and at least one member installed successfully (or the set is empty).
+/// and at least one member installed on at least one platform (or the set is
+/// empty).
 fn persist_active_state(
     name: &str,
     members_is_empty: bool,
@@ -173,7 +185,9 @@ fn persist_active_state(
     let any_installed_ok = statuses.iter().any(|s| {
         matches!(
             s.outcome,
-            MemberActivateOutcome::Installed | MemberActivateOutcome::AlreadyInstalled
+            MemberActivateOutcome::Installed
+                | MemberActivateOutcome::AlreadyInstalled
+                | MemberActivateOutcome::PartiallyInstalled(_)
         )
     });
     if members_is_empty || any_installed_ok {
@@ -564,6 +578,71 @@ mod tests {
         // At least one resolvable member installed, so the set is still marked Active.
         let sets = config::load_sets(InstallScope::Global, &t.fs, &t.paths).unwrap();
         assert_eq!(sets.sets.get("rust-work").unwrap().state, SetState::Active);
+    }
+
+    /// Activate a set whose one skill is managed for Claude and Codex, after the
+    /// copies of `edited` were changed by hand. Returns the result and the set's state.
+    fn activate_after_edits(edited: &[Platform]) -> (SetActivateResult, SetState) {
+        let t = TestContext::new();
+        crate::test_support::setup_source_with_skill(
+            &t.fs,
+            &t.paths,
+            "guidelines",
+            "/src",
+            "focus",
+            "1.0.0",
+        );
+        let platforms = [Platform::Claude, Platform::Codex];
+        let config = crate::types::CmxConfig {
+            platforms: platforms.to_vec(),
+            ..Default::default()
+        };
+        config::save_config(&config, &t.fs, &t.paths).unwrap();
+        let ctx = t.ctx();
+        let (kind, scope) = (ArtifactKind::Skill, InstallScope::Global);
+        crate::sets::create("work", None, None, scope, &ctx).unwrap();
+        seed_members("work", vec![pinned_skill("focus", "guidelines")], scope, &ctx);
+        install::install_many(&["focus".to_string()], kind, scope, Force::No, &platforms, &ctx)
+            .unwrap();
+        for &platform in edited {
+            let copy = t
+                .paths
+                .with_platform(platform)
+                .require_installed_artifact_path(kind, "focus", scope)
+                .unwrap();
+            t.fs.add_file(copy.join("SKILL.md"), "edited by hand");
+        }
+
+        let result = activate("work", RunMode::Apply, scope, &ctx).unwrap();
+        let state = config::load_sets(scope, &t.fs, &t.paths).unwrap().sets["work"].state;
+        (result, state)
+    }
+
+    #[test]
+    fn activate_reports_a_member_that_one_platform_refused_as_partially_installed() {
+        let (result, state) = activate_after_edits(&[Platform::Claude]);
+
+        assert!(result.any_failed);
+        let MemberActivateOutcome::PartiallyInstalled(failures) = &result.members[0].outcome else {
+            panic!("unexpected: {:?}", result.members[0].outcome);
+        };
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0].platforms, [Platform::Claude]);
+        assert!(failures[0].reason.contains("local modifications"), "{failures:?}");
+        assert_eq!(state, SetState::Active, "a copy did land on the set's behalf");
+    }
+
+    #[test]
+    fn activate_reports_a_member_that_every_platform_refused_as_failed() {
+        let (result, state) = activate_after_edits(&[Platform::Claude, Platform::Codex]);
+
+        assert!(result.any_failed);
+        let MemberActivateOutcome::Failed(failures) = &result.members[0].outcome else {
+            panic!("unexpected: {:?}", result.members[0].outcome);
+        };
+        assert_eq!(failures.len(), 1);
+        assert!(failures[0].platforms.is_empty(), "{failures:?}");
+        assert_eq!(state, SetState::Inactive);
     }
 
     #[test]

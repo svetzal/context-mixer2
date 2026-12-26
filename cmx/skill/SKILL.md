@@ -174,7 +174,10 @@ cmx set rename <old> <new>
 
 `activate`/`deactivate` is install/uninstall with remembered membership, not a
 separate on-disk state — deactivating an unused set reclaims its context cost
-entirely. `cmx doctor` reports set-consistency issues (an active set with
+entirely. `set activate --apply` exits non-zero if any member failed on any target
+platform. A member that landed on only some of them is shown as `partially installed
+(failed for claude: <reason>)`, and the set is still active. `cmx doctor` reports
+set-consistency issues (an active set with
 missing members, or an inactive set with lingering installs) alongside its
 other checks.
 
@@ -192,6 +195,10 @@ cmx skill uninstall <name> [<name>...] [--local]   # remove everywhere cmx track
 ```
 
 `cmx agent install/list/info/uninstall` work the same way for agents.
+
+`install <name>` exits non-zero if any name failed on any target platform, and names
+that platform on stdout: `Failed: <name> for claude — <reason>`. The copies it installed
+on the other platforms stay, so fix the platform that is named and run it again.
 
 ### Keeping things current
 

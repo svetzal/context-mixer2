@@ -8,7 +8,7 @@ use crate::cli::{self, ArtifactAction};
 use crate::dispatch::scope_from;
 use crate::error::CliError;
 use crate::flags::{Force, RunMode, Selection};
-use crate::install::InstallManyResult;
+use crate::install::{InstallFailure, InstallManyResult};
 use crate::platform::{Platform, platforms_label};
 use crate::types::{ArtifactKind, InstallScope};
 
@@ -49,7 +49,14 @@ pub fn handle_install(
                 InstallManyResult {
                     kind,
                     installed: Vec::new(),
-                    failed: names.iter().map(|name| (name.clone(), refused.to_string())).collect(),
+                    failed: names
+                        .iter()
+                        .map(|name| InstallFailure {
+                            name: name.clone(),
+                            platforms: Vec::new(),
+                            reason: refused.to_string(),
+                        })
+                        .collect(),
                 }
             }
             Err(error) => return Err(error.into()),

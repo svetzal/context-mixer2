@@ -222,7 +222,9 @@ contract. Sets become a first-class citizen of cmx's reconciliation story.
   exits non-zero.
 - **Partial activation failure.** One member failing to install does not roll
   back the others; the set is left in whatever state was achieved and `set show`
-  reports the gap.
+  reports the gap. The same holds for one member that fails on some platforms
+  only: the copies that landed stay, the set becomes active, and `activate` names
+  each platform that failed with its reason, then exits non-zero.
 - **Empty set.** `activate`/`deactivate` on an empty set are no-ops that succeed.
 - **Deleting an active set.** `delete` without `--purge` removes only the
   definition and leaves members installed (they become ordinary tracked

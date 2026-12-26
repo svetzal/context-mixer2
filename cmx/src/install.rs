@@ -66,6 +66,18 @@ pub struct UpdateResult {
     pub sibling_drifted_platforms: Vec<Platform>,
 }
 
+/// Why a named artifact was not installed on some or all of its targets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallFailure {
+    /// The name as it was asked for, with its `<source>:` prefix if it had one.
+    pub name: String,
+    /// The target platforms that failed for this reason. Empty when the reason
+    /// applies to the whole name: it landed nowhere, for this reason only.
+    pub platforms: Vec<Platform>,
+    /// What went wrong.
+    pub reason: String,
+}
+
 /// Outcome of installing several named artifacts in one pass.
 #[derive(Debug)]
 pub struct InstallManyResult {
@@ -73,9 +85,10 @@ pub struct InstallManyResult {
     pub kind: ArtifactKind,
     /// Install results for every name/platform combination that succeeded.
     pub installed: Vec<InstallResult>,
-    /// `(name, reason)` for names that failed (not found, ambiguous, locally
-    /// modified without `--force`, …).
-    pub failed: Vec<(String, String)>,
+    /// Every failure (not found, ambiguous, locally modified without
+    /// `--force`, …). A name that landed on some platforms and failed on others
+    /// is both here and in `installed`.
+    pub failed: Vec<InstallFailure>,
 }
 
 /// Pure description of an intended installation — computed from source metadata
@@ -241,14 +254,45 @@ pub(crate) fn group_targets(
     groups
 }
 
+/// What to report for `name`, given whether it `landed` on any target and the
+/// `refusals`: the platforms of each target that failed, and why.
+///
+/// Platforms that failed for the same reason share one failure. When nothing
+/// landed and there is only one reason, it applies to the whole name and no
+/// platforms are given.
+fn failures_for(
+    name: &str,
+    landed: bool,
+    refusals: Vec<(Vec<Platform>, String)>,
+) -> Vec<InstallFailure> {
+    let failure = |platforms, reason| InstallFailure {
+        name: name.to_string(),
+        platforms,
+        reason,
+    };
+    if !landed && refusals.is_empty() {
+        return vec![failure(Vec::new(), "no target platforms".to_string())];
+    }
+    let mut failures: Vec<InstallFailure> = Vec::new();
+    for (platforms, reason) in refusals {
+        match failures.iter_mut().find(|known| known.reason == reason) {
+            Some(known) => known.platforms.extend(platforms),
+            None => failures.push(failure(platforms, reason)),
+        }
+    }
+    if !landed && let [only] = failures.as_mut_slice() {
+        only.platforms.clear();
+    }
+    failures
+}
+
 /// Install several named artifacts in one pass, into each of `targets`.
 ///
 /// Best-effort along two axes: each name is installed independently, and each
 /// target platform is attempted independently. A name yields one
-/// [`InstallResult`] per platform it lands on. A name is only recorded as
-/// `failed` when it fails on **every** target (e.g. not found in any source,
-/// ambiguous) — a per-platform failure (such as a locally-modified copy on one
-/// tool) doesn't discard the successes on the others. Backs
+/// [`InstallResult`] per platform it lands on. A failure on one platform (such
+/// as a locally-modified copy) keeps the successes on the others, and every
+/// target that failed is reported in `failed`. Backs
 /// `cmx {skill,agent} install <name>...`.
 pub fn install_many(
     names: &[String],
@@ -265,7 +309,7 @@ pub fn install_many(
     for name in names {
         let (source_name, artifact_name) = parse_name_with_sources(name, &sources);
         let mut landed = false;
-        let mut last_err: Option<String> = None;
+        let mut refusals = Vec::new();
         for group in &groups {
             let pv = ctx.paths.with_platform(group[0]);
             let pctx = ctx.with_paths(&pv);
@@ -282,15 +326,10 @@ pub fn install_many(
                     landed = true;
                     installed.push(r);
                 }
-                Err(e) => last_err = Some(e.to_string()),
+                Err(e) => refusals.push((group.clone(), e.to_string())),
             }
         }
-        if !landed {
-            failed.push((
-                name.clone(),
-                last_err.unwrap_or_else(|| "no target platforms".to_string()),
-            ));
-        }
+        failed.extend(failures_for(name, landed, refusals));
     }
     Ok(InstallManyResult {
         kind,

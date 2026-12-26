@@ -3,7 +3,9 @@
 
 use std::fmt;
 
-use crate::install::{BatchInstallResult, InstallManyResult, InstallResult, UpdateResult};
+use crate::install::{
+    BatchInstallResult, InstallFailure, InstallManyResult, InstallResult, UpdateResult,
+};
 use crate::platform::platforms_label;
 use crate::types::format_version_prefix;
 
@@ -46,12 +48,25 @@ impl fmt::Display for BatchInstallResult {
     }
 }
 
+impl fmt::Display for InstallFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            name,
+            platforms,
+            reason,
+        } = self;
+        if platforms.is_empty() {
+            writeln!(f, "Failed: {name} — {reason}")
+        } else {
+            writeln!(f, "Failed: {name} for {} — {reason}", platforms_label(platforms))
+        }
+    }
+}
+
 impl fmt::Display for InstallManyResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         util::write_each(f, &self.installed)?;
-        for (name, reason) in &self.failed {
-            writeln!(f, "Failed: {name} — {reason}")?;
-        }
+        util::write_each(f, &self.failed)?;
         if self.installed.is_empty() && self.failed.is_empty() {
             writeln!(f, "No {}s given to install.", self.kind)?;
         }
@@ -64,6 +79,32 @@ mod tests {
     use super::*;
     use crate::types::ArtifactKind;
     use std::path::PathBuf;
+
+    fn only_failure(platforms: Vec<crate::platform::Platform>) -> InstallManyResult {
+        InstallManyResult {
+            kind: ArtifactKind::Skill,
+            installed: Vec::new(),
+            failed: vec![InstallFailure {
+                name: "my-skill".to_string(),
+                platforms,
+                reason: "it broke".to_string(),
+            }],
+        }
+    }
+
+    #[test]
+    fn a_failure_of_the_whole_name_gives_no_platforms() {
+        assert_eq!(only_failure(Vec::new()).to_string(), "Failed: my-skill — it broke\n");
+    }
+
+    #[test]
+    fn a_failure_on_some_platforms_names_them() {
+        use crate::platform::Platform;
+        assert_eq!(
+            only_failure(vec![Platform::Claude, Platform::Cursor]).to_string(),
+            "Failed: my-skill for claude, cursor — it broke\n"
+        );
+    }
 
     // --- Step 5: InstallResult and BatchInstallResult ---
 

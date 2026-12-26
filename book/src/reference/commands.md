@@ -69,8 +69,10 @@ folder of a source itself cannot be read, the command fails.
 `install` and `uninstall` accept **multiple names** in one command (e.g.
 `cmx agent install a b c`). Both are best-effort: each name is processed
 independently and per-name failures are collected and reported rather than
-aborting the batch. `install` exits non-zero if any name failed; `uninstall`
-exits non-zero only when nothing at all was removed.
+aborting the batch. `install` exits non-zero if any name failed on any target
+platform, and names that platform: `Failed: <name> for claude — <reason>`. The
+copies that it installed on the other platforms stay. `uninstall` exits non-zero
+only when nothing at all was removed.
 
 Both are **multi-platform by default**. With no `--platform`, a bare `install`
 lands the artifact on every platform already in use (falling back to Claude when
@@ -217,6 +219,10 @@ local lock file). `create`, `add`, `remove`, `activate`, `deactivate`,
 `activate` installs every member from its pinned source into the normally
 resolved install targets and marks the set active — it is **idempotent**, so
 re-running it safely repairs a set that's only partially installed.
+`activate --apply` exits non-zero if any member failed on any target platform.
+A member that was installed on some platforms only is shown as
+`partially installed (failed for claude: <reason>)`, and the set is still marked
+active.
 `deactivate` uninstalls every member **not held by another active set** and
 marks the set inactive. Deactivating does not delete the set's definition —
 only `delete` does that — so a deactivated set can always be reactivated

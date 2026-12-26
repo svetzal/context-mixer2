@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use crate::install::InstallFailure;
+use crate::platform::platforms_label;
 use crate::sets::{
     MemberActivateOutcome, MemberDeactivateOutcome, SetActivateResult, SetAddResult,
     SetCreateResult, SetDeactivateResult, SetDeleteResult, SetListResult, SetRemoveResult,
@@ -143,6 +145,21 @@ impl fmt::Display for SetRemoveResult {
     }
 }
 
+/// Each reason a member failed, after the platforms it applies to if they are given.
+fn failures_line(failures: &[InstallFailure]) -> String {
+    failures
+        .iter()
+        .map(|failure| {
+            if failure.platforms.is_empty() {
+                failure.reason.clone()
+            } else {
+                format!("for {}: {}", platforms_label(&failure.platforms), failure.reason)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 impl fmt::Display for SetActivateResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.apply {
@@ -162,7 +179,12 @@ impl fmt::Display for SetActivateResult {
                 MemberActivateOutcome::Installed => "installed".to_string(),
                 MemberActivateOutcome::AlreadyInstalled => "already installed".to_string(),
                 MemberActivateOutcome::Unresolvable(reason) => format!("unresolvable ({reason})"),
-                MemberActivateOutcome::Failed(reason) => format!("failed ({reason})"),
+                MemberActivateOutcome::PartiallyInstalled(failures) => {
+                    format!("partially installed (failed {})", failures_line(failures))
+                }
+                MemberActivateOutcome::Failed(failures) => {
+                    format!("failed ({})", failures_line(failures))
+                }
             };
             writeln!(f, "  {} {}: {line}", m.kind, m.name)?;
             if !m.targets.is_empty() {
@@ -256,6 +278,7 @@ impl fmt::Display for SetRenameResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::Platform;
     use crate::sets::{
         MemberActivateStatus, MemberDeactivateStatus, SetListEntry, SetMemberStatus,
     };
@@ -448,6 +471,66 @@ mod tests {
         let out = r.to_string();
         assert!(out.contains("partially activated"));
         assert!(out.contains("ghost: unresolvable (source 'gone' is not registered)"));
+    }
+
+    /// The line for a member whose activation had `outcome`.
+    fn activated_member_line(outcome: MemberActivateOutcome) -> String {
+        let shown = SetActivateResult {
+            name: "work".to_string(),
+            members: vec![MemberActivateStatus {
+                kind: ArtifactKind::Skill,
+                name: "focus".to_string(),
+                outcome,
+                targets: Vec::new(),
+            }],
+            any_failed: true,
+            apply: true,
+        }
+        .to_string();
+        let (heading, line) = shown.split_once('\n').unwrap();
+        assert_eq!(heading, "Set 'work' partially activated:");
+        line.to_string()
+    }
+
+    fn failure(platforms: Vec<Platform>, reason: &str) -> InstallFailure {
+        InstallFailure {
+            name: "guidelines:focus".to_string(),
+            platforms,
+            reason: reason.to_string(),
+        }
+    }
+
+    #[test]
+    fn set_activate_result_names_the_platforms_of_a_partial_install() {
+        assert_eq!(
+            activated_member_line(MemberActivateOutcome::PartiallyInstalled(vec![failure(
+                vec![Platform::Claude],
+                "it was edited"
+            )])),
+            "  skill focus: partially installed (failed for claude: it was edited)\n"
+        );
+    }
+
+    #[test]
+    fn set_activate_result_gives_only_the_reason_when_it_applies_everywhere() {
+        assert_eq!(
+            activated_member_line(MemberActivateOutcome::Failed(vec![failure(
+                Vec::new(),
+                "not found"
+            )])),
+            "  skill focus: failed (not found)\n"
+        );
+    }
+
+    #[test]
+    fn set_activate_result_gives_every_reason_of_a_failure() {
+        assert_eq!(
+            activated_member_line(MemberActivateOutcome::Failed(vec![
+                failure(vec![Platform::Claude], "it was edited"),
+                failure(vec![Platform::Codex], "the disk is full"),
+            ])),
+            "  skill focus: failed (for claude: it was edited; for codex: the disk is full)\n"
+        );
     }
 
     #[test]

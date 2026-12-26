@@ -207,8 +207,117 @@ fn install_many_installs_each_and_collects_failures() {
         "both real skills installed"
     );
     assert_eq!(result.failed.len(), 1, "the missing one is collected, not fatal");
-    assert_eq!(result.failed[0].0, "missing");
-    assert!(result.failed[0].1.contains("missing"), "reason mentions the name");
+    assert_eq!(result.failed[0].name, "missing");
+    assert!(result.failed[0].platforms.is_empty(), "it is missing for every platform");
+    assert!(result.failed[0].reason.contains("missing"), "reason mentions the name");
+}
+
+#[test]
+fn install_many_reports_the_platform_that_refused_beside_the_one_that_landed() {
+    let install = |t: &TestContext, targets: &[Platform]| {
+        install_many(
+            &["my-skill".to_string()],
+            ArtifactKind::Skill,
+            InstallScope::Global,
+            Force::No,
+            targets,
+            &t.ctx(),
+        )
+        .unwrap()
+    };
+    for targets in [
+        [Platform::Claude, Platform::Codex],
+        [Platform::Codex, Platform::Claude],
+    ] {
+        let t = TestContext::new();
+        setup_source_with_skill(&t.fs, &t.paths, "src", "/src", "my-skill", "1.0.0");
+        assert_eq!(install(&t, &targets).failed, []);
+        let edited = t
+            .paths
+            .with_platform(Platform::Claude)
+            .require_installed_artifact_path(ArtifactKind::Skill, "my-skill", InstallScope::Global)
+            .unwrap()
+            .join("SKILL.md");
+        t.fs.add_file(&edited, "edited by hand");
+        setup_source_with_skill(&t.fs, &t.paths, "src", "/src", "my-skill", "2.0.0");
+
+        let result = install(&t, &targets);
+
+        assert_eq!(result.installed.len(), 1);
+        assert_eq!(result.installed[0].platform, Platform::Codex);
+        assert_eq!(result.installed[0].version.as_deref(), Some("2.0.0"));
+        assert_eq!(result.failed.len(), 1);
+        assert_eq!(result.failed[0].platforms, [Platform::Claude]);
+        assert!(result.failed[0].reason.contains("local modifications"), "{:?}", result.failed);
+        assert_eq!(t.fs.read_to_string(&edited).unwrap(), "edited by hand");
+    }
+}
+
+// --- failures_for (pure) ---
+
+fn failure(platforms: &[Platform], reason: &str) -> InstallFailure {
+    InstallFailure {
+        name: "x".to_string(),
+        platforms: platforms.to_vec(),
+        reason: reason.to_string(),
+    }
+}
+
+#[test]
+fn failures_for_names_the_platform_that_refused_when_another_landed() {
+    assert_eq!(
+        failures_for("x", true, vec![(vec![Platform::Claude], "edited".to_string())]),
+        [failure(&[Platform::Claude], "edited")]
+    );
+}
+
+#[test]
+fn failures_for_joins_the_platforms_that_share_a_reason() {
+    let refusals = vec![
+        (vec![Platform::Claude], "edited".to_string()),
+        (vec![Platform::Codex, Platform::Pi], "edited".to_string()),
+    ];
+    assert_eq!(
+        failures_for("x", true, refusals),
+        [failure(
+            &[Platform::Claude, Platform::Codex, Platform::Pi],
+            "edited"
+        )]
+    );
+}
+
+#[test]
+fn failures_for_gives_no_platforms_when_every_target_has_the_same_reason() {
+    let refusals = vec![
+        (vec![Platform::Claude], "not found".to_string()),
+        (vec![Platform::Codex], "not found".to_string()),
+    ];
+    assert_eq!(failures_for("x", false, refusals), [failure(&[], "not found")]);
+}
+
+#[test]
+fn failures_for_keeps_every_different_reason_when_nothing_landed() {
+    let refusals = vec![
+        (vec![Platform::Claude], "edited".to_string()),
+        (vec![Platform::Codex], "disk full".to_string()),
+    ];
+    assert_eq!(
+        failures_for("x", false, refusals),
+        [
+            failure(&[Platform::Claude], "edited"),
+            failure(&[Platform::Codex], "disk full"),
+        ]
+    );
+}
+
+#[test]
+fn failures_for_reports_that_there_were_no_targets() {
+    assert_eq!(failures_for("x", false, Vec::new()), [failure(&[], "no target platforms")]);
+}
+
+#[test]
+fn failures_for_is_empty_when_every_target_landed() {
+    assert_eq!(failures_for("x", true, Vec::new()), []);
 }
 
 // --- parse_name ---
