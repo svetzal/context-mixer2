@@ -23,7 +23,7 @@ cmx agent update --all
 cmx skill update --all
 ```
 
-Updates every artifact in the lock file that has a different checksum than the current source version.
+Updates every artifact in the lock file that has a different checksum than the current source version. If one fails, for example because you edited the installed copy, cmx still updates the others. It then lists each failure with its reason and exits non-zero.
 
 Decision rule: `update` pulls from source to one platform; `sync` reconciles
 between install locations; `promote` pushes in-place edits back to the

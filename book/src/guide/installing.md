@@ -20,7 +20,7 @@ cmx agent install --all
 cmx skill install --all
 ```
 
-This installs every artifact from registered sources that isn't already tracked in the lock file with a matching version.
+This installs every artifact from registered sources that isn't already tracked in the lock file with a matching version. If one fails, for example because you edited the installed copy, cmx still installs the others. It then lists each failure with its reason and exits non-zero.
 
 ## Local vs global install
 

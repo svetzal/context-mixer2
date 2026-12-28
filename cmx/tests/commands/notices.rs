@@ -524,3 +524,37 @@ fn set_activate_names_the_platform_that_refused_and_fails() {
         "{stdout}"
     );
 }
+
+#[test]
+fn install_all_and_update_all_name_the_one_that_refused_and_do_the_others() {
+    for action in ["install", "update"] {
+        let world = World::new();
+        let release = |version: &str| {
+            for name in ["a", "b", "c"] {
+                world.fs.add_file(
+                    world.source_root.join(name).join("SKILL.md"),
+                    versioned_skill("A test skill", version),
+                );
+            }
+        };
+        release("1.0.0");
+        world.register_source("guidelines", &world.source_root);
+        world.run(&["skill", "install", "--all"]).assert_success();
+        let edited = world.home.join(".claude/skills/b/SKILL.md");
+        world.fs.add_file(&edited, "edited by hand");
+        release("2.0.0");
+
+        let outcome = world.run(&["skill", action, "--all"]);
+
+        assert!(!outcome.success, "{}", outcome.stdout);
+        let lines: Vec<&str> = outcome.stdout.lines().collect();
+        let [a, c, b] = lines.as_slice() else {
+            panic!("expected three lines: {}", outcome.stdout);
+        };
+        assert!(a.starts_with("Installed a v2.0.0 (skill) for claude"), "{a}");
+        assert!(c.starts_with("Installed c v2.0.0 (skill) for claude"), "{c}");
+        assert!(b.starts_with("Failed: b for claude — 'b' has local modifications."), "{b}");
+        assert_eq!(outcome.stderr, "");
+        assert_eq!(world.fs.get_file_content(&edited).unwrap(), b"edited by hand");
+    }
+}

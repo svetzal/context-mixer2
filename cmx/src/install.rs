@@ -15,8 +15,10 @@ use crate::paths::ConfigPaths;
 use crate::platform::Platform;
 use crate::replace::{self, Existing, Replacements};
 use crate::sharing;
-use crate::source_iter;
-use crate::types::{self, ArtifactKind, InstallScope, LockEntry, LockSource, SourcesFile};
+use crate::source_iter::{self, SourceArtifact};
+use crate::types::{
+    self, ArtifactKind, InstallScope, LockEntry, LockFile, LockSource, SourcesFile,
+};
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -44,12 +46,15 @@ pub struct InstallResult {
     pub discarded_paths: Vec<PathBuf>,
 }
 
-/// Concatenated per-platform results of installing (or updating) every
-/// available artifact of one kind.
+/// Outcome of installing every available artifact of one kind, or of updating
+/// every tracked one: what was written, and what failed.
 #[derive(Debug)]
 pub struct BatchInstallResult {
     /// One entry per artifact/platform combination installed.
     pub items: Vec<InstallResult>,
+    /// One entry per artifact that failed, naming the platforms it failed for.
+    /// The other artifacts were still attempted.
+    pub failed: Vec<InstallFailure>,
     /// Whether these are agents or skills.
     pub kind: ArtifactKind,
     /// True when this batch was produced by `update_all` rather than `install_all`.
@@ -66,10 +71,11 @@ pub struct UpdateResult {
     pub sibling_drifted_platforms: Vec<Platform>,
 }
 
-/// Why a named artifact was not installed on some or all of its targets.
+/// Why an artifact was not installed on some or all of its targets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallFailure {
     /// The name as it was asked for, with its `<source>:` prefix if it had one.
+    /// For `--all`, where no name was asked for, the name of the artifact.
     pub name: String,
     /// The target platforms that failed for this reason. Empty when the reason
     /// applies to the whole name: it landed nowhere, for this reason only.
@@ -383,7 +389,13 @@ fn find_group_entry(
 }
 
 /// Install every available artifact of `kind` from the sources into each of
-/// `targets`, concatenating the per-platform results.
+/// `targets`, skipping the ones that are up to date there.
+///
+/// Best-effort: each artifact is installed independently on each target. One
+/// that fails is reported in `failed`, and the others are still attempted. An
+/// error that applies to the whole batch, such as an unreadable lock file or a
+/// platform that does not support `kind`, is returned before anything is
+/// written. Backs `cmx {agent,skill} install --all`.
 pub fn install_all(
     kind: ArtifactKind,
     scope: InstallScope,
@@ -391,68 +403,81 @@ pub fn install_all(
     targets: &[Platform],
     ctx: &AppContext<'_>,
 ) -> Result<BatchInstallResult> {
-    let mut items = Vec::new();
+    let mut artifacts = source_iter::all_artifacts(ctx)?;
+    artifacts.retain(|sa| sa.artifact.kind == kind);
+    let mut groups = Vec::new();
     for group in group_targets(targets, kind, scope) {
         let pv = ctx.paths.with_platform(group[0]);
+        pv.ensure_supports(kind)?;
+        let lock = sharing::load_group_lock(scope, &ctx.with_paths(&pv))?;
+        groups.push((group, lock));
+    }
+
+    let mut items = Vec::new();
+    let mut failed = Vec::new();
+    for (group, lock) in &groups {
+        let pv = ctx.paths.with_platform(group[0]);
         let pctx = ctx.with_paths(&pv);
-        items.extend(install_all_one(kind, scope, force, &group[1..], &pctx)?.items);
+        for sa in &artifacts {
+            match install_if_outdated(sa, lock, scope, force, &group[1..], &pctx) {
+                Ok(Some(result)) => items.push(result),
+                Ok(None) => {}
+                Err(e) => failed.push(InstallFailure {
+                    name: sa.artifact.name.clone(),
+                    platforms: group.clone(),
+                    reason: e.to_string(),
+                }),
+            }
+        }
     }
     Ok(BatchInstallResult {
         items,
+        failed,
         kind,
         is_update: false,
     })
 }
 
-fn install_all_one(
-    kind: ArtifactKind,
+/// Install `sa` onto the active platform, or give `None` when `lock` records it
+/// as up to date with its source.
+fn install_if_outdated(
+    sa: &SourceArtifact,
+    lock: &LockFile,
     scope: InstallScope,
     force: Force,
     also_record: &[Platform],
     ctx: &AppContext<'_>,
-) -> Result<BatchInstallResult> {
-    ctx.paths.ensure_supports(kind)?;
-
-    let lock = sharing::load_group_lock(scope, ctx)?;
-    let mut installed = Vec::new();
-
-    for sa in source_iter::all_artifacts(ctx)? {
-        if sa.artifact.kind != kind {
-            continue;
+) -> Result<Option<InstallResult>> {
+    let artifact = &sa.artifact;
+    if let Some(lock_entry) = lock.entry(&artifact.name, artifact.kind) {
+        let source_cs = checksum::checksum_artifact(&artifact.path, artifact.kind, ctx.fs)?;
+        if !artifact_status::source_outdated(
+            Some(lock_entry),
+            &source_cs,
+            artifact.version.as_deref(),
+        ) {
+            return Ok(None);
         }
-        // Skip if the source is not considered outdated relative to the lock entry
-        if let Some(lock_entry) = lock.entry(&sa.artifact.name, kind) {
-            let source_cs = checksum::checksum_artifact(&sa.artifact.path, kind, ctx.fs)?;
-            if !artifact_status::source_outdated(
-                Some(lock_entry),
-                &source_cs,
-                sa.artifact.version.as_deref(),
-            ) {
-                continue;
-            }
-        }
-        let result = install_resolved(
-            Some(&sa.source_name),
-            &sa.artifact.name,
-            kind,
-            scope,
-            force,
-            also_record,
-            ctx,
-        )?;
-        installed.push(result);
     }
-
-    Ok(BatchInstallResult {
-        items: installed,
-        kind,
-        is_update: false,
-    })
+    install_resolved(
+        Some(&sa.source_name),
+        &artifact.name,
+        artifact.kind,
+        scope,
+        force,
+        also_record,
+        ctx,
+    )
+    .map(Some)
 }
 
 /// Update every locked artifact of `kind` whose source is outdated relative
-/// to its lock entry, across both global and local scope. Backs
-/// `cmx {agent,skill} update` (no name given).
+/// to its lock entry, across both global and local scope.
+///
+/// Best-effort: an artifact that fails is reported in `failed`, and the others
+/// are still attempted. An error that applies to the whole batch, such as an
+/// unreadable lock file or source, is returned before anything is written.
+/// Backs `cmx {agent,skill} update --all`.
 pub fn update_all(
     kind: ArtifactKind,
     force: Force,
@@ -461,10 +486,14 @@ pub fn update_all(
     ctx.paths.ensure_supports(kind)?;
 
     let all_source_info = source_iter::all_with_checksums(ctx)?;
-    let mut updated = Vec::new();
-
+    let mut locks = Vec::new();
     for scope in InstallScope::ALL {
-        let lock = sharing::load_group_lock(scope, ctx)?;
+        locks.push((scope, sharing::load_group_lock(scope, ctx)?));
+    }
+
+    let mut items = Vec::new();
+    let mut failed = Vec::new();
+    for (scope, lock) in &locks {
         for (name, entry) in &lock.packages {
             if entry.artifact_type != kind {
                 continue;
@@ -481,14 +510,21 @@ pub fn update_all(
                 })
             {
                 let source = Some(entry.source.repo.as_str());
-                let result = install_resolved(source, name, kind, scope, force, &[], ctx)?;
-                updated.push(result);
+                match install_resolved(source, name, kind, *scope, force, &[], ctx) {
+                    Ok(result) => items.push(result),
+                    Err(e) => failed.push(InstallFailure {
+                        name: name.clone(),
+                        platforms: vec![ctx.paths.platform],
+                        reason: e.to_string(),
+                    }),
+                }
             }
         }
     }
 
     Ok(BatchInstallResult {
-        items: updated,
+        items,
+        failed,
         kind,
         is_update: true,
     })

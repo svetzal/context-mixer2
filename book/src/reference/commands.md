@@ -74,6 +74,10 @@ platform, and names that platform: `Failed: <name> for claude — <reason>`. The
 copies that it installed on the other platforms stay. `uninstall` exits non-zero
 only when nothing at all was removed.
 
+`install --all` is best-effort in the same way: an artifact that fails does not
+stop the others. It gives the same `Failed:` line for each one that failed, and
+then exits non-zero.
+
 Both are **multi-platform by default**. With no `--platform`, a bare `install`
 lands the artifact on every platform already in use (falling back to Claude when
 nothing is tracked yet), and `uninstall` sweeps every platform — removing each
@@ -86,7 +90,10 @@ uninstall act for all of them.
 
 `update` is intentionally different: without `--platform`, it targets only the
 default platform (Claude). `cmx <kind> update --all` means all tracked artifacts
-on that one platform, not all platforms.
+on that one platform, not all platforms. It is best-effort too: an artifact that
+fails, for example because it has local modifications, does not stop the others.
+Each failure is a `Failed: <name> for claude — <reason>` line, and the command
+then exits non-zero.
 
 An update **replaces** a tracked installed copy with the source's, so files the
 source has dropped are removed rather than left behind. An update of a skill in a

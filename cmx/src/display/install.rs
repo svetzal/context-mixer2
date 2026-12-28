@@ -36,14 +36,15 @@ impl fmt::Display for UpdateResult {
 
 impl fmt::Display for BatchInstallResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.items.is_empty() {
+        if self.items.is_empty() && self.failed.is_empty() {
             if self.is_update {
                 writeln!(f, "All tracked {}s are up to date.", self.kind)
             } else {
                 writeln!(f, "All available {}s are already installed and up to date.", self.kind)
             }
         } else {
-            util::write_each(f, &self.items)
+            util::write_each(f, &self.items)?;
+            util::write_each(f, &self.failed)
         }
     }
 }
@@ -130,6 +131,7 @@ mod tests {
     fn batch_install_result_empty_update_up_to_date() {
         let r = BatchInstallResult {
             items: vec![],
+            failed: Vec::new(),
             kind: ArtifactKind::Agent,
             is_update: true,
         };
@@ -140,6 +142,7 @@ mod tests {
     fn batch_install_result_empty_install_already_installed() {
         let r = BatchInstallResult {
             items: vec![],
+            failed: Vec::new(),
             kind: ArtifactKind::Agent,
             is_update: false,
         };
@@ -159,11 +162,57 @@ mod tests {
                 platforms: vec![crate::platform::Platform::Claude],
                 discarded_paths: Vec::new(),
             }],
+            failed: Vec::new(),
             kind: ArtifactKind::Skill,
             is_update: false,
         };
         let out = r.to_string();
         assert!(out.contains("my-skill"));
         assert!(out.contains("src"));
+    }
+
+    fn refused(name: &str) -> InstallFailure {
+        InstallFailure {
+            name: name.to_string(),
+            platforms: vec![crate::platform::Platform::Claude],
+            reason: "it broke".to_string(),
+        }
+    }
+
+    #[test]
+    fn batch_install_result_with_only_a_failure_does_not_say_up_to_date() {
+        for is_update in [false, true] {
+            let r = BatchInstallResult {
+                items: Vec::new(),
+                failed: vec![refused("b")],
+                kind: ArtifactKind::Skill,
+                is_update,
+            };
+            assert_eq!(r.to_string(), "Failed: b for claude — it broke\n");
+        }
+    }
+
+    #[test]
+    fn batch_install_result_gives_the_installs_before_the_failures() {
+        let r = BatchInstallResult {
+            items: vec![InstallResult {
+                artifact_name: "c".to_string(),
+                kind: ArtifactKind::Skill,
+                source_name: "src".to_string(),
+                dest_dir: PathBuf::from("/skills"),
+                version: None,
+                platform: crate::platform::Platform::Claude,
+                platforms: vec![crate::platform::Platform::Claude],
+                discarded_paths: Vec::new(),
+            }],
+            failed: vec![refused("b")],
+            kind: ArtifactKind::Skill,
+            is_update: false,
+        };
+        assert_eq!(
+            r.to_string(),
+            "Installed c (skill) for claude from 'src' -> /skills\n\
+             Failed: b for claude — it broke\n"
+        );
     }
 }

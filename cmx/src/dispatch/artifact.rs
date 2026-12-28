@@ -2,6 +2,7 @@
 //! `cmx/src/dispatch/mod.rs`.
 
 use anyhow::Result;
+use std::fmt::Display;
 use std::process::ExitCode;
 
 use crate::cli::{self, ArtifactAction};
@@ -31,8 +32,7 @@ pub fn handle_install(
     if all.is_all() {
         let targets = crate::install::resolve_targets(selector, kind, scope, session.ctx)?;
         let result = crate::install::install_all(kind, scope, force, &targets, session.ctx)?;
-        session.print(&result)?;
-        Ok(ExitCode::SUCCESS)
+        print_with_failures(&result, &result.failed, session)
     } else if names.is_empty() {
         Err(usage_error(
             "Provide artifact name(s) or use --all",
@@ -61,14 +61,22 @@ pub fn handle_install(
             }
             Err(error) => return Err(error.into()),
         };
-        let any_failed = !result.failed.is_empty();
-        session.print(&result)?;
-        Ok(if any_failed {
-            ExitCode::FAILURE
-        } else {
-            ExitCode::SUCCESS
-        })
+        print_with_failures(&result, &result.failed, session)
     }
+}
+
+/// Print `result`, and give the exit code: a failure if any artifact is in `failed`.
+fn print_with_failures(
+    result: &impl Display,
+    failed: &[InstallFailure],
+    session: &mut Session<'_>,
+) -> Result<ExitCode> {
+    session.print(result)?;
+    Ok(if failed.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 /// Dispatch `cmx agent update` / `cmx skill update`: refresh stale sources,
@@ -85,8 +93,7 @@ pub fn handle_update(
     crate::source_update::ensure_fresh(session.ctx)?;
     if all.is_all() {
         let result = crate::install::update_all(kind, force, session.ctx)?;
-        session.print(&result)?;
-        Ok(ExitCode::SUCCESS)
+        print_with_failures(&result, &result.failed, session)
     } else if let Some(name) = name {
         let result = crate::install::update(&name, kind, force, session.ctx)?;
         session.print(&result)?;

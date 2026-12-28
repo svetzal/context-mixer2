@@ -1258,6 +1258,158 @@ fn update_all_picks_up_artifact_when_version_newly_appears_in_source() {
     assert_eq!(result.items[0].artifact_name, "my-agent");
 }
 
+// --- install_all / update_all: one artifact's failure is its own ---
+
+const BATCH_SKILLS: [&str; 3] = ["a", "b", "c"];
+
+fn install_all_skills(t: &TestContext, targets: &[Platform]) -> Result<BatchInstallResult> {
+    install_all(ArtifactKind::Skill, InstallScope::Global, Force::No, targets, &t.ctx())
+}
+
+fn installed_skill_file(t: &TestContext, platform: Platform, name: &str) -> PathBuf {
+    t.paths
+        .with_platform(platform)
+        .require_installed_artifact_path(ArtifactKind::Skill, name, InstallScope::Global)
+        .unwrap()
+        .join("SKILL.md")
+}
+
+/// Skills a, b and c are installed at 1.0.0 on `targets`, and the source has 2.0.0.
+fn three_outdated_skills(targets: &[Platform]) -> TestContext {
+    let t = TestContext::new();
+    setup_source(&t.fs, &t.paths, "src", "/src");
+    for name in BATCH_SKILLS {
+        bump_source_skill(&t, name, "1.0.0");
+    }
+    let installed = install_all_skills(&t, targets).unwrap();
+    assert_eq!(installed.failed, []);
+    for name in BATCH_SKILLS {
+        bump_source_skill(&t, name, "2.0.0");
+    }
+    t
+}
+
+/// As [`three_outdated_skills`], with Claude's copy of b edited.
+fn three_outdated_skills_with_b_edited(targets: &[Platform]) -> TestContext {
+    let t = three_outdated_skills(targets);
+    t.fs.add_file(installed_skill_file(&t, Platform::Claude, "b"), "edited by hand");
+    t
+}
+
+/// The name, platform and version of everything that was written.
+fn landed(result: &BatchInstallResult) -> Vec<(&str, Platform, Option<&str>)> {
+    result
+        .items
+        .iter()
+        .map(|item| (item.artifact_name.as_str(), item.platform, item.version.as_deref()))
+        .collect()
+}
+
+fn assert_only_b_was_refused_for_claude(t: &TestContext, result: &BatchInstallResult) {
+    let [failure] = result.failed.as_slice() else {
+        panic!("expected one failure: {:?}", result.failed);
+    };
+    assert_eq!(failure.name, "b");
+    assert_eq!(failure.platforms, [Platform::Claude]);
+    assert!(failure.reason.contains("local modifications"), "{}", failure.reason);
+    let edited = installed_skill_file(t, Platform::Claude, "b");
+    assert_eq!(t.fs.read_to_string(&edited).unwrap(), "edited by hand");
+}
+
+#[test]
+fn install_all_reports_a_refusal_and_installs_the_others() {
+    let t = three_outdated_skills_with_b_edited(&[Platform::Claude]);
+
+    let result = install_all_skills(&t, &[Platform::Claude]).unwrap();
+
+    assert_eq!(
+        landed(&result),
+        [
+            ("a", Platform::Claude, Some("2.0.0")),
+            ("c", Platform::Claude, Some("2.0.0"))
+        ]
+    );
+    assert_only_b_was_refused_for_claude(&t, &result);
+}
+
+#[test]
+fn update_all_reports_a_refusal_and_updates_the_others() {
+    let t = three_outdated_skills_with_b_edited(&[Platform::Claude]);
+
+    let result = update_all(ArtifactKind::Skill, Force::No, &t.ctx()).unwrap();
+
+    assert_eq!(
+        landed(&result),
+        [
+            ("a", Platform::Claude, Some("2.0.0")),
+            ("c", Platform::Claude, Some("2.0.0"))
+        ]
+    );
+    assert_only_b_was_refused_for_claude(&t, &result);
+}
+
+#[test]
+fn install_all_installs_on_one_platform_what_another_refused() {
+    let targets = [Platform::Claude, Platform::Codex];
+    let t = three_outdated_skills_with_b_edited(&targets);
+
+    let result = install_all_skills(&t, &targets).unwrap();
+
+    assert_eq!(
+        landed(&result),
+        [
+            ("a", Platform::Claude, Some("2.0.0")),
+            ("c", Platform::Claude, Some("2.0.0")),
+            ("a", Platform::Codex, Some("2.0.0")),
+            ("b", Platform::Codex, Some("2.0.0")),
+            ("c", Platform::Codex, Some("2.0.0")),
+        ]
+    );
+    assert_only_b_was_refused_for_claude(&t, &result);
+}
+
+#[test]
+fn install_all_reports_an_unreadable_source_file_and_installs_the_others() {
+    let t = three_outdated_skills(&[Platform::Claude]);
+    t.fs.add_file("/src/b/notes.md", "notes");
+    t.fs.set_fail_on_read("/src/b/notes.md");
+
+    let result = install_all_skills(&t, &[Platform::Claude]).unwrap();
+
+    assert_eq!(
+        landed(&result),
+        [
+            ("a", Platform::Claude, Some("2.0.0")),
+            ("c", Platform::Claude, Some("2.0.0"))
+        ]
+    );
+    let failed: Vec<_> = result.failed.iter().map(|failure| failure.name.as_str()).collect();
+    assert_eq!(failed, ["b"]);
+}
+
+#[test]
+fn install_all_writes_nothing_when_the_lock_of_a_later_platform_is_malformed() {
+    let t = three_outdated_skills(&[Platform::Claude]);
+    let codex_lock = t.paths.with_platform(Platform::Codex).lock_path(InstallScope::Global);
+    t.fs.add_file(codex_lock, "not json");
+    let before = t.fs.snapshot_files();
+
+    assert!(install_all_skills(&t, &[Platform::Claude, Platform::Codex]).is_err());
+
+    assert_eq!(t.fs.snapshot_files(), before);
+}
+
+#[test]
+fn update_all_writes_nothing_when_the_local_lock_is_malformed() {
+    let t = three_outdated_skills(&[Platform::Claude]);
+    t.fs.add_file(t.paths.lock_path(InstallScope::Local), "not json");
+    let before = t.fs.snapshot_files();
+
+    assert!(update_all(ArtifactKind::Skill, Force::No, &t.ctx()).is_err());
+
+    assert_eq!(t.fs.snapshot_files(), before);
+}
+
 // --- New platform installs ---
 
 #[test]

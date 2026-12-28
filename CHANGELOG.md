@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failed and the reason, and exit 1. `set activate` shows such a member as
   `partially installed`, and the set still becomes active. A script that got exit 0 for
   such a mixed outcome now gets 1.
+- `install --all` and `update --all` stopped at the first artifact that failed, for example
+  because it has local edits, and did not say what they had already written. They now go on
+  with the other artifacts and report each one that failed and the reason. For scripts: the
+  exit code is still 1, the refusal is now a `Failed:` line on stdout and not an `Error:` on
+  stderr, and the artifacts after the failed one are now written.
 - When an artifact fails on every platform for different reasons, `install` and
   `set activate` give all the reasons. They gave only the last one.
 - An agent or skill in a source that `cmx` could not read, or whose frontmatter is

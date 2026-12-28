@@ -199,6 +199,8 @@ cmx skill uninstall <name> [<name>...] [--local]   # remove everywhere cmx track
 `install <name>` exits non-zero if any name failed on any target platform, and names
 that platform on stdout: `Failed: <name> for claude — <reason>`. The copies it installed
 on the other platforms stay, so fix the platform that is named and run it again.
+`install --all` does the same: an artifact that fails does not stop the others, and
+the command exits non-zero with a `Failed:` line for each one.
 
 ### Keeping things current
 
@@ -212,6 +214,9 @@ cmx skill update <name> --force # overwrite even if locally modified (lists disc
 Without `--platform`, `update` targets only the default platform (Claude); `--all`
 means all artifacts, not all platforms. To converge sibling install copies across
 platforms, use `sync`, not `update`.
+
+`update --all` exits non-zero if any artifact failed, with a line on stdout for each:
+`Failed: <name> for claude — <reason>`. The others are still updated.
 
 `update` replaces a tracked copy with the source's (files the source dropped are
 removed). A copy whose files already match the source is not "locally
