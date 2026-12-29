@@ -1,6 +1,6 @@
 // Runs the fixtures shared with the Rust port against the whole public surface,
 // so it specifies the package, not one module. It sits at the root of `src/`
-// like its Rust twin, `cmx-core/src/conformance.rs`.
+// like its Rust twin, `cmx-core/src/conformance/mod.rs`.
 import { afterEach, describe, expect, test } from "bun:test";
 import path from "node:path";
 import {

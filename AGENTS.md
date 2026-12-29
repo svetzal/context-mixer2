@@ -193,7 +193,7 @@ plus the shared golden fixtures under `cmx-core/conformance/` (checksum,
 frontmatter, agent-transform, declared-version, version-guard, paths, sharing, target-resolve, install-e2e)
 define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
-fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance.rs` and the
+fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance/` and the
 drift guard, `generate-conformance-fixtures --check`), the TS port via `bun test`
 (`cmx-core-ts/src/conformance_spec.ts`, which reads
 `../../cmx-core/conformance`). A behavior change to one port is only "done" when
@@ -369,7 +369,7 @@ Re-exports from cmx-core:
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance.rs` (`cargo test`) and the drift guard, `generate-conformance-fixtures --check`; the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance/` (`cargo test`) and the drift guard, `generate-conformance-fixtures --check`; the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -432,7 +432,21 @@ Gateway (DI for testability):
 Test support and conformance:
 
 - `cmx-core/src/test_support.rs` — test helpers shared across integration tests
-- `cmx-core/src/conformance.rs` — conformance fixture generator (writes through the `Filesystem` it is given), `conformance_drift` (generates the fixtures in memory and says how the committed ones differ), and the in-memory tests that replay committed cases against the Rust port
+- `cmx-core/src/conformance/mod.rs` — `generate_conformance_fixtures`, which writes every category of conformance fixtures through the `Filesystem` it is given; declares the submodules and re-exports `conformance_drift`. The in-memory replay tests sit beside the category they cover
+- `cmx-core/src/conformance/drift.rs` — `conformance_drift`: generates the fixtures in memory and says how the committed ones differ
+- `cmx-core/src/conformance/output.rs` — writes fixture files, and puts paths and platform names in the form the fixtures use
+- `cmx-core/src/conformance/fixture_tool.rs` — the tool and bundled skill the fixtures install, and the installed states they start from
+- `cmx-core/src/conformance/action.rs` — `ActionSnapshot`: the planned action for one target, shared by version-guard and install-e2e
+- `cmx-core/src/conformance/readme.rs` — the README of the fixture tree
+- `cmx-core/src/conformance/checksum.rs` — checksum fixtures
+- `cmx-core/src/conformance/frontmatter.rs` — frontmatter fixtures
+- `cmx-core/src/conformance/agent_transform.rs` — agent-transform fixtures and their replay test
+- `cmx-core/src/conformance/declared_version.rs` — declared-version fixtures and their test
+- `cmx-core/src/conformance/version_guard.rs` — version-guard fixtures and their test
+- `cmx-core/src/conformance/paths.rs` — paths fixtures, and the `PathInput` that sharing uses too
+- `cmx-core/src/conformance/sharing.rs` — sharing fixtures
+- `cmx-core/src/conformance/target_resolve.rs` — target-resolve fixtures and their replay tests
+- `cmx-core/src/conformance/install_e2e.rs` — install-e2e fixtures: files, locks and report before and after a whole install
 - `cmx-core/src/bin/generate_conformance_fixtures.rs` — binary for regenerating conformance golden fixtures; with `--check` it writes nothing and fails when the committed ones have drifted
 
 TypeScript port additions mirror the Rust artifact API:
