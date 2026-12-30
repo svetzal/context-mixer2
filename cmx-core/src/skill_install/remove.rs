@@ -11,7 +11,8 @@ use super::{RemoveReport, Scope, SkillInstaller};
 impl SkillInstaller {
     /// Remove this skill from all relevant platforms.
     ///
-    /// Fails, and removes nothing, when `sources.json` cannot be read or parsed.
+    /// Fails, and removes nothing, when `sources.json` cannot be read or parsed, or
+    /// when a copy cannot be moved or a lock file read or written.
     ///
     /// ```
     /// use cmx_core::skill_install::{BundledSkill, Scope, SkillInstaller, ToolIdentity};
@@ -43,8 +44,9 @@ impl SkillInstaller {
     /// With a platform, the bundled source stays registered while any platform
     /// still has the skill recorded, at either scope.
     ///
-    /// Fails, and removes nothing, when `sources.json` cannot be read or parsed. That
-    /// is so with a platform too.
+    /// Fails, and removes nothing, when `sources.json` cannot be read or parsed, or
+    /// when a copy cannot be moved or a lock file read or written. That is so with a
+    /// platform too.
     ///
     /// ```
     /// use cmx_core::platform::Platform;

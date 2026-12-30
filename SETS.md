@@ -217,14 +217,18 @@ contract. Sets become a first-class citizen of cmx's reconciliation story.
 ## Edge cases and guards
 
 - **Missing source at activation.** If a member's pinned source is no longer
-  registered, `activate` reports the member as unresolvable and continues with
-  the rest (best-effort, matching `install_many`'s per-target isolation), then
-  exits non-zero.
+  registered, or no longer has the artifact, `activate` reports the member as
+  unresolvable and continues with the rest (best-effort, matching `install_many`'s
+  per-target isolation), then exits non-zero.
 - **Partial activation failure.** One member failing to install does not roll
   back the others; the set is left in whatever state was achieved and `set show`
   reports the gap. The same holds for one member that fails on some platforms
   only: the copies that landed stay, the set becomes active, and `activate` names
   each platform that failed with its reason, then exits non-zero.
+- **Partial deactivation failure.** One member that cannot be uninstalled keeps all
+  its copies and lock entries, and is reported as failed with its reason. The other
+  members are still uninstalled, the set stays active, and `deactivate` exits
+  non-zero. `delete --purge` keeps the definition. A second run finishes the work.
 - **Empty set.** `activate`/`deactivate` on an empty set are no-ops that succeed.
 - **Deleting an active set.** `delete` without `--purge` removes only the
   definition and leaves members installed (they become ordinary tracked

@@ -202,7 +202,7 @@ impl fmt::Display for SetDeactivateResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.apply {
             writeln!(f, "Plan to deactivate set '{}':", self.name)?;
-        } else if self.any_blocked {
+        } else if self.any_blocked || self.any_failed {
             writeln!(f, "Set '{}' partially deactivated:", self.name)?;
         } else {
             writeln!(f, "Set '{}' deactivated.", self.name)?;
@@ -227,6 +227,7 @@ impl fmt::Display for SetDeactivateResult {
                 MemberDeactivateOutcome::DriftBlocked => {
                     "blocked: local edits — pass --force to discard them".to_string()
                 }
+                MemberDeactivateOutcome::Failed(reason) => format!("failed ({reason})"),
             };
             writeln!(f, "  {} {}: {line}", m.kind, m.name)?;
             if !m.targets.is_empty() {
@@ -255,8 +256,17 @@ impl fmt::Display for SetDeleteResult {
         if let Some(deactivate) = &self.deactivate {
             write!(f, "{deactivate}")?;
         }
+        let any_failed = self.deactivate.as_ref().is_some_and(|purge| purge.any_failed);
         if self.deleted {
             writeln!(f, "Set '{}' deleted.", self.name)
+        } else if !self.apply && any_failed {
+            writeln!(f, "Set '{}' would not be deleted: the purge plan above failed.", self.name)
+        } else if any_failed {
+            writeln!(
+                f,
+                "Set '{}' was not deleted because the purge did not uninstall every member.",
+                self.name
+            )
         } else if !self.apply {
             writeln!(f, "Set '{}' would be deleted after the purge plan above.", self.name)
         } else {
@@ -571,6 +581,7 @@ mod tests {
                 },
             ],
             any_blocked: false,
+            any_failed: false,
             apply: true,
         };
         let out = r.to_string();
@@ -590,6 +601,7 @@ mod tests {
                 targets: Vec::new(),
             }],
             any_blocked: true,
+            any_failed: false,
             apply: true,
         };
         let out = r.to_string();
@@ -609,6 +621,7 @@ mod tests {
                 targets: Vec::new(),
             }],
             any_blocked: false,
+            any_failed: false,
             apply: false,
         };
         let out = r.to_string();
@@ -636,5 +649,41 @@ mod tests {
             new: "new".to_string(),
         };
         assert_eq!(r.to_string(), "Set 'old' renamed to 'new'.\n");
+    }
+
+    #[test]
+    fn a_failed_member_gives_its_reason_and_the_purge_does_not_blame_local_edits() {
+        let mut purge = SetDeleteResult {
+            name: "work".to_string(),
+            purge: true,
+            apply: true,
+            deleted: false,
+            deactivate: Some(SetDeactivateResult {
+                name: "work".to_string(),
+                members: vec![MemberDeactivateStatus {
+                    kind: ArtifactKind::Skill,
+                    name: "focus".to_string(),
+                    outcome: MemberDeactivateOutcome::Failed("the lock is broken".to_string()),
+                    targets: Vec::new(),
+                }],
+                any_blocked: false,
+                any_failed: true,
+                apply: true,
+            }),
+        };
+        assert_eq!(
+            purge.to_string(),
+            "Set 'work' partially deactivated:\n  \
+             skill focus: failed (the lock is broken)\n\
+             Set 'work' was not deleted because the purge did not uninstall every member.\n"
+        );
+
+        purge.apply = false;
+        assert!(
+            purge
+                .to_string()
+                .ends_with("would not be deleted: the purge plan above failed.\n"),
+            "{purge}"
+        );
     }
 }

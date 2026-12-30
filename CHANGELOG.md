@@ -20,6 +20,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the other artifacts and report each one that failed and the reason. For scripts: the
   exit code is still 1, the refusal is now a `Failed:` line on stdout and not an `Error:` on
   stderr, and the artifacts after the failed one are now written.
+- `uninstall` stopped at the first artifact that failed, for example because a lock file is
+  malformed, and did not say what it had already removed. It now goes on with the other
+  names and reports each one that failed and the reason. For scripts: the exit code is still
+  1, the failure is now a `Failed:` line on stdout and not an `Error:` on stderr, and the
+  names after the failed one are now removed.
+- An uninstall that failed could leave files without a lock entry, or remove the artifact for
+  some platforms only. It now puts back every copy and lock file of that artifact.
+- `set deactivate --apply` stopped at the first member that failed, and did not say what it
+  had already uninstalled. It now shows that member as `failed` with the reason, uninstalls
+  the others, and keeps the set active. `set delete --purge` keeps the definition then. For
+  scripts: the exit code is still 1, and the failure is now on stdout and not on stderr.
+- `set activate` failed with only an error when a registered source no longer had a member,
+  also after it had installed the others. It now shows the member as `unresolvable`, installs
+  the others and marks the set active. The exit code is still 1. When it cannot find out
+  where to install, for example because of a malformed lock file, it now installs nothing.
 - When an artifact fails on every platform for different reasons, `install` and
   `set activate` give all the reasons. They gave only the last one.
 - An agent or skill in a source that `cmx` could not read, or whose frontmatter is

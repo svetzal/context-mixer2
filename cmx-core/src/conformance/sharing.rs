@@ -101,6 +101,8 @@ struct MachineInput {
     home_dirs: Vec<String>,
     skill_dirs: Vec<String>,
     records: Vec<RecordInput>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unparseable_locks: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -117,6 +119,8 @@ struct Machine {
     home_dirs: &'static [&'static str],
     skill_dirs: &'static [&'static str],
     records: &'static [(Platform, ArtifactKind, InstallScope)],
+    /// The platforms whose global lock file is not JSON.
+    unparseable_locks: &'static [Platform],
 }
 
 impl Machine {
@@ -136,6 +140,7 @@ impl Machine {
                     scope: scope.label().to_string(),
                 })
                 .collect(),
+            unparseable_locks: platform_names(self.unparseable_locks),
         }
     }
 
@@ -167,6 +172,10 @@ impl Machine {
             };
             lockfile::save(&lock, scope, &test.fs, &test.paths.with_platform(platform))?;
         }
+        for &platform in self.unparseable_locks {
+            let lock_path = test.paths.with_platform(platform).lock_path(InstallScope::Global);
+            test.fs.add_file(lock_path, "not JSON");
+        }
         Ok(test)
     }
 }
@@ -182,6 +191,7 @@ fn seen_inputs() -> Vec<(&'static str, &'static str, Machine)> {
                 home_dirs: &[".codex", ".local/share/opencode", ".config/devin"],
                 skill_dirs: &[],
                 records: &[],
+                unparseable_locks: &[],
             },
         ),
         (
@@ -196,6 +206,7 @@ fn seen_inputs() -> Vec<(&'static str, &'static str, Machine)> {
                     (Platform::Pi, ArtifactKind::Skill, InstallScope::Global),
                     (Platform::Crush, ArtifactKind::Skill, InstallScope::Local),
                 ],
+                unparseable_locks: &[],
             },
         ),
         (
@@ -207,6 +218,7 @@ fn seen_inputs() -> Vec<(&'static str, &'static str, Machine)> {
                 home_dirs: &[],
                 skill_dirs: &[".agents/skills", ".config/agents/skills"],
                 records: &[],
+                unparseable_locks: &[],
             },
         ),
     ]
@@ -227,6 +239,7 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
                     (Platform::Codex, ArtifactKind::Skill, InstallScope::Global),
                     (Platform::Claude, ArtifactKind::Skill, InstallScope::Global),
                 ],
+                unparseable_locks: &[],
             },
         ),
         (
@@ -242,6 +255,7 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
                     (Platform::Opencode, ArtifactKind::Agent, InstallScope::Global),
                     (Platform::Codex, ArtifactKind::Skill, InstallScope::Global),
                 ],
+                unparseable_locks: &[],
             },
         ),
         (
@@ -257,6 +271,7 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
                     (Platform::Codex, ArtifactKind::Skill, InstallScope::Global),
                     (Platform::Claude, ArtifactKind::Skill, InstallScope::Global),
                 ],
+                unparseable_locks: &[],
             },
         ),
         (
@@ -269,6 +284,20 @@ fn remove_inputs() -> Vec<(&'static str, &'static str, Option<Platform>, Machine
                 home_dirs: &[],
                 skill_dirs: &[".claude/skills"],
                 records: &[(Platform::Claude, ArtifactKind::Skill, InstallScope::Global)],
+                unparseable_locks: &[],
+            },
+        ),
+        (
+            "an-unparseable-lock-file-stops-it",
+            "Whether Codex recorded the skill is unknown, so Claude keeps its copy and entry too.",
+            None,
+            Machine {
+                managed: &[],
+                sources_json: None,
+                home_dirs: &[],
+                skill_dirs: &[".agents/skills", ".claude/skills"],
+                records: &[(Platform::Claude, ArtifactKind::Skill, InstallScope::Global)],
+                unparseable_locks: &[Platform::Codex],
             },
         ),
     ]
@@ -286,6 +315,7 @@ fn shared_install_inputs() -> Vec<(&'static str, &'static str, Platform, Machine
                 home_dirs: &[".config/zed"],
                 skill_dirs: &[".agents/skills"],
                 records: &[(Platform::Pi, ArtifactKind::Skill, InstallScope::Global)],
+                unparseable_locks: &[],
             },
         ),
         (
@@ -298,6 +328,7 @@ fn shared_install_inputs() -> Vec<(&'static str, &'static str, Platform, Machine
                 home_dirs: &[],
                 skill_dirs: &[],
                 records: &[(Platform::Opencode, ArtifactKind::Agent, InstallScope::Global)],
+                unparseable_locks: &[],
             },
         ),
     ]

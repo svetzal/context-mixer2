@@ -630,7 +630,8 @@ export class SkillInstaller {
   /**
    * Remove this skill from all relevant platforms.
    *
-   * Rejects, and removes nothing, when `sources.json` cannot be read or parsed.
+   * Rejects, and removes nothing, when `sources.json` cannot be read or parsed,
+   * or when a copy cannot be moved or a lock file read or written.
    */
   public async remove(scope: Scope, context: InstallerContext): Promise<RemoveReport> {
     return this.removeForPlatform(scope, undefined, context);
@@ -643,7 +644,8 @@ export class SkillInstaller {
    * With a platform, the bundled source stays registered while any platform
    * still has the skill recorded, at either scope.
    *
-   * Rejects, and removes nothing, when `sources.json` cannot be read or parsed.
+   * Rejects, and removes nothing, when `sources.json` cannot be read or parsed,
+   * or when a copy cannot be moved or a lock file read or written.
    */
   public async removeForPlatform(
     scope: Scope,
@@ -660,35 +662,48 @@ export class SkillInstaller {
     // Before anything is cleared: a lock entry is one of the traces.
     const seen = await seenPlatforms(context);
     const removedFor = new Set<Platform>();
-    const dirsToDelete = new Set<string>();
+    const skillDirs = new Set<string>();
+    const removedDirs: string[] = [];
     const platformsCleared: Platform[] = [];
-    let wasTracked = false;
 
     for (const reader of platforms) {
       const platformPaths = context.paths.withPlatform(reader);
       const skillDir = path.join(platformPaths.requireInstallDir("skill", scope), this.tool.name);
       if (await context.fs.exists(skillDir)) {
-        dirsToDelete.add(skillDir);
+        if (!removedDirs.includes(skillDir)) removedDirs.push(skillDir);
         if (seen.includes(reader)) removedFor.add(reader);
       }
-      // Otherwise a copy that an interrupted install set aside would come back
-      // with the next install.
-      await discardLeftovers(skillDir, context.fs);
+      skillDirs.add(skillDir);
 
       const lockFile = await loadLockFile(scope, context.fs, platformPaths);
-      if (lockFile.packages[this.tool.name]?.type === "skill") {
-        await mutateLockFile(scope, context.fs, platformPaths, (mutableLock) => {
-          delete mutableLock.packages[this.tool.name];
-        });
+      if (entryOfKind(lockFile, this.tool.name, "skill") !== undefined) {
         platformsCleared.push(reader);
         removedFor.add(reader);
-        wasTracked = true;
       }
     }
 
-    const removedDirs = [...dirsToDelete];
-    for (const dir of removedDirs) {
-      await context.fs.removeDirAll(dir);
+    // Every lock file is readable. A failure from here on puts everything back.
+    const locks = await LockRollback.capture(scope, platformsCleared, context.fs, context.paths);
+    const copies = new Replacements(context.fs);
+    try {
+      for (const dir of removedDirs) {
+        await copies.remove(dir);
+      }
+      for (const reader of platformsCleared) {
+        await mutateLockFile(scope, context.fs, context.paths.withPlatform(reader), (lock) => {
+          delete lock.packages[this.tool.name];
+        });
+      }
+    } catch (error) {
+      await copies.rollback();
+      await locks.rollback();
+      throw error;
+    }
+    await copies.commit();
+    // Otherwise a copy that an interrupted install set aside would come back
+    // with the next install.
+    for (const skillDir of skillDirs) {
+      await discardLeftovers(skillDir, context.fs);
     }
 
     const sourceName = `bundled:${this.tool.name}`;
@@ -712,7 +727,7 @@ export class SkillInstaller {
       removed_for: PLATFORM_VALUES.filter((reader) => removedFor.has(reader)),
       source_unregistered: entry !== undefined,
       was_on_disk: removedDirs.length > 0,
-      was_tracked: wasTracked,
+      was_tracked: platformsCleared.length > 0,
     };
   }
 

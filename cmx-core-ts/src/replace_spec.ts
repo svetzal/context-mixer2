@@ -20,6 +20,7 @@ import { NodeFilesystem } from "./gateway.ts";
 import { tmpPath } from "./json-file.ts";
 import { ConfigPaths } from "./paths.ts";
 import { type Existing, Replacements } from "./replace.ts";
+import { BundledSkill, SkillInstaller, ToolIdentity } from "./skill-installer.ts";
 
 /** The real file system, with a write or a rename that fails on one path. */
 class FailingFilesystem extends NodeFilesystem {
@@ -144,6 +145,23 @@ describe("Replacements", () => {
     expect(await readdir(root)).toEqual(["foo"]);
   });
 
+  test("rollback puts a removed copy back and commit deletes it", async () => {
+    const live = path.join(root, "foo");
+    await installSkillOnDisk(live);
+    const before = await snapshot(root);
+
+    const undone = new Replacements(fs);
+    await undone.remove(live);
+    expect(await fs.exists(live)).toBe(false);
+    await undone.rollback();
+    expect(await snapshot(root)).toEqual(before);
+
+    const done = new Replacements(fs);
+    await done.remove(live);
+    await done.commit();
+    expect(await readdir(root)).toEqual([]);
+  });
+
   test("a crash between the two renames is repaired by the next replacement", async () => {
     await installSkillOnDisk(path.join(root, ".foo.cmx-old"));
     await installSkillOnDisk(path.join(root, ".foo.cmx-new"));
@@ -190,26 +208,32 @@ describe("Replacements", () => {
   });
 });
 
+/** What an installer needs on a machine where Claude and Codex are managed. */
+const contextForClaudeAndCodex = async () => {
+  const paths = new ConfigPaths({
+    configDir: path.join(root, "config"),
+    homeDir: root,
+    platform: "claude",
+    projectRoot: path.join(root, "project"),
+  });
+  await saveConfig(
+    {
+      version: 1,
+      llm: { gateway: "openai", model: "gpt-5.4" },
+      external: [],
+      platforms: ["claude", "codex"],
+    },
+    fs,
+    paths,
+  );
+  return { fs, clock: new FixedClock(), paths };
+};
+
 describe("a failed apply", () => {
   for (const kind of ["agent", "skill"] as const) {
     test(`leaves every platform's ${kind} and lock file as they were`, async () => {
-      const paths = new ConfigPaths({
-        configDir: path.join(root, "config"),
-        homeDir: root,
-        platform: "claude",
-        projectRoot: path.join(root, "project"),
-      });
-      const context = { fs, clock: new FixedClock(), paths };
-      await saveConfig(
-        {
-          version: 1,
-          llm: { gateway: "openai", model: "gpt-5.4" },
-          external: [],
-          platforms: ["claude", "codex"],
-        },
-        fs,
-        paths,
-      );
+      const context = await contextForClaudeAndCodex();
+      const { paths } = context;
       const bundle = (body: string) => {
         const markdown = `---\nname: helper\ndescription: Helps\n---\n${body}\n`;
         return kind === "agent"
@@ -234,4 +258,47 @@ describe("a failed apply", () => {
       }
     });
   }
+});
+
+describe("remove", () => {
+  const installer = new SkillInstaller(new ToolIdentity("helper", "1.0.0"));
+  const installForClaudeAndCodex = async () => {
+    const context = await contextForClaudeAndCodex();
+    const skill = BundledSkill.singleMd("---\nname: helper\n---\n# Helper\n");
+    await installer.apply(skill, await installer.plan(skill, "global", false, context), context);
+    return context;
+  };
+
+  test("that cannot write a lock file changes nothing", async () => {
+    const context = await installForClaudeAndCodex();
+    const before = await snapshot(root);
+
+    fs.failWriteTo = tmpPath(context.paths.withPlatform("codex").lockPath("global"));
+    await expect(installer.remove("global", context)).rejects.toThrow("injected write failure");
+
+    expect(await snapshot(root)).toEqual(before);
+  });
+
+  for (const skills of [".claude/skills", ".agents/skills"]) {
+    test(`that cannot move the copy in ${skills} changes nothing`, async () => {
+      const context = await installForClaudeAndCodex();
+      const before = await snapshot(root);
+
+      fs.failNextRenameTo = path.join(root, skills, ".helper.cmx-old");
+      await expect(installer.remove("global", context)).rejects.toThrow("injected rename failure");
+
+      expect(await snapshot(root)).toEqual(before);
+    });
+  }
+
+  test("deletes a copy that two paths lead to, and leaves no sibling", async () => {
+    const context = await installForClaudeAndCodex();
+    await rm(path.join(root, ".claude/skills"), { recursive: true });
+    await symlink(path.join(root, ".agents/skills"), path.join(root, ".claude/skills"));
+
+    const report = await installer.remove("global", context);
+
+    expect(report.platforms_cleared).toEqual(["claude", "codex"]);
+    expect(await readdir(path.join(root, ".agents/skills"))).toEqual([]);
+  });
 });

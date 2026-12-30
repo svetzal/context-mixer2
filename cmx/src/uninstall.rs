@@ -7,7 +7,6 @@ use crate::error::{CliError, Result};
 use crate::artifact_remove::remove_artifact_across_platforms;
 use crate::context::AppContext;
 use crate::gateway::Filesystem;
-use crate::partition::{Partitioned, partition_by};
 use crate::platform::Platform;
 use crate::types::{ArtifactKind, InstallScope};
 
@@ -43,6 +42,9 @@ pub struct BatchUninstallResult {
     pub removed: Vec<UninstallResult>,
     /// Names that were not installed anywhere (nothing to remove).
     pub not_found: Vec<(String, String)>,
+    /// Names that could not be removed, each with the reason. They are still
+    /// installed, and the other names were still attempted.
+    pub failed: Vec<(String, String)>,
 }
 
 // ---------------------------------------------------------------------------
@@ -141,8 +143,8 @@ pub fn uninstall(
 
 /// Uninstall several named artifacts in one pass. Best-effort: each name is
 /// removed everywhere it's tracked (or just from `only` when set); names not
-/// installed in range are collected into `not_found` rather than aborting the
-/// batch.
+/// installed in range are collected into `not_found`, and names that could not be
+/// removed into `failed`, rather than aborting the batch.
 pub fn uninstall_many(
     names: &[String],
     kind: ArtifactKind,
@@ -151,25 +153,28 @@ pub fn uninstall_many(
     ctx: &AppContext<'_>,
 ) -> Result<BatchUninstallResult> {
     let candidates = candidate_platforms(only, ctx)?;
-    let (removed, not_found) = partition_by(names, |name| {
-        Ok(match uninstall_one(name, kind, scope, &candidates, ctx)? {
-            Some(r) => Partitioned::Kept(r),
-            None => Partitioned::Excluded((
-                name.to_string(),
-                crate::suggestions::installed_artifact_hint(
+    let mut result = BatchUninstallResult {
+        kind,
+        removed: Vec::new(),
+        not_found: Vec::new(),
+        failed: Vec::new(),
+    };
+    for name in names {
+        match uninstall_one(name, kind, scope, &candidates, ctx) {
+            Ok(Some(removed)) => result.removed.push(removed),
+            Ok(None) => {
+                let hint = crate::suggestions::installed_artifact_hint(
                     name,
                     Some(kind),
                     crate::suggestions::SearchedScope::Only(scope),
                     ctx,
-                ),
-            )),
-        })
-    })?;
-    Ok(BatchUninstallResult {
-        kind,
-        removed,
-        not_found,
-    })
+                );
+                result.not_found.push((name.clone(), hint));
+            }
+            Err(error) => result.failed.push((name.clone(), error.to_string())),
+        }
+    }
+    Ok(result)
 }
 
 // ---------------------------------------------------------------------------
@@ -667,5 +672,31 @@ mod tests {
             err.ends_with("It is installed for claude at global scope. Re-run without '--local'."),
             "{err}"
         );
+    }
+
+    #[test]
+    fn uninstall_many_reports_the_name_that_failed_and_removes_the_others() {
+        let t = TestContext::new();
+        let skills = t.paths.install_dir(ArtifactKind::Skill, InstallScope::Global).unwrap();
+        for name in ["a", "b", "c"] {
+            t.fs.add_file(skills.join(name).join("SKILL.md"), "# Skill");
+        }
+        t.fs.set_fail_on_rename(skills.join(".b.cmx-old"));
+
+        let names = ["a", "b", "c", "ghost"].map(String::from);
+        let result =
+            uninstall_many(&names, ArtifactKind::Skill, InstallScope::Global, None, &t.ctx())
+                .unwrap();
+
+        let removed: Vec<&str> = result.removed.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(removed, ["a", "c"]);
+        assert_eq!(result.not_found[0].0, "ghost");
+        let [(name, reason)] = result.failed.as_slice() else {
+            panic!("unexpected: {:?}", result.failed);
+        };
+        assert_eq!(name, "b");
+        assert!(reason.contains(".b.cmx-old"), "{reason}");
+        let left: Vec<_> = t.fs.snapshot_files().into_keys().collect();
+        assert_eq!(left, [skills.join("b/SKILL.md")]);
     }
 }

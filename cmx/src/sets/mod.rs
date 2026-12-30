@@ -212,9 +212,9 @@ pub fn remove(
 /// Delete a set's definition. With [`Purge::Yes`], deactivate it first
 /// (honouring reference-counting and the drift guard — `force` forwards to
 /// that deactivation) so members not held by another active set are uninstalled
-/// before the definition disappears. A drift-blocked member aborts the purge
-/// entirely, leaving the definition (and set state) untouched so the user can
-/// retry with `--force` or resolve the edits manually.
+/// before the definition disappears. A member that is drift-blocked, or fails to
+/// uninstall, keeps the definition (and set state), so the user can resolve the
+/// cause, or pass `--force` for local edits, and run it again.
 pub fn delete(
     name: &str,
     purge: Purge,
@@ -225,7 +225,7 @@ pub fn delete(
 ) -> Result<SetDeleteResult> {
     if purge.is_yes() {
         let outcome = deactivate(name, force, mode, scope, ctx)?;
-        let deleted = if mode.is_apply() && !outcome.any_blocked {
+        let deleted = if mode.is_apply() && !outcome.any_blocked && !outcome.any_failed {
             config::mutate_sets(scope, ctx.fs, ctx.paths, |sets| -> Result<()> {
                 sets.sets.remove(name).ok_or_else(|| CliError::SetNotFound {
                     name: name.to_string(),

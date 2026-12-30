@@ -121,6 +121,7 @@ interface MachineInput {
   home_dirs: string[];
   skill_dirs: string[];
   records: Array<{ platform: Platform; kind: "agent" | "skill"; scope: InstallScope }>;
+  unparseable_locks?: Platform[];
 }
 const sharingManifest = await loadFixtureJson<{
   groups: Array<{
@@ -358,6 +359,11 @@ const buildMachine = async (input: MachineInput) => {
       paths.withPlatform(platform).lockPath(scope),
       fs,
     );
+  }
+  for (const platform of input.unparseable_locks ?? []) {
+    const lockPath = paths.withPlatform(platform).lockPath("global");
+    await fs.createDirAll(path.dirname(lockPath));
+    await fs.write(lockPath, "not JSON");
   }
   return { fs, paths, clock: new FixedClock() };
 };

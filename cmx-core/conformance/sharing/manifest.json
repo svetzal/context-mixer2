@@ -1096,6 +1096,32 @@
       "expected": {
         "error": "Failed to parse /home/testuser/.config/context-mixer/sources.json"
       }
+    },
+    {
+      "name": "an-unparseable-lock-file-stops-it",
+      "description": "Whether Codex recorded the skill is unknown, so Claude keeps its copy and entry too.",
+      "selector": null,
+      "input": {
+        "config_platforms": [],
+        "home_dirs": [],
+        "skill_dirs": [
+          ".agents/skills",
+          ".claude/skills"
+        ],
+        "records": [
+          {
+            "platform": "claude",
+            "kind": "skill",
+            "scope": "global"
+          }
+        ],
+        "unparseable_locks": [
+          "codex"
+        ]
+      },
+      "expected": {
+        "error": "Failed to parse /home/testuser/.config/context-mixer/cmx-lock-codex.json"
+      }
     }
   ]
 }

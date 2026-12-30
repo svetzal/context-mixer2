@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Conformance: the `sharing` case `an-unparseable-sources-file-stops-it`, where `expected`
   has an `error` in place of the report, and `input` has the new optional field
   `sources_json`.
+- Conformance: the `sharing` case `an-unparseable-lock-file-stops-it`. `input` has the new
+  optional field `unparseable_locks`, which a port that runs the fixtures must read.
 
 ### Changed
 
@@ -31,6 +33,15 @@ These two change what a tool that embeds `cmx-core` can get back.
   same way, and now rejects.
 - Rust: `SkillInstaller::status` fails when a tracked copy cannot be read (SPEC §4.1). It
   used to report the copy as not drifted. The TypeScript port already rejected.
+
+### Fixed
+
+- A removal that fails while it moves the copies or clears the lock entries leaves both as
+  they were (SPEC §8.3). It could clear the entries of some platforms and leave their files.
+  This is so for `remove` and `remove_for_platform` (TypeScript: `removeForPlatform`), and in
+  Rust for `artifact_remove::remove_artifact_across_platforms`.
+- A removal no longer fails when two platforms reach one skill directory through a symlink
+  (Rust).
 
 ## [0.9.0] - 2026-12-23
 

@@ -348,7 +348,6 @@ System survey / adoption:
 - `cmx/src/doctor/types.rs` — doctor result/report types
 - `cmx/src/doctor/tests.rs` — doctor integration tests
 - `cmx/src/adopt.rs` — `cmx adopt`: brings orphaned hand-authored artifacts under management
-- `cmx/src/partition.rs` — batch classification of artifact names during adoption/partitioning
 
 Config & persistence:
 
@@ -389,7 +388,7 @@ Paths and persistence:
 - `cmx-core/src/lockfile.rs` — lock file read/write, and `LockRollback` to undo lock writes when a later step fails
 - `cmx-core/src/config/mod.rs` — config dir paths, sources.json read/write
 - `cmx-core/src/config/installed.rs` — installed-artifact config records
-- `cmx-core/src/replace.rs` — puts a new agent file or skill directory in place: `Replacements` stages it as a hidden sibling, swaps it in, and restores the previous copy unless committed. Every writer of installed or home copies in both crates goes through it
+- `cmx-core/src/replace.rs` — puts a new agent file or skill directory in place: `Replacements` stages it as a hidden sibling, swaps it in, and restores the previous copy unless committed. A removal sets the copy aside in the same way. Every writer of installed or home copies in both crates goes through it
 - `cmx-core/src/json_file.rs` — generic JSON file load/save helpers
 - `cmx-core/src/fs_util.rs` — filesystem utility functions
 - `cmx-core/src/timestamp.rs` — `to_rfc3339`, the one on-disk timestamp format (`installed_at`, `last_updated`): UTC with a `+00:00` offset and 0/3/6/9 fractional digits, unchanged from the chrono-era output
@@ -414,7 +413,7 @@ Status and errors:
 
 - `cmx-core/src/error.rs` — typed domain errors (`CmxError`, `LlmError`, `GitOp`, `Result<T>`) returned by all public cmx-core APIs; stable `.code()` discriminants mirror in the TypeScript port
 - `cmx-core/src/artifact_status.rs` — artifact status determination: `source_outdated` (current/outdated/drifted logic) and `installed_is_newer` (semver guard for RefuseNewer behavior)
-- `cmx-core/src/artifact_remove.rs` — shared primitive `remove_artifact_across_platforms` that collects distinct physical paths to delete (deduping shared dirs) and clears the lock entry of every platform that reads one of them; used by both `cmx/src/uninstall.rs` and `cmx-core/src/skill_install/remove.rs`
+- `cmx-core/src/artifact_remove.rs` — shared primitive `remove_artifact_across_platforms` that collects distinct physical paths to delete (deduping shared dirs) and clears the lock entry of every platform that reads one of them, all or nothing: a failure puts the copies and lock files back; used by both `cmx/src/uninstall.rs` and `cmx-core/src/skill_install/remove.rs`
 - `cmx-core/src/error_summary.rs` — structured error summary types
 
 Gateway (DI for testability):

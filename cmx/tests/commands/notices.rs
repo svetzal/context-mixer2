@@ -1,6 +1,7 @@
 //! What commands tell a person, and on which of the two outputs they say it.
 
 use crate::world::{World, populated, tracked_lock_entry, versioned_agent, versioned_skill};
+use cmx::gateway::Filesystem;
 use cmx::platform::Platform;
 use cmx::types::{ArtifactKind, SetDef, SetMember, SetState, SetsFile, SourcesFile};
 use std::path::PathBuf;
@@ -557,4 +558,117 @@ fn install_all_and_update_all_name_the_one_that_refused_and_do_the_others() {
         assert_eq!(outcome.stderr, "");
         assert_eq!(world.fs.get_file_content(&edited).unwrap(), b"edited by hand");
     }
+}
+
+/// A world where the agent and the skill of the source are in the set `work`.
+fn with_agent_and_skill_in_a_set() -> World {
+    let world = World::new();
+    world
+        .fs
+        .add_file(world.source_root.join("agents/rust-agent.md"), versioned_agent("1.0.0"));
+    world.fs.add_file(
+        world.source_root.join("focus-skill/SKILL.md"),
+        versioned_skill("A test skill", "1.0.0"),
+    );
+    world.register_source("guidelines", &world.source_root);
+    let member = |kind, name: &str| SetMember {
+        kind,
+        name: name.to_string(),
+        source: Some("guidelines".to_string()),
+    };
+    let work = SetDef {
+        description: None,
+        state: SetState::Inactive,
+        members: vec![
+            member(ArtifactKind::Agent, "rust-agent"),
+            member(ArtifactKind::Skill, "focus-skill"),
+        ],
+    };
+    let sets = [("work".to_string(), work)].into();
+    world.write_json(&world.config_dir.join("sets.json"), &SetsFile { version: 1, sets });
+    world
+}
+
+fn state_of_work(world: &World) -> SetState {
+    let sets: SetsFile = world.read_json(&world.config_dir.join("sets.json"));
+    sets.sets["work"].state
+}
+
+#[test]
+fn uninstall_names_the_one_that_failed_and_removes_the_others() {
+    let world = World::new();
+    for name in ["a", "b", "c"] {
+        world.fs.add_file(
+            world.source_root.join(name).join("SKILL.md"),
+            versioned_skill("A test skill", "1.0.0"),
+        );
+    }
+    world.register_source("guidelines", &world.source_root);
+    world.run(&["skill", "install", "--all"]).assert_success();
+    let skills = world.home.join(".claude/skills");
+    world.fs.set_fail_on_rename(skills.join(".b.cmx-old"));
+
+    let outcome = world.run(&["skill", "uninstall", "a", "b", "c"]);
+
+    assert!(!outcome.success, "{}", outcome.stdout);
+    assert_eq!(outcome.stderr, "");
+    assert!(outcome.stdout.contains("Uninstalled a (skill)"), "{}", outcome.stdout);
+    assert!(outcome.stdout.contains("Uninstalled c (skill)"), "{}", outcome.stdout);
+    assert!(outcome.stdout.contains("\nFailed: b — "), "{}", outcome.stdout);
+    assert!(world.exists(&skills.join("b/SKILL.md")));
+    assert!(!world.exists(&skills.join("a")) && !world.exists(&skills.join("c")));
+}
+
+#[test]
+fn set_activate_names_the_member_that_its_source_no_longer_has() {
+    let world = with_agent_and_skill_in_a_set();
+    world.fs.remove_dir_all(&world.source_root.join("focus-skill")).unwrap();
+
+    let outcome = world.run(&["set", "activate", "work", "--apply"]);
+
+    assert!(!outcome.success, "{}", outcome.stdout);
+    assert_eq!(outcome.stderr, "");
+    assert!(
+        outcome.stdout.starts_with("Set 'work' partially activated:"),
+        "{}",
+        outcome.stdout
+    );
+    assert!(
+        outcome.stdout.contains("skill focus-skill: unresolvable ("),
+        "{}",
+        outcome.stdout
+    );
+    assert!(outcome.stdout.contains("agent rust-agent: installed\n"), "{}", outcome.stdout);
+    assert_eq!(state_of_work(&world), SetState::Active);
+}
+
+#[test]
+fn set_deactivate_and_purge_name_the_member_that_failed() {
+    let world = with_agent_and_skill_in_a_set();
+    world.run(&["set", "activate", "work", "--apply"]).assert_success();
+    let pi_lock = world.config_dir.join("cmx-lock-pi.json");
+    world.fs.add_file(&pi_lock, "not JSON");
+
+    let outcome = world.run(&["set", "deactivate", "work", "--apply"]);
+
+    assert!(!outcome.success, "{}", outcome.stdout);
+    assert_eq!(outcome.stderr, "");
+    let stdout = &outcome.stdout;
+    assert!(stdout.starts_with("Set 'work' partially deactivated:"), "{stdout}");
+    assert!(stdout.contains("agent rust-agent: uninstalled\n"), "{stdout}");
+    assert!(stdout.contains("skill focus-skill: failed ("), "{stdout}");
+    assert!(stdout.contains(&pi_lock.display().to_string()), "{stdout}");
+    assert_eq!(state_of_work(&world), SetState::Active);
+
+    let purge = world.run(&["set", "delete", "work", "--purge", "--apply"]);
+
+    assert!(!purge.success, "{}", purge.stdout);
+    assert!(
+        purge.stdout.ends_with(
+            "Set 'work' was not deleted because the purge did not uninstall every member.\n"
+        ),
+        "{}",
+        purge.stdout
+    );
+    assert_eq!(state_of_work(&world), SetState::Active);
 }

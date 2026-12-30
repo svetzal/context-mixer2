@@ -68,6 +68,14 @@ cmx set activate rust-work --apply
 `activate` is idempotent — safe to re-run any time, including as a repair
 after `cmx doctor` flags a set with a missing member.
 
+### When a member fails
+
+One member that fails does not stop the others. `activate` shows a member that its
+source no longer has as `unresolvable`, and installs the rest. `deactivate` shows a
+member that it cannot uninstall as `failed`, with the reason, and leaves that member
+as it was. The set then stays active. Both exit non-zero. Correct the cause and run
+the same command again to finish.
+
 ### Sharing a member across sets
 
 If two sets both claim the same artifact, deactivating one leaves it installed

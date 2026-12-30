@@ -124,6 +124,22 @@ export class Replacements {
   }
 
   /**
+   * Take away the copy at `live`. It waits in its backup path until `commit`
+   * deletes it, and `rollback` puts it back. A second path to a location that
+   * is already gone is not an error.
+   */
+  public async remove(live: string): Promise<void> {
+    const fs = this.fs;
+    if (!(await fs.exists(live))) {
+      return;
+    }
+    const physical = await physicalPath(live, fs);
+    await settleLeftovers(live, fs);
+    await fs.rename(live, backupPath(live));
+    this.swapped.push({ live, physical, hadPrevious: true });
+  }
+
+  /**
    * Keep the new copies and delete the previous ones. A previous copy that
    * cannot be deleted is not an error: it stays hidden until the next
    * replacement of the same path deletes it.

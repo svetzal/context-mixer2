@@ -1,19 +1,19 @@
 //! Shared primitive for removing an artifact's physical copies and lock entries
 //! across multiple platforms.
 //!
-//! Both `cmx/src/uninstall.rs` and `cmx-core/src/skill_install/remove.rs` share
-//! the same two-phase pattern: (1) collect distinct physical paths and clear
-//! per-platform lock entries, then (2) delete each distinct path once.  This
-//! module extracts that shared core so the pattern does not drift between callers.
+//! Both `cmx/src/uninstall.rs` and `cmx-core/src/skill_install/remove.rs` use it.
+//! It reads every lock file before it writes anything, sets the copies aside, clears
+//! the lock entries, and only then deletes the copies. A failure before that puts
+//! the copies and the lock files back.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use crate::context::AppContext;
 use crate::error::Result;
-use crate::lockfile;
+use crate::lockfile::{self, LockRollback};
 use crate::platform::Platform;
-use crate::replace;
+use crate::replace::{self, Replacements};
 use crate::sharing;
 use crate::types::{ArtifactKind, InstallScope};
 
@@ -53,6 +53,11 @@ pub struct RemoveArtifactResult {
 /// whether or not the copy is on disk, so stale ones are reconciled too. An entry
 /// of the other kind under the same name is left alone.
 ///
+/// **All or nothing:** when a lock file cannot be read or written, or a copy cannot
+/// be moved, this fails and leaves every copy and lock entry as it was. A copy that
+/// is set aside and then cannot be deleted is an error too, but the artifact is
+/// removed: only a hidden sibling is left, which a second removal deletes.
+///
 /// ```
 /// use cmx_core::artifact_remove::remove_artifact_across_platforms;
 /// use cmx_core::platform::Platform;
@@ -90,9 +95,8 @@ pub fn remove_artifact_across_platforms(
 ) -> Result<RemoveArtifactResult> {
     let mut paths_to_delete: BTreeSet<PathBuf> = BTreeSet::new();
     let mut install_paths: BTreeSet<PathBuf> = BTreeSet::new();
-    let mut platforms_cleared: Vec<Platform> = Vec::new();
+    let mut tracked_by: Vec<Platform> = Vec::new();
     let mut removed_for: Vec<Platform> = Vec::new();
-    let mut was_tracked = false;
     // Before anything is cleared: a lock entry is one of the traces.
     let seen = sharing::seen_platforms(ctx);
 
@@ -101,38 +105,39 @@ pub fn remove_artifact_across_platforms(
             continue;
         }
         let pv = ctx.paths.with_platform(platform);
+        let mut on_disk = false;
 
         if let Some(path) = pv.installed_artifact_path(kind, name, scope) {
             if ctx.fs.exists(&path) {
-                if seen.contains(&platform) {
-                    removed_for.push(platform);
-                }
+                on_disk = true;
                 paths_to_delete.insert(path.clone());
             }
             install_paths.insert(path);
         }
 
-        let lock = lockfile::load(scope, ctx.fs, &pv)?;
-        if lock.entry(name, kind).is_some() {
-            lockfile::mutate(scope, ctx.fs, &pv, |l| {
-                l.packages.remove(name);
-            })?;
-            platforms_cleared.push(platform);
-            if !removed_for.contains(&platform) {
-                removed_for.push(platform);
-            }
-            was_tracked = true;
+        let tracked = lockfile::load(scope, ctx.fs, &pv)?.entry(name, kind).is_some();
+        if tracked {
+            tracked_by.push(platform);
+        }
+        if tracked || (on_disk && seen.contains(&platform)) {
+            removed_for.push(platform);
         }
     }
 
-    let was_on_disk = !paths_to_delete.is_empty();
-    let removed_paths: Vec<PathBuf> = paths_to_delete.into_iter().collect();
-    for path in &removed_paths {
-        match kind {
-            ArtifactKind::Agent => ctx.fs.remove_file(path)?,
-            ArtifactKind::Skill => ctx.fs.remove_dir_all(path)?,
-        }
+    // From here on, leaving early drops these two, which puts everything back.
+    let locks = LockRollback::capture(scope, tracked_by.iter().copied(), ctx.fs, ctx.paths);
+    let mut copies = Replacements::new(ctx.fs);
+    for path in &paths_to_delete {
+        copies.remove(path)?;
     }
+    for &platform in &tracked_by {
+        lockfile::mutate(scope, ctx.fs, &ctx.paths.with_platform(platform), |lock| {
+            lock.packages.remove(name);
+        })?;
+    }
+    locks.keep();
+    copies.commit();
+
     // A copy that an interrupted install set aside would otherwise come back
     // with the next install.
     for path in &install_paths {
@@ -142,11 +147,11 @@ pub fn remove_artifact_across_platforms(
     removed_for.sort_by_key(|platform| Platform::ALL.iter().position(|p| p == platform));
 
     Ok(RemoveArtifactResult {
-        removed_paths,
-        platforms_cleared,
+        was_on_disk: !paths_to_delete.is_empty(),
+        was_tracked: !tracked_by.is_empty(),
+        removed_paths: paths_to_delete.into_iter().collect(),
+        platforms_cleared: tracked_by,
         removed_for,
-        was_on_disk,
-        was_tracked,
     })
 }
 
@@ -158,8 +163,8 @@ pub fn remove_artifact_across_platforms(
 mod tests {
     use super::*;
     use crate::config;
-    use crate::lockfile;
-    use crate::platform::Platform;
+    use crate::gateway::Filesystem;
+    use crate::json_file::tmp_path;
     use crate::test_support::{TestContext, make_lock_entry_with_checksum, save_lock_with_entry};
     use crate::types::{ArtifactKind, CmxConfig, InstallScope, LockFile};
     use std::collections::BTreeMap;
@@ -365,5 +370,82 @@ mod tests {
         .unwrap();
 
         assert_eq!(t.fs.snapshot_files(), BTreeMap::new());
+    }
+
+    /// Claude and Codex each have a copy of their own, and a lock entry for it.
+    fn installed_for_claude_and_codex() -> TestContext {
+        let t = TestContext::new();
+        for platform in [Platform::Claude, Platform::Codex] {
+            add_skill(&t, platform, "my-skill");
+            seed_lock(&t, platform, "my-skill");
+        }
+        t
+    }
+
+    fn remove_for_claude_and_codex(t: &TestContext) -> Result<RemoveArtifactResult> {
+        remove_artifact_across_platforms(
+            "my-skill",
+            ArtifactKind::Skill,
+            InstallScope::Global,
+            &[Platform::Claude, Platform::Codex],
+            &t.ctx(),
+        )
+    }
+
+    /// What goes wrong, and how to make it go wrong.
+    type Fault = (&'static str, fn(&TestContext));
+
+    fn codex_lock(t: &TestContext) -> PathBuf {
+        t.paths.with_platform(Platform::Codex).lock_path(InstallScope::Global)
+    }
+
+    fn skills_dir(t: &TestContext, platform: Platform) -> PathBuf {
+        t.paths
+            .with_platform(platform)
+            .install_dir(ArtifactKind::Skill, InstallScope::Global)
+            .unwrap()
+    }
+
+    #[test]
+    fn a_failure_at_any_step_leaves_every_copy_and_lock_entry() {
+        let faults: [Fault; 4] = [
+            ("codex's lock file cannot be parsed", |t| {
+                t.fs.add_file(codex_lock(t), "not JSON");
+            }),
+            ("codex's lock file cannot be written", |t| {
+                t.fs.set_fail_on_write(tmp_path(&codex_lock(t)));
+            }),
+            ("claude's copy cannot be moved", |t| {
+                t.fs.set_fail_on_rename(skills_dir(t, Platform::Claude).join(".my-skill.cmx-old"));
+            }),
+            ("codex's copy cannot be moved", |t| {
+                t.fs.set_fail_on_rename(skills_dir(t, Platform::Codex).join(".my-skill.cmx-old"));
+            }),
+        ];
+        for (fault, inject) in faults {
+            let t = installed_for_claude_and_codex();
+            inject(&t);
+            let before = t.fs.snapshot_files();
+
+            assert!(remove_for_claude_and_codex(&t).is_err(), "{fault}");
+
+            assert_eq!(t.fs.snapshot_files(), before, "{fault}");
+        }
+    }
+
+    #[test]
+    fn two_paths_to_one_directory_are_removed_once() {
+        let t = TestContext::new();
+        let skills = |platform| skills_dir(&t, platform);
+        add_skill(&t, Platform::Codex, "my-skill");
+        t.fs.add_dir_alias(skills(Platform::Claude), skills(Platform::Codex));
+        seed_lock(&t, Platform::Claude, "my-skill");
+        seed_lock(&t, Platform::Codex, "my-skill");
+
+        let r = remove_for_claude_and_codex(&t).unwrap();
+
+        assert_eq!(r.platforms_cleared, [Platform::Claude, Platform::Codex]);
+        assert!(!t.fs.exists(&skills(Platform::Codex).join("my-skill")));
+        assert!(t.fs.read_dir(&skills(Platform::Codex)).unwrap().is_empty());
     }
 }

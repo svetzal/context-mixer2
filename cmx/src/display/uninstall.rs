@@ -37,7 +37,10 @@ impl fmt::Display for BatchUninstallResult {
         for (name, hint) in &self.not_found {
             writeln!(f, "Not found (nothing to uninstall): {name}. {hint}")?;
         }
-        if self.removed.is_empty() && self.not_found.is_empty() {
+        for (name, reason) in &self.failed {
+            writeln!(f, "Failed: {name} — {reason}")?;
+        }
+        if self.removed.is_empty() && self.not_found.is_empty() && self.failed.is_empty() {
             writeln!(f, "No {}s given to uninstall.", self.kind)?;
         }
         Ok(())
@@ -102,6 +105,7 @@ mod tests {
             kind: ArtifactKind::Skill,
             removed: vec![],
             not_found: vec![("focus-skll".to_string(), "Did you mean 'focus-skill'?".to_string())],
+            failed: vec![],
         }
         .to_string();
         assert!(out.contains("focus-skll"), "{out}");

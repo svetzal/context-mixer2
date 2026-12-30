@@ -21,12 +21,15 @@ use super::{
 
 /// Install every member of `name` from its pinned source, into the normally
 /// resolved install targets (a set does not pin platforms). Best-effort: a
-/// member whose pinned source is no longer registered is reported
-/// unresolvable and the rest still proceed; a member that fails to install on
+/// member whose pinned source is no longer registered, or cannot provide it, is
+/// reported unresolvable and the rest still proceed; a member that fails to install on
 /// some target platforms is reported partially installed, and one that fails on
 /// all of them is reported failed. Idempotent — already-installed members are
 /// harmless no-ops (`install`'s own `decide_install`), so re-running `activate`
 /// doubles as "repair this set back to fully installed."
+///
+/// Agents and skills are both planned before either is installed, so an error
+/// that stops the whole operation comes before anything is written.
 ///
 /// The set's state is persisted as `Active` once at least one resolvable
 /// member installed on at least one platform (or immediately, for an empty
@@ -48,8 +51,14 @@ pub fn activate(
     let members_is_empty = def.members.is_empty();
     let (resolvable, mut statuses) = partition_members(&def.members, &sources);
 
+    let mut plans = Vec::new();
     for kind in [ArtifactKind::Agent, ArtifactKind::Skill] {
-        statuses.extend(activate_kind(kind, &resolvable, scope, mode, ctx)?);
+        let (plan, unresolvable) = plan_kind(kind, &resolvable, scope, ctx)?;
+        plans.push(plan);
+        statuses.extend(unresolvable);
+    }
+    for plan in plans {
+        statuses.extend(activate_kind(plan, scope, mode, ctx)?);
     }
 
     let any_failed = statuses.iter().any(|s| {
@@ -71,6 +80,31 @@ pub fn activate(
     })
 }
 
+/// The members of one kind to install, and where.
+struct KindPlan {
+    kind: ArtifactKind,
+    install_targets: Vec<Platform>,
+    members: Vec<PlannedMember>,
+}
+
+struct PlannedMember {
+    name: String,
+    /// `<source>:<name>`, which is how `install` is asked for it.
+    pin: String,
+    targets: Vec<MemberActivateTarget>,
+    /// Whether any target platform had the member before this run.
+    already_installed: bool,
+}
+
+fn unresolvable(member: &SetMember, reason: String) -> MemberActivateStatus {
+    MemberActivateStatus {
+        kind: member.kind,
+        name: member.name.clone(),
+        outcome: MemberActivateOutcome::Unresolvable(reason),
+        targets: Vec::new(),
+    }
+}
+
 /// Partition `members` into resolvable (source registered) and unresolvable
 /// (missing source pin or unregistered source), returning the statuses for the
 /// unresolvable ones alongside the resolvable member list.
@@ -83,60 +117,68 @@ fn partition_members(
     for m in members {
         match &m.source {
             Some(src) if sources.sources.contains_key(src) => resolvable.push(m.clone()),
-            Some(src) => statuses.push(MemberActivateStatus {
-                kind: m.kind,
-                name: m.name.clone(),
-                outcome: MemberActivateOutcome::Unresolvable(format!(
-                    "source '{src}' is not registered"
-                )),
-                targets: Vec::new(),
-            }),
-            None => statuses.push(MemberActivateStatus {
-                kind: m.kind,
-                name: m.name.clone(),
-                outcome: MemberActivateOutcome::Unresolvable("no source pin recorded".to_string()),
-                targets: Vec::new(),
-            }),
+            Some(src) => {
+                statuses.push(unresolvable(m, format!("source '{src}' is not registered")));
+            }
+            None => statuses.push(unresolvable(m, "no source pin recorded".to_string())),
         }
     }
     (resolvable, statuses)
 }
 
-/// Install all `resolvable` members of the given `kind`, returning their
-/// per-member statuses. Returns an empty vec when no members of this kind
-/// exist in `resolvable`.
-fn activate_kind(
+/// Plan the `resolvable` members of the given `kind`, writing nothing. Returns
+/// the plan, and a status for each member that its source cannot provide.
+fn plan_kind(
     kind: ArtifactKind,
     resolvable: &[SetMember],
+    scope: InstallScope,
+    ctx: &AppContext<'_>,
+) -> Result<(KindPlan, Vec<MemberActivateStatus>)> {
+    let mut plan = KindPlan {
+        kind,
+        install_targets: Vec::new(),
+        members: Vec::new(),
+    };
+    let mut statuses = Vec::new();
+    let members: Vec<&SetMember> = resolvable.iter().filter(|m| m.kind == kind).collect();
+    if members.is_empty() {
+        return Ok((plan, statuses));
+    }
+
+    plan.install_targets = install::resolve_targets(None, kind, scope, ctx)?;
+    for m in members {
+        match build_activation_targets(m, scope, &plan.install_targets, ctx) {
+            Ok(targets) => plan.members.push(PlannedMember {
+                name: m.name.clone(),
+                pin: format!("{}:{}", m.source.as_deref().unwrap_or_default(), m.name),
+                targets,
+                already_installed: plan.install_targets.iter().any(|&platform| {
+                    let paths = ctx.paths.with_platform(platform);
+                    paths.is_installed(kind, &m.name, scope, ctx.fs)
+                }),
+            }),
+            Err(error) => statuses.push(unresolvable(m, error.to_string())),
+        }
+    }
+    Ok((plan, statuses))
+}
+
+/// Install the planned members when `mode` is [`RunMode::Apply`], returning
+/// their per-member statuses.
+fn activate_kind(
+    plan: KindPlan,
     scope: InstallScope,
     mode: RunMode,
     ctx: &AppContext<'_>,
 ) -> Result<Vec<MemberActivateStatus>> {
-    let members: Vec<&SetMember> = resolvable.iter().filter(|m| m.kind == kind).collect();
-    if members.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let install_targets = install::resolve_targets(None, kind, scope, ctx)?;
-    let pre_installed: HashSet<&str> = members
-        .iter()
-        .filter(|m| {
-            install_targets
-                .iter()
-                .any(|&t| ctx.paths.with_platform(t).is_installed(kind, &m.name, scope, ctx.fs))
-        })
-        .map(|m| m.name.as_str())
-        .collect();
-
+    let kind = plan.kind;
     // Failures by pin: one member can fail for a different reason on each platform.
     let mut failed: HashMap<String, Vec<InstallFailure>> = HashMap::new();
     let mut landed: HashSet<String> = HashSet::new();
-    if mode.is_apply() {
-        let pinned: Vec<String> = members
-            .iter()
-            .map(|m| format!("{}:{}", m.source.as_deref().unwrap_or_default(), m.name))
-            .collect();
-        let result = install::install_many(&pinned, kind, scope, Force::No, &install_targets, ctx)?;
+    if mode.is_apply() && !plan.members.is_empty() {
+        let pinned: Vec<String> = plan.members.iter().map(|m| m.pin.clone()).collect();
+        let result =
+            install::install_many(&pinned, kind, scope, Force::No, &plan.install_targets, ctx)?;
         for failure in result.failed {
             failed.entry(failure.name.clone()).or_default().push(failure);
         }
@@ -144,25 +186,23 @@ fn activate_kind(
     }
 
     let mut statuses = Vec::new();
-    for m in members {
-        let member_targets = build_activation_targets(m, scope, &install_targets, ctx)?;
-        let pin = format!("{}:{}", m.source.as_deref().unwrap_or_default(), m.name);
-        let outcome = if let Some(failures) = failed.remove(&pin) {
+    for m in plan.members {
+        let outcome = if let Some(failures) = failed.remove(&m.pin) {
             if landed.contains(&m.name) {
                 MemberActivateOutcome::PartiallyInstalled(failures)
             } else {
                 MemberActivateOutcome::Failed(failures)
             }
-        } else if pre_installed.contains(m.name.as_str()) {
+        } else if m.already_installed {
             MemberActivateOutcome::AlreadyInstalled
         } else {
             MemberActivateOutcome::Installed
         };
         statuses.push(MemberActivateStatus {
             kind,
-            name: m.name.clone(),
+            name: m.name,
             outcome,
-            targets: member_targets,
+            targets: m.targets,
         });
     }
     Ok(statuses)
@@ -207,9 +247,10 @@ fn persist_active_state(
 /// A member still claimed by another `Active` set is retained (only the
 /// claim is dropped, per `SETS.md`'s reference-counting rule). A member with
 /// local edits (the same drift detection `install` uses) blocks that
-/// member's uninstall unless `force` is passed. The set's state is persisted
-/// as `Inactive` only when no member was drift-blocked — a partially
-/// deactivated set stays `Active` so `set show`/`doctor` can surface the gap
+/// member's uninstall unless `force` is passed. Best-effort: a member that
+/// cannot be uninstalled is reported failed and the rest still proceed. The
+/// set's state is persisted as `Inactive` only when no member was drift-blocked
+/// or failed — a partially deactivated set stays `Active` so `set show`/`doctor` can surface the gap
 /// (see `SETS.md`, "Drift is surfaced, not auto-corrected"). Without
 /// `--apply`, no uninstall calls or state writes occur.
 pub fn deactivate(
@@ -228,53 +269,23 @@ pub fn deactivate(
         })?
         .clone();
 
-    let mut statuses = Vec::new();
-    let mut any_blocked = false;
+    let candidates = config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
 
-    for m in &def.members {
-        let targets = member_deactivate_targets(m, scope, ctx)?;
-        let installed = !targets.is_empty();
-        let drifted = targets.iter().any(|target| !target.discarded_paths.is_empty());
-        if !installed {
-            statuses.push(MemberDeactivateStatus {
-                kind: m.kind,
-                name: m.name.clone(),
-                outcome: MemberDeactivateOutcome::NotInstalled,
-                targets,
-            });
-            continue;
-        }
-        if let Some(holder) = held_by_other_active_set(m.kind, &m.name, name, &sets) {
-            statuses.push(MemberDeactivateStatus {
-                kind: m.kind,
-                name: m.name.clone(),
-                outcome: MemberDeactivateOutcome::Retained(holder),
-                targets,
-            });
-            continue;
-        }
-        if drifted && !force.is_yes() {
-            any_blocked = true;
-            statuses.push(MemberDeactivateStatus {
-                kind: m.kind,
-                name: m.name.clone(),
-                outcome: MemberDeactivateOutcome::DriftBlocked,
-                targets,
-            });
-            continue;
-        }
-        if mode.is_apply() {
-            uninstall::uninstall(&m.name, m.kind, scope, None, ctx)?;
-        }
-        statuses.push(MemberDeactivateStatus {
-            kind: m.kind,
-            name: m.name.clone(),
-            outcome: MemberDeactivateOutcome::Uninstalled,
-            targets,
-        });
-    }
+    let members: Vec<MemberDeactivateStatus> = def
+        .members
+        .iter()
+        .map(|m| {
+            let holder = held_by_other_active_set(m.kind, &m.name, name, &sets);
+            deactivate_member(m, holder, &candidates, force, mode, scope, ctx)
+        })
+        .collect();
+    let any_blocked = members
+        .iter()
+        .any(|m| matches!(m.outcome, MemberDeactivateOutcome::DriftBlocked));
+    let any_failed =
+        members.iter().any(|m| matches!(m.outcome, MemberDeactivateOutcome::Failed(_)));
 
-    if mode.is_apply() && !any_blocked {
+    if mode.is_apply() && !any_blocked && !any_failed {
         config::mutate_sets(scope, ctx.fs, ctx.paths, |sets| -> Result<()> {
             if let Some(d) = sets.sets.get_mut(name) {
                 d.state = SetState::Inactive;
@@ -285,10 +296,51 @@ pub fn deactivate(
 
     Ok(SetDeactivateResult {
         name: name.to_string(),
-        members: statuses,
+        members,
         any_blocked,
+        any_failed,
         apply: mode.is_apply(),
     })
+}
+
+/// Uninstall one member, or say why it stays. `holder` is another active set that
+/// claims it. Any error becomes the outcome of this member alone.
+fn deactivate_member(
+    member: &SetMember,
+    holder: Option<String>,
+    candidates: &[Platform],
+    force: Force,
+    mode: RunMode,
+    scope: InstallScope,
+    ctx: &AppContext<'_>,
+) -> MemberDeactivateStatus {
+    let status = |outcome, targets| MemberDeactivateStatus {
+        kind: member.kind,
+        name: member.name.clone(),
+        outcome,
+        targets,
+    };
+    let targets = match member_deactivate_targets(member, candidates, scope, ctx) {
+        Ok(targets) => targets,
+        Err(error) => {
+            return status(MemberDeactivateOutcome::Failed(error.to_string()), Vec::new());
+        }
+    };
+    let drifted = targets.iter().any(|target| !target.discarded_paths.is_empty());
+    let outcome = if targets.is_empty() {
+        MemberDeactivateOutcome::NotInstalled
+    } else if let Some(holder) = holder {
+        MemberDeactivateOutcome::Retained(holder)
+    } else if drifted && !force.is_yes() {
+        MemberDeactivateOutcome::DriftBlocked
+    } else if mode.is_apply()
+        && let Err(error) = uninstall::uninstall(&member.name, member.kind, scope, None, ctx)
+    {
+        MemberDeactivateOutcome::Failed(error.to_string())
+    } else {
+        MemberDeactivateOutcome::Uninstalled
+    };
+    status(outcome, targets)
 }
 
 fn build_activation_targets(
@@ -320,16 +372,16 @@ fn build_activation_targets(
 
 fn member_deactivate_targets(
     member: &SetMember,
+    candidates: &[Platform],
     scope: InstallScope,
     ctx: &AppContext<'_>,
 ) -> Result<Vec<MemberDeactivateTarget>> {
-    let candidates = config::managed_or_all_platforms(ctx.fs, ctx.paths)?;
     let source_artifact = member.source.as_deref().and_then(|source| {
         source_iter::find_unique(&member.name, member.kind, Some(source), ctx).ok()
     });
     // Use the first platform in each shared-dir group to probe install facts;
     // platforms sharing a dir share the same physical files, so one probe suffices.
-    gather_platform_copies(&candidates, member.kind, &member.name, scope, ctx, |copy| {
+    gather_platform_copies(candidates, member.kind, &member.name, scope, ctx, |copy| {
         let artifact_path = copy.path;
         let platform_paths = ctx.paths.with_platform(copy.readers[0]);
         let pctx = ctx.with_paths(&platform_paths);
@@ -393,6 +445,7 @@ mod tests {
     use super::*;
     use crate::config;
     use crate::flags::{Force, RunMode};
+    use crate::gateway::Filesystem;
     use crate::test_support::TestContext;
     use crate::types::{ArtifactKind, InstallScope, SetMember, SetState};
 
@@ -876,5 +929,138 @@ mod tests {
         );
         let sets = config::load_sets(InstallScope::Global, &t.fs, &t.paths).unwrap();
         assert_eq!(sets.sets.get("rust-work").unwrap().state, SetState::Active);
+    }
+
+    /// The set `work` with the agent `reviewer` and the skill `focus`, both in the source.
+    fn agent_and_skill_in_a_set() -> TestContext {
+        let t = TestContext::new();
+        crate::test_support::setup_source_with_agent(
+            &t.fs,
+            &t.paths,
+            "guidelines",
+            "/src",
+            "reviewer",
+        );
+        crate::test_support::setup_source_with_skill(
+            &t.fs,
+            &t.paths,
+            "guidelines",
+            "/src",
+            "focus",
+            "1.0.0",
+        );
+        let ctx = t.ctx();
+        let scope = InstallScope::Global;
+        crate::sets::create("work", None, None, scope, &ctx).unwrap();
+        let members = vec![
+            pinned_agent("reviewer", "guidelines"),
+            pinned_skill("focus", "guidelines"),
+        ];
+        seed_members("work", members, scope, &ctx);
+        t
+    }
+
+    /// Pi has skills and no agents, so only a skill needs its lock file.
+    fn break_pi_lock(t: &TestContext) -> std::path::PathBuf {
+        let path = t.paths.with_platform(Platform::Pi).lock_path(InstallScope::Global);
+        t.fs.add_file(&path, "not JSON");
+        path
+    }
+
+    fn state_of_work(t: &TestContext) -> SetState {
+        config::load_sets(InstallScope::Global, &t.fs, &t.paths).unwrap().sets["work"].state
+    }
+
+    #[test]
+    fn activate_reports_a_member_its_source_no_longer_has_and_installs_the_rest() {
+        let t = agent_and_skill_in_a_set();
+        let scope = InstallScope::Global;
+        t.fs.remove_dir_all(std::path::Path::new("/src/focus")).unwrap();
+        let before = t.fs.snapshot_files();
+
+        for mode in [RunMode::Plan, RunMode::Apply] {
+            let result = activate("work", mode, scope, &t.ctx()).unwrap();
+
+            assert!(result.any_failed);
+            let focus = result.members.iter().find(|m| m.name == "focus").unwrap();
+            assert!(
+                matches!(&focus.outcome, MemberActivateOutcome::Unresolvable(reason)
+                    if reason.contains("focus")),
+                "{focus:?}"
+            );
+            let reviewer = result.members.iter().find(|m| m.name == "reviewer").unwrap();
+            assert_eq!(reviewer.outcome, MemberActivateOutcome::Installed);
+            if !mode.is_apply() {
+                assert_eq!(t.fs.snapshot_files(), before, "a plan changes nothing");
+            }
+        }
+        assert!(t.paths.is_installed(ArtifactKind::Agent, "reviewer", scope, &t.fs));
+        assert_eq!(state_of_work(&t), SetState::Active);
+    }
+
+    #[test]
+    fn activate_installs_nothing_when_the_targets_of_one_kind_are_unknown() {
+        let t = agent_and_skill_in_a_set();
+        break_pi_lock(&t);
+        let before = t.fs.snapshot_files();
+
+        let result = activate("work", RunMode::Apply, InstallScope::Global, &t.ctx());
+
+        assert!(result.is_err());
+        assert_eq!(t.fs.snapshot_files(), before);
+    }
+
+    #[test]
+    fn deactivate_reports_a_member_that_failed_and_a_second_run_finishes() {
+        let t = agent_and_skill_in_a_set();
+        let scope = InstallScope::Global;
+        let installed = |kind, name| t.paths.is_installed(kind, name, scope, &t.fs);
+        activate("work", RunMode::Apply, scope, &t.ctx()).unwrap();
+        let pi_lock = break_pi_lock(&t);
+
+        let first = deactivate("work", Force::No, RunMode::Apply, scope, &t.ctx()).unwrap();
+
+        assert!(first.any_failed && !first.any_blocked);
+        assert_eq!(first.members[0].outcome, MemberDeactivateOutcome::Uninstalled);
+        assert!(
+            matches!(&first.members[1].outcome, MemberDeactivateOutcome::Failed(reason)
+                if reason.contains(&pi_lock.display().to_string())),
+            "{:?}",
+            first.members[1]
+        );
+        assert!(!installed(ArtifactKind::Agent, "reviewer"));
+        assert!(installed(ArtifactKind::Skill, "focus"));
+        assert_eq!(state_of_work(&t), SetState::Active);
+
+        t.fs.remove_file(&pi_lock).unwrap();
+        let second = deactivate("work", Force::No, RunMode::Apply, scope, &t.ctx()).unwrap();
+
+        assert!(!second.any_failed);
+        assert_eq!(second.members[0].outcome, MemberDeactivateOutcome::NotInstalled);
+        assert_eq!(second.members[1].outcome, MemberDeactivateOutcome::Uninstalled);
+        assert!(!installed(ArtifactKind::Skill, "focus"));
+        assert_eq!(state_of_work(&t), SetState::Inactive);
+    }
+
+    #[test]
+    fn a_purge_keeps_the_definition_when_a_member_failed() {
+        let t = agent_and_skill_in_a_set();
+        let scope = InstallScope::Global;
+        activate("work", RunMode::Apply, scope, &t.ctx()).unwrap();
+        break_pi_lock(&t);
+
+        let result = crate::sets::delete(
+            "work",
+            crate::flags::Purge::Yes,
+            Force::No,
+            RunMode::Apply,
+            scope,
+            &t.ctx(),
+        )
+        .unwrap();
+
+        assert!(!result.deleted);
+        assert!(result.deactivate.unwrap().any_failed);
+        assert_eq!(state_of_work(&t), SetState::Active);
     }
 }

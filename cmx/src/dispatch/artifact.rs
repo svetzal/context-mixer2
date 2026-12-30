@@ -152,9 +152,9 @@ pub fn handle_uninstall(
         ));
     }
     let result = crate::uninstall::uninstall_many(names, kind, scope, selector, session.ctx)?;
-    let none_removed = result.removed.is_empty();
+    let unsuccessful = result.removed.is_empty() || !result.failed.is_empty();
     session.print(&result)?;
-    Ok(if none_removed {
+    Ok(if unsuccessful {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS

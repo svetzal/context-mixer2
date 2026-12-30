@@ -82,7 +82,8 @@ pub fn handle_set(action: SetAction, session: &mut Session<'_>) -> Result<ExitCo
                 session.ctx,
             )?;
             let deleted = result.deleted;
-            let preview = result.purge && !result.apply;
+            let any_failed = result.deactivate.as_ref().is_some_and(|purge| purge.any_failed);
+            let preview = result.purge && !result.apply && !any_failed;
             session.print(&result)?;
             Ok(if deleted || preview {
                 ExitCode::SUCCESS
@@ -195,9 +196,9 @@ fn handle_set_deactivate(
     session: &mut Session<'_>,
 ) -> Result<ExitCode> {
     let result = crate::sets::deactivate(name, force, mode, scope, session.ctx)?;
-    let any_blocked = result.any_blocked;
+    let incomplete = result.any_blocked || result.any_failed;
     session.print(&result)?;
-    Ok(if any_blocked {
+    Ok(if incomplete {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS

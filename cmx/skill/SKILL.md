@@ -176,7 +176,11 @@ cmx set rename <old> <new>
 separate on-disk state — deactivating an unused set reclaims its context cost
 entirely. `set activate --apply` exits non-zero if any member failed on any target
 platform. A member that landed on only some of them is shown as `partially installed
-(failed for claude: <reason>)`, and the set is still active. `cmx doctor` reports
+(failed for claude: <reason>)`, and the set is still active. A member that its source
+no longer has is shown as `unresolvable (<reason>)`, and the others are installed.
+`set deactivate --apply` shows a member it could not uninstall as `failed (<reason>)`,
+uninstalls the others, keeps the set active and exits non-zero; correct the cause and
+run it again. `set delete --purge` keeps the definition then. `cmx doctor` reports
 set-consistency issues (an active set with
 missing members, or an inactive set with lingering installs) alongside its
 other checks.
@@ -195,6 +199,10 @@ cmx skill uninstall <name> [<name>...] [--local]   # remove everywhere cmx track
 ```
 
 `cmx agent install/list/info/uninstall` work the same way for agents.
+
+`uninstall` exits non-zero if any name failed, or if nothing was removed. A name that
+failed is on stdout as `Failed: <name> — <reason>` and stays installed as it was; the
+other names are still removed.
 
 `install <name>` exits non-zero if any name failed on any target platform, and names
 that platform on stdout: `Failed: <name> for claude — <reason>`. The copies it installed

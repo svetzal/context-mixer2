@@ -120,7 +120,8 @@ pub enum MemberActivateOutcome {
     PartiallyInstalled(Vec<InstallFailure>),
     /// Failed to install on every target platform.
     Failed(Vec<InstallFailure>),
-    /// The member's pinned source is missing or no longer registered.
+    /// The member has no source pin, its source is not registered, or the source
+    /// cannot provide it: the artifact is gone from there or cannot be read.
     Unresolvable(String),
 }
 
@@ -178,6 +179,8 @@ pub enum MemberDeactivateOutcome {
     Retained(String),
     /// Left installed because it has local edits and `--force` wasn't passed.
     DriftBlocked,
+    /// Left installed because it could not be uninstalled, for this reason.
+    Failed(String),
 }
 
 /// One physical install location considered (or removed) while deactivating a
@@ -216,6 +219,8 @@ pub struct SetDeactivateResult {
     pub members: Vec<MemberDeactivateStatus>,
     /// True when a drift-blocked member (no `--force`) prevented a full deactivation.
     pub any_blocked: bool,
+    /// True when a member could not be uninstalled because of an error.
+    pub any_failed: bool,
     /// True when `--apply` was passed and the plan was executed.
     pub apply: bool,
 }

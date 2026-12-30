@@ -540,6 +540,16 @@ Both read `sources.json` before they delete or clear anything. When that file is
 there and cannot be read or parsed, the operation fails and changes nothing, also
 for a single platform. A missing file counts as one without sources.
 
+A failure while the copies are removed or the lockfile entries are cleared leaves
+both as they were. This includes a lockfile that cannot be parsed, of any platform
+that `remove` considers. The operation reads every lockfile before it changes one, and
+renames each copy to `.<name>.cmx-old` (§9.1). It deletes them only after the last
+lockfile is written. A failure before that renames them back and restores the
+lockfiles. A copy that then cannot be deleted is an error, but the removal stands:
+only the hidden sibling is left, and a second `remove` deletes it. The source and its
+home copy are unregistered after that. A failure there leaves the skill removed, and a
+second `remove` finishes the work.
+
 ---
 
 ## 9. Plan → apply parity guard
@@ -573,7 +583,9 @@ and every lockfile are as they were before, and a fresh install leaves no files.
   not touch its target. A write that keeps files follows the link.
 - The siblings can outlive a crash. They are never artifacts. The next `apply`
   for the same destination deletes them, but first renames `.<name>.cmx-old` back
-  if the destination is missing. `remove` deletes them.
+  if the destination is missing. `remove` deletes them. A crash in the middle of
+  `remove` can leave a copy at `.<name>.cmx-old` too. A second `remove` deletes it,
+  and an `apply` puts it back first, as after a crash in `apply`.
 
 Fixtures pin the successful end state, which has no siblings in it. They cannot
 inject a failure, so each port proves the failure cases in its own tests.

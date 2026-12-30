@@ -12,6 +12,8 @@
 //! something that reads as an installed artifact. The next replacement of the
 //! same path clears what a crash left, after putting the old copy back if the
 //! crash came between the two renames ([`settle_leftovers`]).
+//!
+//! A removal uses the same set: the copy is set aside, and deleted on commit.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -51,7 +53,7 @@ pub struct Replacements<'a> {
     written: BTreeSet<PathBuf>,
 }
 
-/// One copy that is in place but not committed.
+/// One copy that is in place, or taken away, but not committed.
 struct Swapped {
     live: PathBuf,
     had_previous: bool,
@@ -158,6 +160,24 @@ impl<'a> Replacements<'a> {
             had_previous,
         });
         self.written.insert(physical);
+        Ok(())
+    }
+
+    /// Take away the copy at `live`. It waits in its backup path until
+    /// [`commit`](Self::commit) deletes it, and dropping the set puts it back.
+    ///
+    /// Two platform paths can be one location through a symlink. The second one
+    /// finds nothing there any more, which is not an error.
+    pub(crate) fn remove(&mut self, live: &Path) -> Result<()> {
+        if !self.fs.exists(live) {
+            return Ok(());
+        }
+        settle_leftovers(live, self.fs)?;
+        self.fs.rename(live, &backup_path(live))?;
+        self.swapped.push(Swapped {
+            live: live.to_path_buf(),
+            had_previous: true,
+        });
         Ok(())
     }
 
@@ -523,6 +543,34 @@ mod tests {
         drop(copies);
 
         assert_eq!(skills_tree(&fs), before);
+    }
+
+    #[test]
+    fn a_removed_copy_is_put_back_by_a_drop_and_deleted_by_a_commit() {
+        let fs = installed_skill();
+        fs.add_file("/skills/agent.md", "an agent");
+        fs.add_file("/skills/.foo.cmx-old/SKILL.md", "older");
+        let remove_both = || {
+            let mut copies = Replacements::new(&fs);
+            copies.remove(Path::new(SKILL)).unwrap();
+            copies.remove(Path::new("/skills/agent.md")).unwrap();
+            assert!(!fs.exists(Path::new(SKILL)) && !fs.exists(Path::new("/skills/agent.md")));
+            copies
+        };
+
+        drop(remove_both());
+        assert_eq!(
+            skills_tree(&fs),
+            tree(&[
+                ("/skills/agent.md", Some("an agent")),
+                ("/skills/foo", None),
+                ("/skills/foo/SKILL.md", Some("old")),
+                ("/skills/foo/notes.md", Some("mine")),
+            ])
+        );
+
+        remove_both().commit();
+        assert_eq!(skills_tree(&fs), tree(&[]));
     }
 
     #[test]

@@ -71,8 +71,13 @@ folder of a source itself cannot be read, the command fails.
 independently and per-name failures are collected and reported rather than
 aborting the batch. `install` exits non-zero if any name failed on any target
 platform, and names that platform: `Failed: <name> for claude — <reason>`. The
-copies that it installed on the other platforms stay. `uninstall` exits non-zero
-only when nothing at all was removed.
+copies that it installed on the other platforms stay.
+
+`uninstall` removes an artifact completely or not at all: when a copy or a lock file
+cannot be changed, all of them stay as they were. It reports that name on stdout as
+`Failed: <name> — <reason>`, and goes on with the other names. `uninstall` exits
+non-zero if any name failed, or if nothing at all was removed. A name that is not
+installed is not a failure when another one was removed.
 
 `install --all` is best-effort in the same way: an artifact that fails does not
 stop the others. It gives the same `Failed:` line for each one that failed, and
@@ -229,11 +234,17 @@ re-running it safely repairs a set that's only partially installed.
 `activate --apply` exits non-zero if any member failed on any target platform.
 A member that was installed on some platforms only is shown as
 `partially installed (failed for claude: <reason>)`, and the set is still marked
-active.
+active. A member whose source is not registered, or no longer has the artifact, is
+shown as `unresolvable (<reason>)` in the plan too, and the other members are still
+installed.
+
 `deactivate` uninstalls every member **not held by another active set** and
 marks the set inactive. Deactivating does not delete the set's definition —
 only `delete` does that — so a deactivated set can always be reactivated
-later without rediscovering its members.
+later without rediscovering its members. A member that cannot be uninstalled is
+shown as `failed (<reason>)` and stays as it was, and the other members are still
+uninstalled. The set then stays active and the command exits non-zero. Correct the
+cause and run it again to finish.
 
 ### Plan-by-default, `--apply` to execute
 
@@ -286,6 +297,7 @@ installed (they may belong to something else). `--purge` also deactivates the
 set first — uninstalling any member not held by another active set — before
 deleting it. Like `activate`/`deactivate`, the purge is previewed by default
 and only executed with `--apply`; `--force` applies the same drift override.
+If local edits block a member, or a member fails, the definition stays.
 
 ### `cmx set list --json` / `cmx set show --json`
 

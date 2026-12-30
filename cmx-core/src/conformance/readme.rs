@@ -245,7 +245,7 @@ Four lists of cases:
 - `install`: `fixture-tool` 2.4.6 is installed for the `selector` platform at global scope, without force. `expected` is the platforms its plan names and the version each lock file then records for `fixture-tool`.
 - `remove`: `fixture-tool` is removed at global scope for the `selector` platform, or for the default targets when it is `null`. `expected` is what the installer reports, and the platforms that still have an entry for `fixture-tool` afterwards. When the operation fails, `expected` has only `error`, the start of the message of the error, and every file must be as it was before. The rest of the message is the fault as the JSON parser of the port describes it.
 
-The machine in `input`: `config_platforms` is the managed list, `sources_json` is the text of `sources.json` when there is one, `home_dirs` are empty folders under the home directory, `skill_dirs` are the folders under the home directory that hold a copy of `fixture-tool`, and `records` are the lock files that have a version 1.0.0 entry named `fixture-tool`.
+The machine in `input`: `config_platforms` is the managed list, `sources_json` is the text of `sources.json` when there is one, `home_dirs` are empty folders under the home directory, `skill_dirs` are the folders under the home directory that hold a copy of `fixture-tool`, `records` are the lock files that have a version 1.0.0 entry named `fixture-tool`, and `unparseable_locks`, when there are any, are the platforms whose global lock file has the text `not JSON`.
 
 ### `target-resolve/manifest.json`
 
