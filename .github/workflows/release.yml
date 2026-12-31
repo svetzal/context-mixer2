@@ -82,9 +82,13 @@ jobs:
       - name: Cargo deny
         run: cargo deny check
 
+  integration:
+    name: Integration
+    uses: ./.github/workflows/integration.yml
+
   build:
     name: Build ${{ matrix.target }}
-    needs: quality-gate
+    needs: [quality-gate, integration]
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:

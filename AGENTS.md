@@ -64,7 +64,9 @@ library of `cmx` is only for its own program, so its functions need none: `assay
 them as a question for a person, and this is the answer.
 
 An ignored test has `#[ignore = "integration: <what it needs>"]`, is in `tests/`, and is not
-a quality gate. Prove its decisions in memory too. Run the ignored tests when you change a
+a quality gate. Prove its decisions in memory too. `nightly.yml` runs the ignored tests every
+night, and opens an issue assigned to the owner when they do not pass. `release.yml` and
+`publish-cmx-core.yml` run them before they publish. Run them yourself when you change a
 gateway, `cmx/src/main.rs` or an LLM connection, and before a release:
 
 ```bash
@@ -83,8 +85,12 @@ Trunk-based development: `main` is the only long-lived branch. All work lands on
 
 ## CI / Release
 
-Two GitHub Actions workflows: `ci.yml` (on push/PR; one job for the Rust
-workspace and one for `cmx-core-ts`) and `release.yml` (on pushing a `v*` tag). `release.yml` runs the quality gate, builds the `cmx`
+The main GitHub Actions workflows are `ci.yml` (on push/PR; one job for the Rust
+workspace and one for `cmx-core-ts`), `nightly.yml` (every night, or by hand; runs
+the integration tests and reports a failure as an issue) and `release.yml` (on
+pushing a `v*` tag). `integration.yml` is the one definition of the integration
+tests in CI: `nightly.yml`, `release.yml` and `publish-cmx-core.yml` call it.
+`release.yml` runs the quality gate and the integration tests, builds the `cmx`
 binary for three targets (macOS arm64/x64, Linux x64), creates a GitHub
 Release with the archives, and **overwrites the Homebrew tap formula**
 (`svetzal/homebrew-tap`, `Formula/cmx.rb`) with the tag's version.
@@ -129,6 +135,7 @@ Releasing is three distinct steps:
      cmx-core release process below so the crate, its TS twin, and the CLI move
      together.
    - Run a build so `Cargo.lock` picks up the new `cmx` version.
+   - Run the integration tests: `cargo test --all-features -- --ignored`.
    - Finalize `CHANGELOG.md` (date the new section, open a fresh
      `## [Unreleased]`).
 2. **Tag** (the publish trigger): create a **lightweight** tag `vX.Y.Z` (match
@@ -175,8 +182,9 @@ Conventions and gotchas:
   in-flight releases can leave the tap pinned to the wrong (older) version. Push
   one tag, wait for its run to complete (`gh run watch <id> --exit-status`,
   including the Homebrew job), then push the next.
-- The tag's commit must pass the quality gate independently (the workflow re-runs
-  fmt/clippy/test/deny on the tagged tree).
+- The tag's commit must pass the quality gate and the integration tests
+  independently (the workflow re-runs fmt/clippy/test/deny and the ignored tests
+  on the tagged tree).
 - `--generate-notes` builds the GitHub Release body from commits; no manual
   release notes needed.
 - Semver: new backward-compatible commands/features → minor bump; fixes → patch.
@@ -227,6 +235,7 @@ artifacts in one coordinated pass instead of a cmx-only `v*` release:
    - `cargo build` to refresh `Cargo.lock`.
    - Run BOTH gate suites green before committing: the cmx quality gate above,
      AND `cd cmx-core-ts && bun run typecheck && bun run lint && bun test`.
+   - Run the integration tests: `cargo test --all-features -- --ignored`.
    - Commit `chore(release): prepare cmx X.Y.Z + cmx-core A.B.C`.
 2. **Tag & publish one channel at a time — never fire two publishing tags
    concurrently.** Push each tag, watch its workflow to green

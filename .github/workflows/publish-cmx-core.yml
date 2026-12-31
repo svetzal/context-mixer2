@@ -51,9 +51,13 @@ jobs:
       - name: Cargo deny
         run: cargo deny check
 
+  integration:
+    name: Integration
+    uses: ./.github/workflows/integration.yml
+
   publish:
     name: Publish to crates.io
-    needs: quality-gate
+    needs: [quality-gate, integration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

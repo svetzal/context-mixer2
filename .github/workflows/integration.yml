@@ -1,0 +1,35 @@
+name: Integration Tests
+
+# The tests that need a real disk, git, clock, process or socket. Called by
+# nightly.yml and by the release workflows; not part of ci.yml's gate.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # The same as ci.yml: rust-cache hashes CARGO* and RUST* into its key, and a
+  # caller's env does not reach a called workflow.
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.101.0"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: quality-gate
+          save-if: false
+
+      - name: Integration tests (all features)
+        run: cargo test --all-features --no-fail-fast -- --ignored
