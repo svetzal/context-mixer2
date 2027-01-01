@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::checksum;
+use crate::bundled_source;
 use crate::config;
 use crate::context::AppContext;
 use crate::declared_version;
@@ -16,6 +16,7 @@ use crate::sharing;
 use crate::skill_fs::{self, SkillFile};
 use crate::targets;
 use crate::types::{ArtifactKind, LockEntry, LockSource};
+use crate::version_guard::{self, compare_versions};
 
 use super::{
     BundledSkill, InstallPlan, PlannedFile, PreparedWrites, Scope, SkillInstaller, TargetAction,
@@ -185,13 +186,14 @@ impl SkillInstaller {
         }
 
         let decide = |entry: &LockEntry| {
-            decide_action_for_entry(
+            version_guard::action_for_entry(
                 entry,
                 &self.tool.version,
                 source_checksum,
                 force,
                 skill_dest,
-                ctx,
+                ArtifactKind::Skill,
+                ctx.fs,
             )
         };
         if let Some(sharing) = self.entry_sharing_dir(entry, platform, scope, ctx)? {
@@ -248,76 +250,6 @@ impl SkillInstaller {
 // ---------------------------------------------------------------------------
 // Private helpers
 // ---------------------------------------------------------------------------
-
-/// Compare two semver version strings.
-///
-/// - `None` installed → `Less` (treat as "not installed").
-/// - Both parse → standard semver comparison.
-/// - Either parse fails → string equality: `Equal` if equal, else `Less`.
-fn compare_versions(installed: Option<&str>, bundled: &str) -> Ordering {
-    let Some(inst) = installed else {
-        return Ordering::Less;
-    };
-    match (semver::Version::parse(inst), semver::Version::parse(bundled)) {
-        (Ok(a), Ok(b)) => a.cmp(&b),
-        _ => {
-            if inst == bundled {
-                Ordering::Equal
-            } else {
-                Ordering::Less
-            }
-        }
-    }
-}
-
-/// Decide what action to take for a platform that already has a lock entry.
-pub(in crate::skill_install) fn decide_action_for_entry(
-    entry: &LockEntry,
-    bundled_version: &str,
-    source_checksum: &str,
-    force: bool,
-    skill_dest: &std::path::Path,
-    ctx: &AppContext<'_>,
-) -> Result<TargetAction> {
-    let installed_version = entry.version.as_deref();
-    let cmp = compare_versions(installed_version, bundled_version);
-
-    match cmp {
-        Ordering::Less => Ok(TargetAction::Update {
-            from: installed_version.map(str::to_string),
-        }),
-        Ordering::Equal => {
-            if !ctx.fs.exists(skill_dest) {
-                return Ok(TargetAction::Install);
-            }
-
-            let disk_checksum =
-                checksum::checksum_artifact(skill_dest, ArtifactKind::Skill, ctx.fs)?;
-            if disk_checksum == source_checksum {
-                Ok(TargetAction::Skip)
-            } else if force {
-                Ok(TargetAction::Update {
-                    from: installed_version.map(str::to_string),
-                })
-            } else {
-                Ok(TargetAction::DriftedSkip {
-                    installed: installed_version.unwrap_or("unknown").to_string(),
-                })
-            }
-        }
-        Ordering::Greater => {
-            if force {
-                Ok(TargetAction::Downgrade {
-                    from: installed_version.unwrap_or("unknown").to_string(),
-                })
-            } else {
-                Ok(TargetAction::RefuseNewer {
-                    installed: installed_version.unwrap_or("unknown").to_string(),
-                })
-            }
-        }
-    }
-}
 
 fn discarded_paths_against_bundle(
     skill_dest: &std::path::Path,
@@ -397,7 +329,7 @@ pub(in crate::skill_install) fn build_lock_entry(
     LockEntry::new(
         ArtifactKind::Skill,
         Some(tool.version.clone()),
-        LockSource::new(format!("bundled:{}", tool.name), format!("skills/{}", tool.name)),
+        LockSource::new(bundled_source::name(&tool.name), format!("skills/{}", tool.name)),
         checksum.to_string(),
         checksum.to_string(),
         installed_at.to_string(),
@@ -410,7 +342,6 @@ pub(in crate::skill_install) fn build_lock_entry(
 
 #[cfg(test)]
 mod tests {
-    use std::cmp::Ordering;
     use std::path::PathBuf;
 
     use crate::gateway::Filesystem;
@@ -423,25 +354,11 @@ mod tests {
     use super::super::test_support::{
         installer, make_file, plan_with_locked_version, sample_skill,
     };
-    use super::{build_lock_entry, compare_versions, decide_action_for_entry, prepare_writes};
+    use super::{build_lock_entry, prepare_writes};
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
-
-    fn make_entry(version: Option<&str>, checksum: &str) -> LockEntry {
-        LockEntry {
-            artifact_type: ArtifactKind::Skill,
-            version: version.map(str::to_string),
-            installed_at: "2024-01-01T00:00:00Z".to_string(),
-            source: LockSource {
-                repo: "bundled:sample".to_string(),
-                path: "skills/sample".to_string(),
-            },
-            source_checksum: checksum.to_string(),
-            installed_checksum: checksum.to_string(),
-        }
-    }
 
     fn skill_file(rel: &str, content: &str) -> SkillFile {
         SkillFile {
@@ -890,172 +807,6 @@ mod tests {
             installer("1.0.0").plan(&skill, crate::skill_install::Scope::Global, false, &ctx);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("SKILL.md"));
-    }
-
-    // -----------------------------------------------------------------------
-    // compare_versions
-    // -----------------------------------------------------------------------
-
-    #[test]
-    fn compare_versions_none_installed_is_less() {
-        assert_eq!(compare_versions(None, "1.0.0"), Ordering::Less);
-    }
-
-    #[test]
-    fn compare_versions_semver_1_10_0_greater_than_1_9_0() {
-        assert_eq!(
-            compare_versions(Some("1.10.0"), "1.9.0"),
-            Ordering::Greater,
-            "semver ordering must beat lexicographic ordering"
-        );
-    }
-
-    #[test]
-    fn compare_versions_semver_equal_versions() {
-        assert_eq!(compare_versions(Some("1.0.0"), "1.0.0"), Ordering::Equal);
-    }
-
-    #[test]
-    fn compare_versions_semver_older_installed_is_less() {
-        assert_eq!(compare_versions(Some("0.9.0"), "1.0.0"), Ordering::Less);
-    }
-
-    #[test]
-    fn compare_versions_non_semver_equal_strings_is_equal() {
-        assert_eq!(compare_versions(Some("v1-alpha"), "v1-alpha"), Ordering::Equal);
-    }
-
-    #[test]
-    fn compare_versions_non_semver_different_strings_is_less() {
-        assert_eq!(compare_versions(Some("v1-alpha"), "v2-beta"), Ordering::Less);
-    }
-
-    // -----------------------------------------------------------------------
-    // decide_action_for_entry — all seven branches
-    // -----------------------------------------------------------------------
-
-    #[test]
-    fn decide_action_older_installed_produces_update_with_from() {
-        let t = TestContext::new();
-        let entry = make_entry(Some("0.9.0"), "sha256:old");
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:new", false, &dest, &ctx).unwrap();
-        match action {
-            TargetAction::Update { from } => assert_eq!(from.as_deref(), Some("0.9.0")),
-            other => panic!("expected Update, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn decide_action_none_version_installed_produces_update_with_none_from() {
-        let t = TestContext::new();
-        let entry = make_entry(None, "sha256:old");
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:new", false, &dest, &ctx).unwrap();
-        match action {
-            TargetAction::Update { from } => {
-                assert!(from.is_none(), "from must be None when no version was installed");
-            }
-            other => panic!("expected Update, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn decide_action_equal_version_dest_absent_produces_install() {
-        let t = TestContext::new();
-        let entry = make_entry(Some("1.0.0"), "sha256:abc");
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:abc", false, &dest, &ctx).unwrap();
-        assert!(matches!(action, TargetAction::Install), "expected Install, got {action:?}");
-    }
-
-    #[test]
-    fn decide_action_equal_version_matching_checksum_produces_skip() {
-        let t = TestContext::new();
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        t.fs.add_file(dest.join("SKILL.md"), "---\ndescription: test\n---\n# skill\n");
-        let on_disk =
-            crate::checksum::checksum_artifact(&dest, ArtifactKind::Skill, &t.fs).unwrap();
-        let entry = make_entry(Some("1.0.0"), &on_disk);
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", &on_disk, false, &dest, &ctx).unwrap();
-        assert!(matches!(action, TargetAction::Skip), "expected Skip, got {action:?}");
-    }
-
-    #[test]
-    fn decide_action_equal_version_checksum_mismatch_no_force_produces_drifted_skip() {
-        let t = TestContext::new();
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        t.fs.add_file(dest.join("SKILL.md"), "---\ndescription: modified\n---\n# modified\n");
-        let entry = make_entry(Some("1.0.0"), "sha256:original");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:original", false, &dest, &ctx)
-                .unwrap();
-        match action {
-            TargetAction::DriftedSkip { installed } => {
-                assert_eq!(installed, "1.0.0", "installed field must carry the version string");
-            }
-            other => panic!("expected DriftedSkip, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn decide_action_equal_version_checksum_mismatch_force_produces_update() {
-        let t = TestContext::new();
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        t.fs.add_file(dest.join("SKILL.md"), "---\ndescription: modified\n---\n# modified\n");
-        let entry = make_entry(Some("1.0.0"), "sha256:original");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:original", true, &dest, &ctx).unwrap();
-        match action {
-            TargetAction::Update { from } => {
-                assert_eq!(from.as_deref(), Some("1.0.0"));
-            }
-            other => panic!("expected Update (force), got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn decide_action_newer_installed_no_force_produces_refuse_newer() {
-        let t = TestContext::new();
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        t.fs.add_dir(dest.clone());
-        let entry = make_entry(Some("2.0.0"), "sha256:new");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:old", false, &dest, &ctx).unwrap();
-        match action {
-            TargetAction::RefuseNewer { installed } => {
-                assert_eq!(installed, "2.0.0");
-            }
-            other => panic!("expected RefuseNewer, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn decide_action_newer_installed_with_force_produces_downgrade() {
-        let t = TestContext::new();
-        let dest = PathBuf::from("/home/testuser/.claude/skills/sample");
-        t.fs.add_dir(dest.clone());
-        let entry = make_entry(Some("2.0.0"), "sha256:new");
-        let ctx = t.ctx();
-        let action =
-            decide_action_for_entry(&entry, "1.0.0", "sha256:old", true, &dest, &ctx).unwrap();
-        match action {
-            TargetAction::Downgrade { from } => {
-                assert_eq!(from, "2.0.0");
-            }
-            other => panic!("expected Downgrade, got {other:?}"),
-        }
     }
 
     // -----------------------------------------------------------------------

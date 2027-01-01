@@ -1,8 +1,8 @@
 //! Embeddable plan/apply installation for generated agents and skills.
 
-use std::cmp::Ordering;
 use std::path::PathBuf;
 
+use crate::bundled_source;
 use crate::checksum;
 use crate::config;
 use crate::context::AppContext;
@@ -14,7 +14,8 @@ use crate::platform::Platform;
 use crate::replace::{Existing, Replacements};
 use crate::skill_install::{BundledSkill, Scope, SkillInstaller, TargetAction, ToolIdentity};
 use crate::targets;
-use crate::types::{ArtifactKind, LockEntry, LockSource, SourceEntry, SourceType};
+use crate::types::{ArtifactKind, LockEntry, LockSource};
+use crate::version_guard;
 
 /// Identity recorded for a generated artifact.
 #[derive(Debug, Clone)]
@@ -422,13 +423,14 @@ impl ArtifactInstaller {
             ) {
                 guarded
             } else if let Some(entry) = entry {
-                decide_agent_action(
+                version_guard::action_for_entry(
                     entry,
                     &self.artifact.version,
                     &installed_checksum,
                     force,
                     &dest_path,
-                    ctx,
+                    ArtifactKind::Agent,
+                    ctx.fs,
                 )?
             } else {
                 TargetAction::Install
@@ -493,7 +495,7 @@ impl ArtifactInstaller {
                             ArtifactKind::Agent,
                             Some(self.artifact.version.clone()),
                             LockSource::new(
-                                format!("bundled:{}", self.artifact.name),
+                                bundled_source::name(&self.artifact.name),
                                 format!("agents/{}.md", self.artifact.name),
                             ),
                             plan.source_checksum.clone(),
@@ -516,19 +518,11 @@ impl ArtifactInstaller {
             let materialized = home.join("agents").join(format!("{}.md", self.artifact.name));
             copies
                 .replace(&materialized, Existing::Keep, |staging| ctx.fs.write(staging, &source))?;
-            let source_name = format!("bundled:{}", self.artifact.name);
+            let source_name = bundled_source::name(&self.artifact.name);
             config::mutate_sources(ctx.fs, ctx.paths, |sources| -> Result<()> {
-                sources.sources.insert(
-                    source_name,
-                    SourceEntry {
-                        source_type: SourceType::Local,
-                        path: Some(materialized),
-                        url: None,
-                        local_clone: None,
-                        branch: None,
-                        last_updated: Some(installed_at),
-                    },
-                );
+                sources
+                    .sources
+                    .insert(source_name, bundled_source::entry(materialized, installed_at));
                 Ok(())
             })?;
             true
@@ -543,52 +537,6 @@ impl ArtifactInstaller {
             targets: outcomes,
             source_registered,
         })
-    }
-}
-
-fn decide_agent_action(
-    entry: &LockEntry,
-    bundled_version: &str,
-    installed_checksum: &str,
-    force: bool,
-    dest: &std::path::Path,
-    ctx: &AppContext<'_>,
-) -> Result<TargetAction> {
-    let comparison = match entry.version.as_deref() {
-        None => Ordering::Less,
-        Some(installed) => {
-            match (semver::Version::parse(installed), semver::Version::parse(bundled_version)) {
-                (Ok(a), Ok(b)) => a.cmp(&b),
-                _ if installed == bundled_version => Ordering::Equal,
-                _ => Ordering::Less,
-            }
-        }
-    };
-    match comparison {
-        Ordering::Less => Ok(TargetAction::Update {
-            from: entry.version.clone(),
-        }),
-        Ordering::Greater if force => Ok(TargetAction::Downgrade {
-            from: entry.version.clone().unwrap_or_else(|| "unknown".to_string()),
-        }),
-        Ordering::Greater => Ok(TargetAction::RefuseNewer {
-            installed: entry.version.clone().unwrap_or_else(|| "unknown".to_string()),
-        }),
-        Ordering::Equal if !ctx.fs.exists(dest) => Ok(TargetAction::Install),
-        Ordering::Equal => {
-            let current = checksum::checksum_file(dest, ctx.fs)?;
-            if current == installed_checksum {
-                Ok(TargetAction::Skip)
-            } else if force {
-                Ok(TargetAction::Update {
-                    from: entry.version.clone(),
-                })
-            } else {
-                Ok(TargetAction::DriftedSkip {
-                    installed: entry.version.clone().unwrap_or_else(|| "unknown".to_string()),
-                })
-            }
-        }
     }
 }
 
@@ -875,6 +823,38 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn an_older_copy_that_cannot_be_read_is_still_updated() {
+        let markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+        for (kind, bundle, inner_file) in [
+            (ArtifactKind::Agent, BundledArtifact::agent(markdown), None),
+            (ArtifactKind::Skill, BundledArtifact::skill_md(markdown), Some("SKILL.md")),
+        ] {
+            let t = TestContext::new();
+            let dest = t
+                .paths
+                .require_installed_artifact_path(kind, "helper", InstallScope::Global)
+                .unwrap();
+            let file = inner_file.map_or(dest.clone(), |inner| dest.join(inner));
+            t.fs.add_file(&file, frontmatter::reconcile_document_version(markdown, "1.0.0"));
+            t.fs.set_fail_on_read(&file);
+            let entry = make_lock_entry_versioned(kind, "1.0.0", "bundled:helper", "helper");
+            save_lock_with_entry(&t.fs, &t.paths, "helper", entry, InstallScope::Global);
+
+            let plan = ArtifactInstaller::new(ArtifactIdentity::new("helper", "2.0.0"))
+                .plan(&bundle, Scope::Global, false, &t.ctx())
+                .unwrap();
+            let action = match &plan {
+                ArtifactInstallPlan::Agent(plan) => &plan.targets[0].action,
+                ArtifactInstallPlan::Skill(plan) => &plan.targets[0].action,
+            };
+            assert!(
+                matches!(action, TargetAction::Update { from: Some(from) } if from == "1.0.0"),
+                "{kind}: {action:?}"
+            );
         }
     }
 

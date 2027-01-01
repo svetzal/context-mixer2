@@ -407,10 +407,12 @@ Artifact lifecycle:
 - `cmx-core/src/agent.rs` — tool-neutral Markdown-agent to Codex-TOML transformation
 - `cmx-core/src/artifact_install.rs` — generated agent/skill plan-and-apply API for embedding tools
 - `cmx-core/src/declared_version.rs` — reads the version an installed file declares, and the guard that refuses to overwrite one newer than the bundle and the lock entry; shared by the skill and agent planners
+- `cmx-core/src/version_guard.rs` — the SPEC §7 decision table: what to do with a target that has a lock entry, from the recorded and bundled versions, the copy on disk and `force`; shared by the skill and agent planners
+- `cmx-core/src/bundled_source.rs` — the name (`bundled:<name>`) and the `sources.json` entry of the cmx source that stands for a bundled artifact; shared by the skill and agent installers
 - `cmx-core/src/frontmatter.rs` — YAML frontmatter parsing and version stamping (the shared behavior the conformance suite gates)
 - `cmx-core/src/skill_fs.rs` — skill filesystem helpers
 - `cmx-core/src/skill_install/mod.rs` — `SkillInstaller` struct and `new()`; declares submodules; re-exports all public types
-- `cmx-core/src/skill_install/plan.rs` — `plan()` method and planning helpers (`decide_action_for_entry`, `prepare_writes`, `build_lock_entry`)
+- `cmx-core/src/skill_install/plan.rs` — `plan()` method and planning helpers (`prepare_writes`, `build_lock_entry`)
 - `cmx-core/src/skill_install/apply.rs` — `apply()`, `write_target_outcomes()`, `register_bundled_source()` methods
 - `cmx-core/src/skill_install/status.rs` — `status()` method
 - `cmx-core/src/skill_install/remove.rs` — `remove()` method

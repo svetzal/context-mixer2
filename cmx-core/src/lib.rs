@@ -75,6 +75,7 @@ pub mod agent;
 pub mod artifact_install;
 pub mod artifact_remove;
 pub mod artifact_status;
+mod bundled_source;
 pub mod checksum;
 pub mod config;
 pub mod context;
@@ -97,6 +98,7 @@ pub mod skill_install;
 pub mod targets;
 pub mod timestamp;
 pub mod types;
+mod version_guard;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod conformance;

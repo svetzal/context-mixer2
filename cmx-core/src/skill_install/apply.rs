@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use crate::bundled_source;
 use crate::config;
 use crate::context::AppContext;
 use crate::error::CmxError;
@@ -10,7 +11,7 @@ use crate::platform::Platform;
 use crate::replace::{Existing, Replacements};
 use crate::sharing;
 use crate::skill_fs;
-use crate::types::{ArtifactKind, SourceEntry, SourceType};
+use crate::types::ArtifactKind;
 
 use super::plan::{build_lock_entry, prepare_writes};
 use super::types::PreparedWrites;
@@ -196,7 +197,7 @@ impl SkillInstaller {
     ) -> anyhow::Result<bool> {
         use crate::error::Result;
         if plan.cmx_present && config::managed_platforms(ctx.fs, ctx.paths)?.is_some() {
-            let source_name = format!("bundled:{}", self.tool.name);
+            let source_name = bundled_source::name(&self.tool.name);
             let home =
                 config::resolve_artifact_home(&config::load_config(ctx.fs, ctx.paths)?, ctx.paths);
             let materialized = home.join("skills").join(&self.tool.name);
@@ -205,13 +206,11 @@ impl SkillInstaller {
             })?;
 
             config::mutate_sources(ctx.fs, ctx.paths, |sources| -> Result<()> {
-                sources.sources.entry(source_name.clone()).or_insert_with(|| SourceEntry {
-                    source_type: SourceType::Local,
-                    path: Some(materialized.clone()),
-                    url: None,
-                    local_clone: None,
-                    branch: None,
-                    last_updated: Some(crate::timestamp::to_rfc3339(ctx.clock.now())),
+                sources.sources.entry(source_name.clone()).or_insert_with(|| {
+                    bundled_source::entry(
+                        materialized.clone(),
+                        crate::timestamp::to_rfc3339(ctx.clock.now()),
+                    )
                 });
                 Ok(())
             })?;

@@ -1,4 +1,5 @@
 use crate::artifact_remove::remove_artifact_across_platforms;
+use crate::bundled_source;
 use crate::config;
 use crate::context::AppContext;
 use crate::error::Result;
@@ -95,7 +96,7 @@ impl SkillInstaller {
 
         // Source unregistration is specific to bundled skills and not part of the
         // shared remove primitive.
-        let source_name = format!("bundled:{}", self.tool.name);
+        let source_name = bundled_source::name(&self.tool.name);
         let source_in_use = platform.is_some() && self.is_recorded_anywhere(ctx)?;
         let source_unregistered = match sources.sources.get(&source_name) {
             Some(entry) if !source_in_use => {
