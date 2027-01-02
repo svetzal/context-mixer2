@@ -1,13 +1,13 @@
-import path from "node:path/posix";
-
 import { markdownToCodexToml } from "./agent.ts";
+import { applyBundled, willWrite } from "./bundled-apply.ts";
+import { type BundledIdentity, bundledLockEntry } from "./bundled-source.ts";
 import { checksumBytes } from "./checksum.ts";
-import { loadConfig, managedPlatforms, mutateSources, resolveArtifactHome } from "./config.ts";
+import { managedPlatforms } from "./config.ts";
 import { readDeclaredVersion } from "./declared-version.ts";
 import { reconcileDocumentVersion } from "./frontmatter.ts";
-import { entryOfKind, LockRollback, loadLockFile, mutateLockFile } from "./lockfile.ts";
+import { entryOfKind, loadLockFile, mutateLockFile } from "./lockfile.ts";
 import type { Platform } from "./platform.ts";
-import { Replacements } from "./replace.ts";
+import type { Replacements } from "./replace.ts";
 import {
   BundledSkill,
   decideVersionGuardAction,
@@ -19,7 +19,7 @@ import {
   ToolIdentity,
 } from "./skill-installer.ts";
 import { resolveTargets } from "./targets.ts";
-import type { ArtifactKind, InstallScope, LockEntry, SourceEntry } from "./types.ts";
+import type { ArtifactKind, InstallScope } from "./types.ts";
 
 const encoder = new TextEncoder();
 
@@ -64,6 +64,10 @@ export interface AgentInstallPlan {
   source_checksum: string;
   targets: AgentTargetPlan[];
   force: boolean;
+  /**
+   * Whether cmx had an explicit managed platform set when the plan was made. `apply`
+   * reads the config again to decide whether to register the source.
+   */
   cmx_managed: boolean;
 }
 
@@ -84,11 +88,6 @@ export interface AgentInstallReport {
 
 export type ArtifactInstallReport =
   { kind: "agent"; report: AgentInstallReport } | { kind: "skill"; report: Report };
-
-const willWrite = (action: TargetAction): boolean =>
-  action.kind === "install" || action.kind === "update" || action.kind === "downgrade";
-
-const timestamp = (date: Date): string => date.toISOString().replace(".000Z", "+00:00");
 
 export class ArtifactInstaller {
   public constructor(public readonly artifact: ArtifactIdentity) {}
@@ -199,83 +198,25 @@ export class ArtifactInstaller {
       throw new Error("artifact kind does not match install plan");
     }
     const plan = installPlan.plan;
-    if (plan.targets.some((target) => target.action.kind === "refuse-newer")) {
-      throw new Error(
-        `Install plan for '${this.artifact.name}' is blocked. Run with force=true to override.`,
-      );
-    }
     const source = reconcileDocumentVersion(bundle.agentMarkdown, this.artifact.version);
-    if (checksumBytes(encoder.encode(source)) !== plan.source_checksum) {
-      throw new Error(
-        `Parity check failed for '${this.artifact.name}': the BundledArtifact has changed since plan() was called.`,
-      );
-    }
-    const locks = await LockRollback.capture(
-      plan.scope,
-      plan.targets.map((target) => target.platform),
-      context.fs,
-      context.paths,
+    const artifact: BundledIdentity = {
+      kind: "agent",
+      name: this.artifact.name,
+      version: this.artifact.version,
+    };
+    const { sourceRegistered } = await applyBundled(
+      {
+        artifact,
+        bundleType: "BundledArtifact",
+        plan,
+        currentChecksum: checksumBytes(encoder.encode(source)),
+        platforms: plan.targets.map((target) => target.platform),
+        install: (copies, installedAt) =>
+          installAgent(artifact, plan, copies, installedAt, context),
+        writeHomeCopy: (staging) => context.fs.write(staging, source),
+      },
+      context,
     );
-    const copies = new Replacements(context.fs);
-    try {
-      const report = await this.writeAgent(plan, source, copies, context);
-      await copies.commit();
-      return report;
-    } catch (error) {
-      await copies.rollback();
-      await locks.rollback();
-      throw error;
-    }
-  }
-
-  /** Put the agent files in place, write their lock entries, register the source. */
-  private async writeAgent(
-    plan: AgentInstallPlan,
-    source: string,
-    copies: Replacements,
-    context: InstallerContext,
-  ): Promise<ArtifactInstallReport> {
-    const installedAt = timestamp(context.clock.now());
-    for (const target of plan.targets) {
-      if (!willWrite(target.action)) continue;
-      await copies.replace(target.dest_path, "keep", (staging) =>
-        context.fs.writeBytes(staging, target.installed_bytes),
-      );
-      await mutateLockFile(
-        plan.scope,
-        context.fs,
-        context.paths.withPlatform(target.platform),
-        (lock) => {
-          const entry: LockEntry = {
-            type: "agent",
-            version: this.artifact.version,
-            installed_at: installedAt,
-            source: {
-              repo: `bundled:${this.artifact.name}`,
-              path: `agents/${this.artifact.name}.md`,
-            },
-            source_checksum: plan.source_checksum,
-            installed_checksum: target.installed_checksum,
-          };
-          lock.packages[this.artifact.name] = entry;
-        },
-      );
-    }
-    let sourceRegistered = false;
-    if (plan.cmx_managed) {
-      const config = await loadConfig(context.fs, context.paths);
-      const materialized = path.join(
-        resolveArtifactHome(config, context.paths),
-        "agents",
-        `${this.artifact.name}.md`,
-      );
-      await copies.replace(materialized, "keep", (staging) => context.fs.write(staging, source));
-      await mutateSources(context.fs, context.paths, (sources) => {
-        const entry: SourceEntry = { type: "local", path: materialized, last_updated: installedAt };
-        sources.sources[`bundled:${this.artifact.name}`] = entry;
-      });
-      sourceRegistered = true;
-    }
     return {
       kind: "agent",
       report: {
@@ -290,3 +231,27 @@ export class ArtifactInstaller {
     };
   }
 }
+
+/** Put the agent files in place and write their lock entries. */
+const installAgent = async (
+  artifact: BundledIdentity,
+  plan: AgentInstallPlan,
+  copies: Replacements,
+  installedAt: string,
+  context: InstallerContext,
+): Promise<void> => {
+  for (const target of plan.targets) {
+    if (!willWrite(target.action)) continue;
+    await copies.replace(target.dest_path, "keep", (staging) =>
+      context.fs.writeBytes(staging, target.installed_bytes),
+    );
+    const platformPaths = context.paths.withPlatform(target.platform);
+    await mutateLockFile(plan.scope, context.fs, platformPaths, (lock) => {
+      lock.packages[artifact.name] = bundledLockEntry(
+        artifact,
+        { source: plan.source_checksum, installed: target.installed_checksum },
+        installedAt,
+      );
+    });
+  }
+};

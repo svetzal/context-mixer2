@@ -75,6 +75,7 @@ pub mod agent;
 pub mod artifact_install;
 pub mod artifact_remove;
 pub mod artifact_status;
+mod bundled_apply;
 mod bundled_source;
 pub mod checksum;
 pub mod config;

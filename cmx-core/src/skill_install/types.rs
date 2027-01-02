@@ -267,7 +267,8 @@ pub struct TargetPlan {
     pub files: Vec<PlannedFile>,
     /// The version-guard decision for this platform.
     pub action: TargetAction,
-    /// Whether this platform is in the cmx-managed set.
+    /// Whether cmx had an explicit managed platform set when the plan was made.
+    /// `apply` reads the config again to decide whether to register the source.
     pub cmx_managed: bool,
     /// The platforms to name for the copy in `dest_dir`: this plan's targets that
     /// read it, and the others that read it and were seen on this machine (see
@@ -285,7 +286,8 @@ pub struct InstallPlan {
     /// The checksum of the bundle at plan time, checked again at `apply` time
     /// (the plan/apply parity guard).
     pub source_checksum: String,
-    /// Whether cmx is managing this machine (config or non-empty lock exists).
+    /// Whether there was a trace of cmx on this machine (config or non-empty lock
+    /// exists) when the plan was made. `apply` does not use it.
     pub cmx_present: bool,
     /// Whether `force` was requested, allowing `RefuseNewer` targets to downgrade.
     pub force: bool,

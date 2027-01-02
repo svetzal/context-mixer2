@@ -2,20 +2,20 @@
 
 use std::path::PathBuf;
 
+use crate::bundled_apply::BundledApply;
 use crate::bundled_source;
 use crate::checksum;
 use crate::config;
 use crate::context::AppContext;
-use crate::declared_version;
-use crate::error::{CmxError, Result};
+use crate::error::Result;
 use crate::frontmatter;
 use crate::lockfile;
 use crate::platform::Platform;
 use crate::replace::{Existing, Replacements};
 use crate::skill_install::{BundledSkill, Scope, SkillInstaller, TargetAction, ToolIdentity};
 use crate::targets;
-use crate::types::{ArtifactKind, LockEntry, LockSource};
-use crate::version_guard;
+use crate::types::ArtifactKind;
+use crate::version_guard::{self, TargetCopy};
 
 /// Identity recorded for a generated artifact.
 #[derive(Debug, Clone)]
@@ -204,7 +204,8 @@ pub struct AgentInstallPlan {
     pub targets: Vec<AgentTargetPlan>,
     /// Whether force was requested.
     pub force: bool,
-    /// Whether cmx has an explicit managed platform set.
+    /// Whether cmx had an explicit managed platform set when the plan was made.
+    /// `apply` reads the config again to decide whether to register the source.
     pub cmx_managed: bool,
 }
 
@@ -414,27 +415,18 @@ impl ArtifactInstaller {
             let installed_checksum = checksum::checksum_bytes(&installed);
             let lock = lockfile::load(install_scope, ctx.fs, &pv)?;
             let entry = lock.entry(&self.artifact.name, ArtifactKind::Agent);
-            let action = if let Some(guarded) = declared_version::guard(
-                &dest_path,
-                entry.and_then(|entry| entry.version.as_deref()),
-                &self.artifact.version,
-                force,
-                ctx.fs,
-            ) {
-                guarded
-            } else if let Some(entry) = entry {
-                version_guard::action_for_entry(
-                    entry,
-                    &self.artifact.version,
-                    &installed_checksum,
+            let action = version_guard::action_for_target(
+                &TargetCopy {
+                    kind: ArtifactKind::Agent,
+                    dest: &dest_path,
+                    bundled_version: &self.artifact.version,
+                    expected_checksum: &installed_checksum,
                     force,
-                    &dest_path,
-                    ArtifactKind::Agent,
-                    ctx.fs,
-                )?
-            } else {
-                TargetAction::Install
-            };
+                },
+                entry,
+                || Ok(None), // no two platforms share an agent file
+                ctx.fs,
+            )?;
             target_plans.push(AgentTargetPlan {
                 platform,
                 dest_path,
@@ -460,27 +452,37 @@ impl ArtifactInstaller {
         plan: &AgentInstallPlan,
         ctx: &AppContext<'_>,
     ) -> Result<AgentInstallReport> {
-        if plan.targets.iter().any(|target| target.action.is_blocked()) {
-            return Err(CmxError::VersionGuard {
-                tool: self.artifact.name.clone(),
-            });
-        }
         let source = frontmatter::reconcile_document_version(markdown, &self.artifact.version);
-        if checksum::checksum_bytes(source.as_bytes()) != plan.source_checksum {
-            return Err(CmxError::Drift {
-                tool: self.artifact.name.clone(),
-            });
+        let (targets, source_registered) = BundledApply {
+            kind: ArtifactKind::Agent,
+            artifact: &self.artifact.name,
+            scope: plan.scope,
+            blocked: plan.targets.iter().any(|target| target.action.is_blocked()),
+            planned_checksum: &plan.source_checksum,
+            current_checksum: &checksum::checksum_bytes(source.as_bytes()),
+            platforms: plan.targets.iter().map(|target| target.platform).collect(),
         }
+        .run(
+            ctx,
+            |copies, installed_at| self.install_agent(plan, copies, installed_at, ctx),
+            |staging| ctx.fs.write(staging, &source),
+        )?;
 
-        let installed_at = crate::timestamp::to_rfc3339(ctx.clock.now());
-        // Both guards undo their part if any later step fails.
-        let locks = lockfile::LockRollback::capture(
-            plan.scope,
-            plan.targets.iter().map(|target| target.platform),
-            ctx.fs,
-            ctx.paths,
-        );
-        let mut copies = Replacements::new(ctx.fs);
+        Ok(AgentInstallReport {
+            artifact: self.artifact.clone(),
+            targets,
+            source_registered,
+        })
+    }
+
+    /// Put the agent files in place and write their lock entries.
+    fn install_agent(
+        &self,
+        plan: &AgentInstallPlan,
+        copies: &mut Replacements<'_>,
+        installed_at: &str,
+        ctx: &AppContext<'_>,
+    ) -> Result<Vec<AgentTargetOutcome>> {
         let mut outcomes = Vec::new();
         for target in &plan.targets {
             if target.action.will_write() {
@@ -491,16 +493,13 @@ impl ArtifactInstaller {
                 lockfile::mutate(plan.scope, ctx.fs, &pv, |lock| {
                     lock.packages.insert(
                         self.artifact.name.clone(),
-                        LockEntry::new(
+                        bundled_source::lock_entry(
                             ArtifactKind::Agent,
-                            Some(self.artifact.version.clone()),
-                            LockSource::new(
-                                bundled_source::name(&self.artifact.name),
-                                format!("agents/{}.md", self.artifact.name),
-                            ),
-                            plan.source_checksum.clone(),
-                            target.installed_checksum.clone(),
-                            installed_at.clone(),
+                            &self.artifact.name,
+                            &self.artifact.version,
+                            &plan.source_checksum,
+                            &target.installed_checksum,
+                            installed_at,
                         ),
                     );
                 })?;
@@ -511,32 +510,7 @@ impl ArtifactInstaller {
                 action: target.action.clone(),
             });
         }
-
-        let source_registered = if plan.cmx_managed {
-            let home =
-                config::resolve_artifact_home(&config::load_config(ctx.fs, ctx.paths)?, ctx.paths);
-            let materialized = home.join("agents").join(format!("{}.md", self.artifact.name));
-            copies
-                .replace(&materialized, Existing::Keep, |staging| ctx.fs.write(staging, &source))?;
-            let source_name = bundled_source::name(&self.artifact.name);
-            config::mutate_sources(ctx.fs, ctx.paths, |sources| -> Result<()> {
-                sources
-                    .sources
-                    .insert(source_name, bundled_source::entry(materialized, installed_at));
-                Ok(())
-            })?;
-            true
-        } else {
-            false
-        };
-        locks.keep();
-        copies.commit();
-
-        Ok(AgentInstallReport {
-            artifact: self.artifact.clone(),
-            targets: outcomes,
-            source_registered,
-        })
+        Ok(outcomes)
     }
 }
 
@@ -552,7 +526,7 @@ impl std::fmt::Display for ArtifactInstallPlan {
                         "  {} → {} ({})",
                         target.platform,
                         target.dest_path.display(),
-                        action_label(&target.action)
+                        target.action.label()
                     )?;
                 }
                 Ok(())
@@ -573,7 +547,7 @@ impl std::fmt::Display for ArtifactInstallReport {
                         "  {} → {} ({})",
                         target.platform,
                         target.dest_path.display(),
-                        action_label(&target.action)
+                        target.action.label()
                     )?;
                 }
                 Ok(())
@@ -582,23 +556,11 @@ impl std::fmt::Display for ArtifactInstallReport {
     }
 }
 
-fn action_label(action: &TargetAction) -> String {
-    match action {
-        TargetAction::Install => "install".to_string(),
-        TargetAction::Update { from } => format!("update from {}", from.as_deref().unwrap_or("?")),
-        TargetAction::Skip => "skip (up to date)".to_string(),
-        TargetAction::DriftedSkip { installed } => format!("skip (drifted from {installed})"),
-        TargetAction::RefuseNewer { installed } => {
-            format!("refuse (installed {installed} is newer)")
-        }
-        TargetAction::Downgrade { from } => format!("downgrade from {from}"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config;
+    use crate::error::CmxError;
     use crate::gateway::Filesystem;
     use crate::platform::Platform;
     use crate::test_support::{TestContext, make_lock_entry_versioned, save_lock_with_entry};
@@ -812,7 +774,7 @@ mod tests {
                         unreachable!("an agent bundle gives an agent plan")
                     };
                     assert_eq!(
-                        action_label(&agent_plan.targets[0].action),
+                        agent_plan.targets[0].action.label(),
                         expected,
                         "{platform}, lock {locked:?}, file {declared}"
                     );
@@ -881,10 +843,48 @@ mod tests {
         let installer = ArtifactInstaller::new(ArtifactIdentity::new("helper", "2.0.0"));
         let plan = installer.plan(&second, Scope::Global, false, &ctx).unwrap();
         let codex_lock = t.paths.with_platform(Platform::Codex).lock_path(InstallScope::Global);
-        t.fs.set_fail_on_write(crate::json_file::tmp_path(&codex_lock));
-        let err = installer.apply(&second, &plan, &ctx).err().expect("the lock write fails");
-        assert!(err.to_string().contains("injected write failure"), "unexpected: {err}");
+        for failing in [codex_lock, t.paths.sources_path()] {
+            t.fs.set_fail_on_write(crate::json_file::tmp_path(&failing));
+            let err = installer.apply(&second, &plan, &ctx).err().expect("the write fails");
+            assert!(err.to_string().contains("injected write failure"), "unexpected: {err}");
+            assert_eq!(t.fs.snapshot_files(), before, "failed write of {}", failing.display());
+        }
+    }
 
-        assert_eq!(t.fs.snapshot_files(), before);
+    #[test]
+    fn the_config_at_apply_time_decides_whether_to_register_the_source() {
+        let markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+        for bundle in [
+            BundledArtifact::agent(markdown),
+            BundledArtifact::skill_md(markdown),
+        ] {
+            for managed_at_apply in [true, false] {
+                let t = TestContext::new();
+                let save_managed = |managed: bool| {
+                    let platforms = if managed {
+                        vec![Platform::Claude]
+                    } else {
+                        vec![]
+                    };
+                    let cfg = CmxConfig {
+                        platforms,
+                        ..Default::default()
+                    };
+                    config::save_config(&cfg, &t.fs, &t.paths).unwrap();
+                };
+                save_managed(!managed_at_apply);
+                let installer = ArtifactInstaller::new(ArtifactIdentity::new("helper", "1.0.0"));
+                let plan = installer.plan(&bundle, Scope::Global, false, &t.ctx()).unwrap();
+                save_managed(managed_at_apply);
+
+                let registered = match installer.apply(&bundle, &plan, &t.ctx()).unwrap() {
+                    ArtifactInstallReport::Agent(report) => report.source_registered,
+                    ArtifactInstallReport::Skill(report) => report.source_registered,
+                };
+                assert_eq!(registered, managed_at_apply, "{}", bundle.kind());
+                let sources = config::load_sources(&t.fs, &t.paths).unwrap();
+                assert_eq!(sources.sources.contains_key("bundled:helper"), managed_at_apply);
+            }
+        }
     }
 }

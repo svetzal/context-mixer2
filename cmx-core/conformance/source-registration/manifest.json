@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "agent-unmanaged",
+      "description": "Without a managed platform set, no source is registered.",
+      "input": {
+        "kind": "agent",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\ndescription: Fixture artifact\n---\n# Fixture artifact\n",
+        "config_platforms": [],
+        "home": null,
+        "sources": null
+      },
+      "expected": {
+        "source_registered": false,
+        "sources": null
+      }
+    },
+    {
+      "name": "agent-managed-first-time",
+      "description": "On a managed machine, the home copy and its source entry are written.",
+      "input": {
+        "kind": "agent",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\ndescription: Fixture artifact\n---\n# Fixture artifact\n",
+        "config_platforms": [
+          "claude"
+        ],
+        "home": null,
+        "sources": null
+      },
+      "expected": {
+        "source_registered": true,
+        "sources": {
+          "sources": {
+            "bundled:fixture-tool": {
+              "last_updated": "2026-07-05T12:00:00+00:00",
+              "path": "/home/testuser/.config/context-mixer/home/agents/fixture-tool.md",
+              "type": "local"
+            }
+          },
+          "version": 1
+        }
+      }
+    },
+    {
+      "name": "agent-managed-entry-at-an-old-home",
+      "description": "The entry follows the home copy to the home that is configured now.",
+      "input": {
+        "kind": "agent",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\ndescription: Fixture artifact\n---\n# Fixture artifact\n",
+        "config_platforms": [
+          "claude"
+        ],
+        "home": "/home/testuser/new-home",
+        "sources": {
+          "sources": {
+            "bundled:fixture-tool": {
+              "last_updated": "2026-01-01T00:00:00+00:00",
+              "path": "/home/testuser/old-home/agents/fixture-tool.md",
+              "type": "local"
+            }
+          },
+          "version": 1
+        }
+      },
+      "expected": {
+        "source_registered": true,
+        "sources": {
+          "sources": {
+            "bundled:fixture-tool": {
+              "last_updated": "2026-07-05T12:00:00+00:00",
+              "path": "/home/testuser/new-home/agents/fixture-tool.md",
+              "type": "local"
+            }
+          },
+          "version": 1
+        }
+      }
+    },
+    {
+      "name": "skill-unmanaged",
+      "description": "Without a managed platform set, no source is registered.",
+      "input": {
+        "kind": "skill",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\ndescription: Fixture artifact\n---\n# Fixture artifact\n",
+        "config_platforms": [],
+        "home": null,
+        "sources": null
+      },
+      "expected": {
+        "source_registered": false,
+        "sources": null
+      }
+    },
+    {
+      "name": "skill-managed-first-time",
+      "description": "On a managed machine, the home copy and its source entry are written.",
+      "input": {
+        "kind": "skill",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\ndescription: Fixture artifact\n---\n# Fixture artifact\n",
+        "config_platforms": [
+          "claude"
+        ],
+        "home": null,
+        "sources": null
+      },
+      "expected": {
+        "source_registered": true,
+        "sources": {
+          "sources": {
+            "bundled:fixture-tool": {
+              "last_updated": "2026-07-05T12:00:00+00:00",
+              "path": "/home/testuser/.config/context-mixer/home/skills/fixture-tool",
+              "type": "local"
+            }
+          },
+          "version": 1
+        }
+      }
+    },
+    {
+      "name": "skill-managed-entry-at-an-old-home",
+      "description": "The entry follows the home copy to the home that is configured now.",
+      "input": {
+        "kind": "skill",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\ndescription: Fixture artifact\n---\n# Fixture artifact\n",
+        "config_platforms": [
+          "claude"
+        ],
+        "home": "/home/testuser/new-home",
+        "sources": {
+          "sources": {
+            "bundled:fixture-tool": {
+              "last_updated": "2026-01-01T00:00:00+00:00",
+              "path": "/home/testuser/old-home/skills/fixture-tool",
+              "type": "local"
+            }
+          },
+          "version": 1
+        }
+      },
+      "expected": {
+        "source_registered": true,
+        "sources": {
+          "sources": {
+            "bundled:fixture-tool": {
+              "last_updated": "2026-07-05T12:00:00+00:00",
+              "path": "/home/testuser/new-home/skills/fixture-tool",
+              "type": "local"
+            }
+          },
+          "version": 1
+        }
+      }
+    }
+  ]
+}

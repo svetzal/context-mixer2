@@ -1,19 +1,19 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use crate::bundled_apply::BundledApply;
 use crate::bundled_source;
-use crate::config;
 use crate::context::AppContext;
-use crate::error::CmxError;
+use crate::error::Result;
 use crate::frontmatter;
 use crate::lockfile;
 use crate::platform::Platform;
-use crate::replace::{Existing, Replacements};
+use crate::replace::Existing;
 use crate::sharing;
 use crate::skill_fs;
 use crate::types::ArtifactKind;
 
-use super::plan::{build_lock_entry, prepare_writes};
+use super::plan::prepare_writes;
 use super::types::PreparedWrites;
 use super::{BundledSkill, InstallPlan, Report, SkillInstaller, TargetOutcome};
 
@@ -55,62 +55,39 @@ impl SkillInstaller {
         plan: &InstallPlan,
         ctx: &AppContext<'_>,
     ) -> anyhow::Result<Report> {
-        if plan.is_blocked() {
-            return Err(CmxError::VersionGuard {
-                tool: self.tool.name.clone(),
-            }
-            .into());
-        }
-
         let files = frontmatter::reconcile_skill_version(&skill.files, &self.tool.version);
-
-        let current_checksum = skill_fs::checksum_bundled(&files);
-        if current_checksum != plan.source_checksum {
-            return Err(CmxError::Drift {
-                tool: self.tool.name.clone(),
-            }
-            .into());
-        }
-
-        let PreparedWrites {
-            dirs_to_write,
-            dirs_to_replace,
-            discarded_paths_by_dir,
-        } = prepare_writes(plan, &files, ctx)?;
-
-        // Both guards undo their part if any later step fails.
         let targeted: Vec<Platform> = plan.targets.iter().map(|target| target.platform).collect();
-        let locks = lockfile::LockRollback::capture(
-            plan.scope,
-            sharing::with_sharing(&targeted, ArtifactKind::Skill, plan.scope),
-            ctx.fs,
-            ctx.paths,
-        );
-        let mut copies = Replacements::new(ctx.fs);
-        for dir in &dirs_to_write {
-            let existing = if dirs_to_replace.contains(dir) {
-                Existing::Discard
-            } else {
-                Existing::Keep
-            };
-            copies.replace(dir, existing, |staging| {
-                skill_fs::write_skill_files(staging, &files, ctx.fs)
-            })?;
+        let write_files = |staging: &Path| skill_fs::write_skill_files(staging, &files, ctx.fs);
+
+        let (targets, source_registered) = BundledApply {
+            kind: ArtifactKind::Skill,
+            artifact: &self.tool.name,
+            scope: plan.scope,
+            blocked: plan.is_blocked(),
+            planned_checksum: &plan.source_checksum,
+            current_checksum: &skill_fs::checksum_bundled(&files),
+            platforms: sharing::with_sharing(&targeted, ArtifactKind::Skill, plan.scope),
         }
-
-        let installed_checksum = plan.source_checksum.clone();
-        let installed_at = crate::timestamp::to_rfc3339(ctx.clock.now());
-
-        let targets = self.write_target_outcomes(
-            plan,
-            &discarded_paths_by_dir,
-            &installed_checksum,
-            &installed_at,
+        .run(
             ctx,
+            |copies, installed_at| {
+                let PreparedWrites {
+                    dirs_to_write,
+                    dirs_to_replace,
+                    discarded_paths_by_dir,
+                } = prepare_writes(plan, &files, ctx)?;
+                for dir in &dirs_to_write {
+                    let existing = if dirs_to_replace.contains(dir) {
+                        Existing::Discard
+                    } else {
+                        Existing::Keep
+                    };
+                    copies.replace(dir, existing, write_files)?;
+                }
+                self.write_target_outcomes(plan, &discarded_paths_by_dir, installed_at, ctx)
+            },
+            write_files,
         )?;
-        let source_registered = self.register_bundled_source(plan, &files, &mut copies, ctx)?;
-        locks.keep();
-        copies.commit();
 
         Ok(Report {
             tool: self.tool.clone(),
@@ -130,10 +107,10 @@ impl SkillInstaller {
         &self,
         plan: &InstallPlan,
         discarded_paths_by_dir: &BTreeMap<PathBuf, Vec<PathBuf>>,
-        installed_checksum: &str,
         installed_at: &str,
         ctx: &AppContext<'_>,
-    ) -> anyhow::Result<Vec<TargetOutcome>> {
+    ) -> Result<Vec<TargetOutcome>> {
+        let installed_checksum = plan.source_checksum.as_str();
         let mut targets = Vec::new();
         for target in &plan.targets {
             if !target.action.will_write() {
@@ -164,7 +141,14 @@ impl SkillInstaller {
                 lockfile::mutate(target.scope, ctx.fs, &pv, |lock| {
                     lock.packages.insert(
                         self.tool.name.clone(),
-                        build_lock_entry(&self.tool, installed_checksum, installed_at),
+                        bundled_source::lock_entry(
+                            ArtifactKind::Skill,
+                            &self.tool.name,
+                            &self.tool.version,
+                            installed_checksum,
+                            installed_checksum,
+                            installed_at,
+                        ),
                     );
                 })?;
             }
@@ -183,41 +167,6 @@ impl SkillInstaller {
             });
         }
         Ok(targets)
-    }
-
-    /// Register a `bundled:<name>` source and materialize the home directory
-    /// when cmx is managing this machine. Returns `true` when registration
-    /// occurred, `false` otherwise.
-    fn register_bundled_source(
-        &self,
-        plan: &InstallPlan,
-        files: &[skill_fs::SkillFile],
-        copies: &mut Replacements<'_>,
-        ctx: &AppContext<'_>,
-    ) -> anyhow::Result<bool> {
-        use crate::error::Result;
-        if plan.cmx_present && config::managed_platforms(ctx.fs, ctx.paths)?.is_some() {
-            let source_name = bundled_source::name(&self.tool.name);
-            let home =
-                config::resolve_artifact_home(&config::load_config(ctx.fs, ctx.paths)?, ctx.paths);
-            let materialized = home.join("skills").join(&self.tool.name);
-            copies.replace(&materialized, Existing::Keep, |staging| {
-                skill_fs::write_skill_files(staging, files, ctx.fs)
-            })?;
-
-            config::mutate_sources(ctx.fs, ctx.paths, |sources| -> Result<()> {
-                sources.sources.entry(source_name.clone()).or_insert_with(|| {
-                    bundled_source::entry(
-                        materialized.clone(),
-                        crate::timestamp::to_rfc3339(ctx.clock.now()),
-                    )
-                });
-                Ok(())
-            })?;
-            Ok(true)
-        } else {
-            Ok(false)
-        }
     }
 }
 

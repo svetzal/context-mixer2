@@ -1,7 +1,7 @@
 //! Generator and replay tests for the language-neutral conformance fixtures under
 //! `cmx-core/conformance/` that pin the behavior described in `cmx-core/SPEC.md`
 //! (checksum, frontmatter, agent-transform, declared-version, version-guard,
-//! paths, sharing, target-resolve, install-e2e).
+//! paths, sharing, target-resolve, source-registration, install-e2e).
 //!
 //! This crate is the fixtures' oracle: [`generate_conformance_fixtures`] derives them
 //! from the in-memory `test-support` implementation and writes them through the
@@ -27,6 +27,7 @@ mod output;
 mod paths;
 mod readme;
 mod sharing;
+mod source_registration;
 mod target_resolve;
 mod version_guard;
 
@@ -70,6 +71,7 @@ pub fn generate_conformance_fixtures(out: &Path, fs: &dyn Filesystem) -> Result<
     paths::generate(&out.join("paths"), fs)?;
     sharing::generate(&out.join("sharing"), fs)?;
     target_resolve::generate(&out.join("target-resolve"), fs)?;
+    source_registration::generate(&out.join("source-registration"), fs)?;
     install_e2e::generate(&out.join("install-e2e"), fs)?;
     Ok(())
 }

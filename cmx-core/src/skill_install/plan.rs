@@ -3,10 +3,8 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::bundled_source;
 use crate::config;
 use crate::context::AppContext;
-use crate::declared_version;
 use crate::frontmatter;
 use crate::fs_util;
 use crate::lockfile;
@@ -15,12 +13,12 @@ use crate::platform_iter;
 use crate::sharing;
 use crate::skill_fs::{self, SkillFile};
 use crate::targets;
-use crate::types::{ArtifactKind, LockEntry, LockSource};
-use crate::version_guard::{self, compare_versions};
+use crate::types::{ArtifactKind, LockEntry};
+use crate::version_guard::{self, TargetCopy, compare_versions};
 
 use super::{
     BundledSkill, InstallPlan, PlannedFile, PreparedWrites, Scope, SkillInstaller, TargetAction,
-    TargetPlan, ToolIdentity,
+    TargetPlan,
 };
 
 // ---------------------------------------------------------------------------
@@ -175,36 +173,19 @@ impl SkillInstaller {
         let pv = ctx.paths.with_platform(platform);
         let lock = lockfile::load(scope.to_install_scope(), ctx.fs, &pv)?;
         let entry = lock.entry(&self.tool.name, ArtifactKind::Skill);
-        if let Some(guarded) = declared_version::guard(
-            &skill_dest.join("SKILL.md"),
-            entry.and_then(|entry| entry.version.as_deref()),
-            &self.tool.version,
+        let target = TargetCopy {
+            kind: ArtifactKind::Skill,
+            dest: skill_dest,
+            bundled_version: &self.tool.version,
+            expected_checksum: source_checksum,
             force,
-            ctx.fs,
-        ) {
-            return Ok(guarded);
-        }
-
-        let decide = |entry: &LockEntry| {
-            version_guard::action_for_entry(
-                entry,
-                &self.tool.version,
-                source_checksum,
-                force,
-                skill_dest,
-                ArtifactKind::Skill,
-                ctx.fs,
-            )
         };
-        if let Some(sharing) = self.entry_sharing_dir(entry, platform, scope, ctx)? {
-            let action = decide(&sharing)?;
-            if !matches!(action, TargetAction::Install | TargetAction::Skip) {
-                return Ok(action);
-            }
-        }
-        // Without an entry there is nothing on disk, or an untracked copy that is
-        // not newer.
-        entry.map_or(Ok(TargetAction::Install), decide)
+        version_guard::action_for_target(
+            &target,
+            entry,
+            || self.entry_sharing_dir(entry, platform, scope, ctx),
+            ctx.fs,
+        )
     }
 
     /// The lock entry of another platform that decides for the copy `platform`
@@ -321,21 +302,6 @@ pub(in crate::skill_install) fn prepare_writes(
     })
 }
 
-pub(in crate::skill_install) fn build_lock_entry(
-    tool: &ToolIdentity,
-    checksum: &str,
-    installed_at: &str,
-) -> LockEntry {
-    LockEntry::new(
-        ArtifactKind::Skill,
-        Some(tool.version.clone()),
-        LockSource::new(bundled_source::name(&tool.name), format!("skills/{}", tool.name)),
-        checksum.to_string(),
-        checksum.to_string(),
-        installed_at.to_string(),
-    )
-}
-
 // ---------------------------------------------------------------------------
 // Unit tests
 // ---------------------------------------------------------------------------
@@ -354,7 +320,7 @@ mod tests {
     use super::super::test_support::{
         installer, make_file, plan_with_locked_version, sample_skill,
     };
-    use super::{build_lock_entry, prepare_writes};
+    use super::prepare_writes;
 
     // -----------------------------------------------------------------------
     // Helpers
@@ -894,33 +860,5 @@ mod tests {
             ctx.fs.exists(&dest.join("SKILL.md")),
             "preparing must not touch the installed copy"
         );
-    }
-
-    // -----------------------------------------------------------------------
-    // build_lock_entry
-    // -----------------------------------------------------------------------
-
-    #[test]
-    fn build_lock_entry_repo_uses_bundled_prefix() {
-        let tool = ToolIdentity::new("cmx", "1.2.3");
-        let entry = build_lock_entry(&tool, "sha256:abc", "2024-01-01T00:00:00Z");
-        assert_eq!(
-            entry.source.repo, "bundled:cmx",
-            "repo must be 'bundled:<name>' — a typo here breaks lockfile round-trips"
-        );
-        assert_eq!(entry.source.path, "skills/cmx", "path must be 'skills/<name>'");
-    }
-
-    #[test]
-    fn build_lock_entry_source_and_installed_checksums_match() {
-        let tool = ToolIdentity::new("cmx", "1.0.0");
-        let entry = build_lock_entry(&tool, "sha256:deadbeef", "2024-01-01T00:00:00Z");
-        assert_eq!(entry.source_checksum, "sha256:deadbeef");
-        assert_eq!(
-            entry.installed_checksum, entry.source_checksum,
-            "fresh install: installed_checksum must equal source_checksum"
-        );
-        assert_eq!(entry.artifact_type, ArtifactKind::Skill);
-        assert_eq!(entry.version.as_deref(), Some("1.0.0"));
     }
 }

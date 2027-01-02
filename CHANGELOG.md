@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `cmx init`, on a machine with managed platforms, now always updates the `bundled:cmx` entry in
+  `sources.json`. After the artifact home moved, the entry still named the copy in the old
+  home, so `cmx` read the companion skill from there.
 - `skill install <name>`, `agent install <name>` and `set activate --apply` said nothing
   about a platform that failed when the artifact was installed on another one, for example
   because the copy on that platform has local edits. They now name each platform that

@@ -1,15 +1,10 @@
 import path from "node:path/posix";
 
 import { coerce, compare as compareSemver } from "semver";
+import { applyBundled, willWrite } from "./bundled-apply.ts";
+import { type BundledIdentity, bundledLockEntry, bundledSourceName } from "./bundled-source.ts";
 import { checksumDir } from "./checksum.ts";
-import {
-  loadConfig,
-  loadSources,
-  managedOrAllPlatforms,
-  managedPlatforms,
-  mutateSources,
-  resolveArtifactHome,
-} from "./config.ts";
+import { loadSources, managedOrAllPlatforms, managedPlatforms, mutateSources } from "./config.ts";
 import { isNewest, readDeclaredVersion } from "./declared-version.ts";
 import { reconcileSkillVersion } from "./frontmatter.ts";
 import type { Clock, Filesystem } from "./gateway.ts";
@@ -26,7 +21,7 @@ import {
   writeSkillFiles,
 } from "./skill-fs.ts";
 import { resolveTargets } from "./targets.ts";
-import type { InstallScope, LockEntry, SourceEntry } from "./types.ts";
+import type { InstallScope, LockEntry } from "./types.ts";
 
 export type Scope = InstallScope;
 
@@ -81,6 +76,10 @@ export interface TargetPlan {
   dest_dir: string;
   files: PlannedFile[];
   action: TargetAction;
+  /**
+   * Whether cmx had an explicit managed platform set when the plan was made. `apply`
+   * reads the config again to decide whether to register the source.
+   */
   cmx_managed: boolean;
   /**
    * The platforms to name for the copy in `dest_dir`: this plan's targets that
@@ -151,20 +150,6 @@ export interface InstallerContext {
   paths: ConfigPaths;
 }
 
-const willWrite = (action: TargetAction): boolean =>
-  action.kind === "install" || action.kind === "update" || action.kind === "downgrade";
-
-const isBlocked = (action: TargetAction): boolean => action.kind === "refuse-newer";
-
-const formatTimestamp = (date: Date): string => {
-  const pad = (value: number): string => `${value}`.padStart(2, "0");
-
-  return (
-    `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}` +
-    `T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}+00:00`
-  );
-};
-
 const compareVersions = (installedVersion: string | null, bundledVersion: string): number => {
   if (installedVersion === null) {
     return -1;
@@ -228,18 +213,6 @@ export const decideVersionGuardAction = (input: VersionGuardDecisionInput): Targ
     ? { kind: "downgrade", from: input.installedVersion ?? "unknown" }
     : { kind: "refuse-newer", installed: input.installedVersion ?? "unknown" };
 };
-
-const buildLockEntry = (tool: ToolIdentity, checksum: string, installedAt: string): LockEntry => ({
-  type: "skill",
-  version: tool.version,
-  installed_at: installedAt,
-  source: {
-    repo: `bundled:${tool.name}`,
-    path: `skills/${tool.name}`,
-  },
-  source_checksum: checksum,
-  installed_checksum: checksum,
-});
 
 const computeDiskState = async (
   skillDest: string,
@@ -460,20 +433,44 @@ export class SkillInstaller {
     plan: InstallPlan,
     context: InstallerContext,
   ): Promise<Report> {
-    if (plan.targets.some((target) => isBlocked(target.action))) {
-      throw new Error(
-        `Install plan for '${this.tool.name}' is blocked. Run with force=true to override.`,
-      );
-    }
-
     const files = reconcileSkillVersion(skill.files, this.tool.version);
-    const currentChecksum = checksumBundled(files);
-    if (currentChecksum !== plan.source_checksum) {
-      throw new Error(
-        `Parity check failed for '${this.tool.name}': the BundledSkill has changed since plan() was called.`,
-      );
-    }
+    const { installed: targets, sourceRegistered } = await applyBundled(
+      {
+        artifact: this.identity(),
+        bundleType: "BundledSkill",
+        plan,
+        currentChecksum: checksumBundled(files),
+        platforms: withSharing(
+          plan.targets.map((target) => target.platform),
+          "skill",
+          plan.scope,
+        ),
+        install: (copies, installedAt) =>
+          this.installSkill(plan, files, copies, installedAt, context),
+        writeHomeCopy: (staging) => writeSkillFiles(staging, files, context.fs),
+      },
+      context,
+    );
+    return {
+      tool: this.tool,
+      scope: plan.scope,
+      targets,
+      source_registered: sourceRegistered,
+    };
+  }
 
+  private identity(): BundledIdentity {
+    return { kind: "skill", name: this.tool.name, version: this.tool.version };
+  }
+
+  /** Put the skill directories in place and write their lock entries. */
+  private async installSkill(
+    plan: InstallPlan,
+    files: SkillFile[],
+    copies: Replacements,
+    installedAt: string,
+    context: InstallerContext,
+  ): Promise<TargetOutcome[]> {
     const dirsToWrite = unique(
       plan.targets.filter((target) => willWrite(target.action)).map((target) => target.dest_dir),
     );
@@ -491,42 +488,12 @@ export class SkillInstaller {
       discardedByDir.set(dir, await discardedPathsAgainstBundle(dir, files, context.fs));
     }
 
-    const locks = await LockRollback.capture(
-      plan.scope,
-      withSharing(
-        plan.targets.map((target) => target.platform),
-        "skill",
-        plan.scope,
-      ),
-      context.fs,
-      context.paths,
-    );
-    const copies = new Replacements(context.fs);
-    try {
-      for (const dir of dirsToWrite) {
-        await copies.replace(dir, replaceDirs.includes(dir) ? "discard" : "keep", (staging) =>
-          writeSkillFiles(staging, files, context.fs),
-        );
-      }
-      const report = await this.record(plan, files, discardedByDir, copies, context);
-      await copies.commit();
-      return report;
-    } catch (error) {
-      await copies.rollback();
-      await locks.rollback();
-      throw error;
+    for (const dir of dirsToWrite) {
+      await copies.replace(dir, replaceDirs.includes(dir) ? "discard" : "keep", (staging) =>
+        writeSkillFiles(staging, files, context.fs),
+      );
     }
-  }
 
-  /** Write the lock entries of the copies in place and register the source. */
-  private async record(
-    plan: InstallPlan,
-    files: SkillFile[],
-    discardedByDir: ReadonlyMap<string, string[]>,
-    copies: Replacements,
-    context: InstallerContext,
-  ): Promise<Report> {
-    const installedAt = formatTimestamp(context.clock.now());
     const installedChecksum = plan.source_checksum;
     const targets: TargetOutcome[] = [];
 
@@ -556,9 +523,9 @@ export class SkillInstaller {
           context.fs,
           context.paths.withPlatform(platform),
           (lockFile) => {
-            lockFile.packages[this.tool.name] = buildLockEntry(
-              this.tool,
-              installedChecksum,
+            lockFile.packages[this.tool.name] = bundledLockEntry(
+              this.identity(),
+              { source: installedChecksum, installed: installedChecksum },
               installedAt,
             );
           },
@@ -576,17 +543,7 @@ export class SkillInstaller {
       });
     }
 
-    const sourceRegistered =
-      (await managedPlatforms(context.fs, context.paths)) !== undefined
-        ? await this.registerManagedSource(files, copies, context)
-        : false;
-
-    return {
-      tool: this.tool,
-      scope: plan.scope,
-      targets,
-      source_registered: sourceRegistered,
-    };
+    return targets;
   }
 
   /**
@@ -706,7 +663,7 @@ export class SkillInstaller {
       await discardLeftovers(skillDir, context.fs);
     }
 
-    const sourceName = `bundled:${this.tool.name}`;
+    const sourceName = bundledSourceName(this.tool.name);
     const sourceInUse = platform !== undefined && (await this.isRecordedAnywhere(context));
     const entry = sourceInUse ? undefined : sources.sources[sourceName];
     if (entry !== undefined) {
@@ -740,36 +697,6 @@ export class SkillInstaller {
       }
     }
     return false;
-  }
-
-  private async registerManagedSource(
-    files: SkillFile[],
-    copies: Replacements,
-    context: InstallerContext,
-  ): Promise<boolean> {
-    const config = await loadConfig(context.fs, context.paths);
-    const materializedDir = path.join(
-      resolveArtifactHome(config, context.paths),
-      "skills",
-      this.tool.name,
-    );
-    await copies.replace(materializedDir, "keep", (staging) =>
-      writeSkillFiles(staging, files, context.fs),
-    );
-
-    const sourceName = `bundled:${this.tool.name}`;
-    const now = formatTimestamp(context.clock.now());
-    await mutateSources(context.fs, context.paths, (sources) => {
-      if (sources.sources[sourceName] === undefined) {
-        const entry: SourceEntry = {
-          type: "local",
-          path: materializedDir,
-          last_updated: now,
-        };
-        sources.sources[sourceName] = entry;
-      }
-    });
-    return true;
   }
 }
 

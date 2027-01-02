@@ -198,7 +198,7 @@ MUST stay behaviorally synchronized and share a version number.
 
 **The conformance suite is the contract, not a suggestion.** `cmx-core/SPEC.md`
 plus the shared golden fixtures under `cmx-core/conformance/` (checksum,
-frontmatter, agent-transform, declared-version, version-guard, paths, sharing, target-resolve, install-e2e)
+frontmatter, agent-transform, declared-version, version-guard, paths, sharing, target-resolve, source-registration, install-e2e)
 define the
 byte-for-byte behavior every port must satisfy. Both ports run these same
 fixtures — the Rust crate via `cargo test` (`cmx-core/src/conformance/` and the
@@ -377,7 +377,7 @@ Re-exports from cmx-core:
 
 The embeddable library; a path-dependency of `cmx`, published to crates.io on the `cmx-core-v*` tag channel, and twinned with the TypeScript port `cmx-core-ts` (npm). Both ports share a version number and must satisfy the same conformance suite.
 
-**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance/` (`cargo test`) and the drift guard, `generate-conformance-fixtures --check`; the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
+**Behavioral contract:** `cmx-core/SPEC.md` and the shared golden fixtures under `cmx-core/conformance/` (categories: `checksum`, `frontmatter`, `agent-transform`, `declared-version`, `version-guard`, `paths`, `sharing`, `target-resolve`, `source-registration`, `install-e2e`) define byte-for-byte behavior every port must satisfy. The Rust port runs these via `cmx-core/src/conformance/` (`cargo test`) and the drift guard, `generate-conformance-fixtures --check`; the TS port via `cmx-core-ts/src/conformance_spec.ts` (`bun test`). A behavior change to one port is only complete when the shared SPEC/fixture is updated and both ports pass it.
 
 ### cmx-core Architecture
 
@@ -407,13 +407,14 @@ Artifact lifecycle:
 - `cmx-core/src/agent.rs` — tool-neutral Markdown-agent to Codex-TOML transformation
 - `cmx-core/src/artifact_install.rs` — generated agent/skill plan-and-apply API for embedding tools
 - `cmx-core/src/declared_version.rs` — reads the version an installed file declares, and the guard that refuses to overwrite one newer than the bundle and the lock entry; shared by the skill and agent planners
-- `cmx-core/src/version_guard.rs` — the SPEC §7 decision table: what to do with a target that has a lock entry, from the recorded and bundled versions, the copy on disk and `force`; shared by the skill and agent planners
-- `cmx-core/src/bundled_source.rs` — the name (`bundled:<name>`) and the `sources.json` entry of the cmx source that stands for a bundled artifact; shared by the skill and agent installers
+- `cmx-core/src/version_guard.rs` — what to do with a target: the declared-version guard, then the entry of a platform that shares the directory, then the target's own entry, by the SPEC §7 decision table; shared by the skill and agent planners
+- `cmx-core/src/bundled_source.rs` — the cmx source that stands for a bundled artifact: its name (`bundled:<name>`), the lock entry that refers to it, and its registration (the home copy and the `sources.json` entry, always together); shared by the skill and agent installers
+- `cmx-core/src/bundled_apply.rs` — applying the plan of a bundled artifact: the blocked and drift checks, and the order of install, registration, `locks.keep()` and `copies.commit()`; shared by the skill and agent installers, which pass in how their own kind is installed
 - `cmx-core/src/frontmatter.rs` — YAML frontmatter parsing and version stamping (the shared behavior the conformance suite gates)
 - `cmx-core/src/skill_fs.rs` — skill filesystem helpers
 - `cmx-core/src/skill_install/mod.rs` — `SkillInstaller` struct and `new()`; declares submodules; re-exports all public types
-- `cmx-core/src/skill_install/plan.rs` — `plan()` method and planning helpers (`prepare_writes`, `build_lock_entry`)
-- `cmx-core/src/skill_install/apply.rs` — `apply()`, `write_target_outcomes()`, `register_bundled_source()` methods
+- `cmx-core/src/skill_install/plan.rs` — `plan()` method and the planning helper `prepare_writes`
+- `cmx-core/src/skill_install/apply.rs` — `apply()` and `write_target_outcomes()` methods
 - `cmx-core/src/skill_install/status.rs` — `status()` method
 - `cmx-core/src/skill_install/remove.rs` — `remove()` method
 - `cmx-core/src/skill_install/types.rs` — skill install data types
@@ -456,6 +457,7 @@ Test support and conformance:
 - `cmx-core/src/conformance/paths.rs` — paths fixtures, and the `PathInput` that sharing uses too
 - `cmx-core/src/conformance/sharing.rs` — sharing fixtures
 - `cmx-core/src/conformance/target_resolve.rs` — target-resolve fixtures and their replay tests
+- `cmx-core/src/conformance/source_registration.rs` — source-registration fixtures, for both kinds, and their replay test
 - `cmx-core/src/conformance/install_e2e.rs` — install-e2e fixtures: files, locks and report before and after a whole install
 - `cmx-core/src/bin/generate_conformance_fixtures.rs` — binary for regenerating conformance golden fixtures; with `--check` it writes nothing and fails when the committed ones have drifted
 
@@ -465,6 +467,8 @@ TypeScript port additions mirror the Rust artifact API:
 - `cmx-core-ts/src/declared-version.ts` — the version an installed file declares, and whether it is the newest
 - `cmx-core-ts/src/sharing.ts` — platforms that read the same skills directory, and which of them to name
 - `cmx-core-ts/src/artifact-installer.ts` — generated agent/skill plan-and-apply API
+- `cmx-core-ts/src/bundled-source.ts` — the name, lock entry and registration of a bundled source (not exported)
+- `cmx-core-ts/src/bundled-apply.ts` — the one apply workflow that both installers use (not exported)
 
 TypeScript port specs and linting:
 

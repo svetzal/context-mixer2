@@ -13,27 +13,24 @@ impl std::fmt::Display for InstallPlan {
                 "  {} → {} ({})",
                 platforms_label(&target.named_platforms),
                 target.dest_dir.display(),
-                format_action(&target.action)
+                target.action.label()
             )?;
         }
         Ok(())
     }
 }
 
-fn format_action(action: &TargetAction) -> String {
-    match action {
-        TargetAction::Install => "install".to_string(),
-        TargetAction::Update { from } => {
-            format!("update from {}", from.as_deref().unwrap_or("?"))
+impl TargetAction {
+    /// What a plan or report calls this action.
+    pub(crate) fn label(&self) -> String {
+        match self {
+            Self::Install => "install".to_string(),
+            Self::Update { from } => format!("update from {}", from.as_deref().unwrap_or("?")),
+            Self::Skip => "skip (up to date)".to_string(),
+            Self::DriftedSkip { installed } => format!("skip (drifted from {installed})"),
+            Self::RefuseNewer { installed } => format!("refuse (installed {installed} is newer)"),
+            Self::Downgrade { from } => format!("downgrade from {from}"),
         }
-        TargetAction::Skip => "skip (up to date)".to_string(),
-        TargetAction::DriftedSkip { installed } => {
-            format!("skip (drifted from {installed})")
-        }
-        TargetAction::RefuseNewer { installed } => {
-            format!("refuse (installed {installed} is newer)")
-        }
-        TargetAction::Downgrade { from } => format!("downgrade from {from}"),
     }
 }
 
@@ -52,7 +49,7 @@ impl std::fmt::Display for Report {
                 "  {} → {} ({})",
                 platforms_label(&outcome.named_platforms),
                 outcome.dest_dir.display(),
-                format_action(&outcome.action)
+                outcome.action.label()
             )?;
         }
         if self.source_registered {

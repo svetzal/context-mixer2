@@ -20,10 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sources_json`.
 - Conformance: the `sharing` case `an-unparseable-lock-file-stops-it`. `input` has the new
   optional field `unparseable_locks`, which a port that runs the fixtures must read.
+- Conformance: the category `source-registration`, which pins what `apply` writes in
+  `sources.json` for an agent and for a skill.
 
 ### Changed
 
-These two change what a tool that embeds `cmx-core` can get back.
+These change what a tool that embeds `cmx-core` can get back.
 
 - `SkillInstaller::remove` and `remove_for_platform` (TypeScript: `remove` and
   `removeForPlatform`) fail when `sources.json` is there and cannot be read or parsed, also
@@ -33,9 +35,20 @@ These two change what a tool that embeds `cmx-core` can get back.
   same way, and now rejects.
 - Rust: `SkillInstaller::status` fails when a tracked copy cannot be read (SPEC §4.1). It
   used to report the copy as not drifted. The TypeScript port already rejected.
+- The config at the time of `apply` decides whether the bundled source is registered, for
+  both kinds (SPEC §8.2). For agents, and for skills in Rust, the plan could decide it. The
+  plan fields `cmx_managed` and `cmx_present` stay, and say how the machine was at plan time.
 
 ### Fixed
 
+- Installing a skill on a managed machine now always updates its `bundled:<name>` entry in
+  `sources.json`, with the path of the home copy it wrote and the time (SPEC §8.2). An entry
+  that was there stayed as it was, so after the artifact home moved it still named the old
+  copy. Agents were already right. `remove` then deletes the current home copy, and a copy in
+  an old home stays on disk.
+- TypeScript: an agent install now records its time in the same form as a skill install, such
+  as `2026-07-05T12:00:00+00:00`. With a clock that has milliseconds it wrote
+  `2026-07-05T12:00:00.123Z`.
 - A removal that fails while it moves the copies or clears the lock entries leaves both as
   they were (SPEC §8.3). It could clear the entries of some platforms and leave their files.
   This is so for `remove` and `remove_for_platform` (TypeScript: `removeForPlatform`), and in

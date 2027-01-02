@@ -33,6 +33,7 @@ cmx-core/conformance/
   paths/
   sharing/
   target-resolve/
+  source-registration/
   install-e2e/
 ```
 
@@ -267,6 +268,44 @@ whose scope-specific lockfiles were pre-populated before resolution. When the
 explicit target does not support the kind, `expected` has only `error`, the
 message of the error, and no `resolved_platforms`. The explicit and implicit
 Codex cases are also replayed through both artifact installers' plan/apply APIs.
+
+### `source-registration/manifest.json`
+
+Pins what `apply` writes in `sources.json` for a bundled agent or skill.
+
+Schema:
+
+```json
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "skill-managed-entry-at-an-old-home",
+      "description": "human-readable note",
+      "input": {
+        "kind": "skill",
+        "artifact_name": "fixture-tool",
+        "version": "2.4.6",
+        "markdown": "---\nname: fixture-tool\n...",
+        "config_platforms": ["claude"],
+        "home": "/home/testuser/new-home",
+        "sources": { "version": 1, "sources": { "bundled:fixture-tool": { } } }
+      },
+      "expected": {
+        "source_registered": true,
+        "sources": { "version": 1, "sources": { "bundled:fixture-tool": { } } }
+      }
+    }
+  ]
+}
+```
+
+The artifact is installed at global scope, without force and without a selector, through
+the artifact installer. `markdown` is the agent, or the `SKILL.md` of the skill. `home` is
+the artifact home that `config.json` names, or `null` for the default one. `sources` is the
+content of `sources.json`, or `null` when there is no such file. Compare it as a JSON value:
+the order of the keys is not part of the contract. When `source_registered` is true, there
+must also be a copy of the artifact at the `path` of its entry.
 
 ### `install-e2e/manifest.json`
 

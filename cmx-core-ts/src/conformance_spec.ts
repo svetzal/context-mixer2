@@ -167,6 +167,24 @@ const targetResolveManifest = await loadFixtureJson<{
     expected: { resolved_platforms: string[] } | { error: string };
   }>;
 }>(path.join(fixtureRoot, "target-resolve/manifest.json"));
+const sourceRegistrationManifest = await loadFixtureJson<{
+  cases: Array<{
+    name: string;
+    input: {
+      kind: "agent" | "skill";
+      artifact_name: string;
+      version: string;
+      markdown: string;
+      config_platforms: Platform[];
+      home: string | null;
+      sources: Record<string, unknown> | null;
+    };
+    expected: {
+      source_registered: boolean;
+      sources: { sources: Record<string, { path: string }> } | null;
+    };
+  }>;
+}>(path.join(fixtureRoot, "source-registration/manifest.json"));
 const installE2eManifest = await loadFixtureJson<{
   cases: Array<{
     name: string;
@@ -576,6 +594,45 @@ describe("target resolve fixtures", () => {
         }
         const lock = await snapshotLocks(fs, paths, fixture.input.scope);
         expect(JSON.stringify(lock)).toContain('"helper"');
+      }
+    });
+  }
+});
+
+describe("source registration fixtures", () => {
+  for (const { name, input, expected } of sourceRegistrationManifest.cases) {
+    test(name, async () => {
+      const { fs, paths, cleanup } = await makeTempFilesystem();
+      cleanups.push(cleanup);
+      await saveConfig(
+        {
+          ...defaultCmxConfig(),
+          platforms: input.config_platforms,
+          ...(input.home === null ? {} : { home: input.home }),
+        },
+        fs,
+        paths,
+      );
+      const sourcesPath = paths.sourcesPath();
+      if (input.sources !== null) await fs.write(sourcesPath, JSON.stringify(input.sources));
+
+      const bundle =
+        input.kind === "agent"
+          ? BundledArtifact.agent(input.markdown)
+          : BundledArtifact.skillMd(input.markdown);
+      const installer = new ArtifactInstaller(
+        new ArtifactIdentity(input.artifact_name, input.version),
+      );
+      const context = { fs, paths, clock: new FixedClock() };
+      const plan = await installer.plan(bundle, "global", false, context);
+      const { report } = await installer.apply(bundle, plan, context);
+
+      expect({
+        source_registered: report.source_registered,
+        sources: (await fs.exists(sourcesPath)) ? JSON.parse(await fs.readText(sourcesPath)) : null,
+      }).toEqual(expected);
+      for (const entry of Object.values(expected.sources?.sources ?? {})) {
+        expect(await fs.exists(entry.path)).toBe(true);
       }
     });
   }

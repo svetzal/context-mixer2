@@ -510,13 +510,21 @@ must preserve both behaviors.
 - **`cmx_managed`** = `config.json` has a non-empty `platforms` list.
 - **`cmx_present`** = `cmx_managed` OR any platform lockfile (this scope) is
   non-empty.
-- On `apply`, a **cmx source is registered** (an entry `bundled:<name>` added to
-  `sources.json`, and the skill materialized under the artifact home
-  `<config>/home/skills/<name>/`) **only when `cmx_managed`** is true. On an
-  unmanaged machine, files + lock entries are written but no source is
+- On `apply`, a **cmx source is registered** for a skill or an agent **only when
+  `cmx_managed`** is true. The `config.json` at the time of `apply` decides this, not
+  the one that `plan` read. Registration does two things, always together:
+  1. It writes the artifact in the artifact home (`home` in `config.json`, or
+     `<config>/home` by default): `skills/<name>/` for a skill, and `agents/<name>.md`
+     for an agent.
+  2. It writes the entry `bundled:<name>` in `sources.json`, with the path of that home
+     copy and the time of the `apply`. An entry that is already there is replaced,
+     because the artifact home can have moved. A copy in the old home stays on disk.
+- The source name does not have the kind, so an agent and a skill with the same name
+  share one entry, and the last one installed has it (as in a lockfile, §3.1).
+- On an unmanaged machine, files + lock entries are written but no source is
   registered (`source_registered = false`).
 
-This is what makes the skill a first-class tracked artifact on a cmx machine
+This is what makes the artifact a first-class tracked one on a cmx machine
 while still "just working" without cmx.
 
 ### 8.3 Remove
@@ -607,6 +615,7 @@ cmx-core/conformance/
   paths/           # (platform, kind, scope) → subpath + lockname  — §4, §3.2
   sharing/         # groups, seen platforms, and install/remove in a group  — §4.1
   target-resolve/  # (config, existing locks) → [platforms]  — §8.1
+  source-registration/ # (kind, config, sources.json) → sources.json after apply  — §8.2
   install-e2e/     # (bundle, pre-state tree, pre-lock) → (post tree, post locks, report)
 ```
 
@@ -617,6 +626,7 @@ Fixture rules:
   an **injected fixed clock** (§11.1) so `installed_at` is pinned exactly and
   every fixture is fully deterministic. The Rust reference already injects a clock
   in tests; ports must expose the same seam. Package keys sorted.
+- **`sources.json`**: compared as **parsed values**, as for lockfiles.
 - **Directory trees**: exact file set + contents.
 
 ---

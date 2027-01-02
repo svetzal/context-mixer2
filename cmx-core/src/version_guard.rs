@@ -1,10 +1,12 @@
-//! What to do with a target that has a lock entry: the decision table of
-//! `cmx-core/SPEC.md` §7, shared by the skill and agent planners.
+//! What to do with a target: the declared-version guard, then the entry of a platform
+//! that shares the directory, then the target's own entry, by the decision table of
+//! `cmx-core/SPEC.md` §7. Shared by the skill and agent planners.
 
 use std::cmp::Ordering;
 use std::path::Path;
 
 use crate::checksum;
+use crate::declared_version;
 use crate::error::Result;
 use crate::gateway::Filesystem;
 use crate::skill_install::TargetAction;
@@ -69,33 +71,76 @@ fn decide(standing: Standing, installed: Option<&str>, force: bool) -> TargetAct
     }
 }
 
-/// Decide what to do with the copy in `dest`, which `entry` records.
+/// The copy that a plan would write for one target.
+pub(crate) struct TargetCopy<'a> {
+    pub(crate) kind: ArtifactKind,
+    /// The installed agent file, or the directory of the installed skill.
+    pub(crate) dest: &'a Path,
+    pub(crate) bundled_version: &'a str,
+    /// Checksum of the copy that the bundle would write.
+    pub(crate) expected_checksum: &'a str,
+    pub(crate) force: bool,
+}
+
+/// Decide what to do with `target`, which the lock entry `own` records.
 ///
-/// `expected_checksum` is that of the copy the bundle would write. The copy on disk
-/// is read only when the versions are equal, so one that cannot be read does not
-/// stop an update.
-pub(crate) fn action_for_entry(
+/// `entry_sharing_dir` looks for the entry of another platform that decides for the
+/// same copy (SPEC §7.2). It reads other lock files, so it runs only when the version
+/// that the installed file declares does not decide.
+pub(crate) fn action_for_target(
+    target: &TargetCopy<'_>,
+    own: Option<&LockEntry>,
+    entry_sharing_dir: impl FnOnce() -> Result<Option<LockEntry>>,
+    fs: &dyn Filesystem,
+) -> Result<TargetAction> {
+    let declaring_file = match target.kind {
+        ArtifactKind::Agent => target.dest.to_path_buf(),
+        ArtifactKind::Skill => target.dest.join("SKILL.md"),
+    };
+    if let Some(guarded) = declared_version::guard(
+        &declaring_file,
+        own.and_then(|entry| entry.version.as_deref()),
+        target.bundled_version,
+        target.force,
+        fs,
+    ) {
+        return Ok(guarded);
+    }
+    if let Some(sharing) = entry_sharing_dir()? {
+        let action = action_for_entry(&sharing, target, fs)?;
+        if !matches!(action, TargetAction::Install | TargetAction::Skip) {
+            return Ok(action);
+        }
+    }
+    // Without an entry there is nothing on disk, or an untracked copy that is not
+    // newer.
+    own.map_or(Ok(TargetAction::Install), |entry| action_for_entry(entry, target, fs))
+}
+
+/// Decide what to do with the copy in `target.dest`, which `entry` records.
+///
+/// The copy on disk is read only when the versions are equal, so one that cannot be
+/// read does not stop an update.
+fn action_for_entry(
     entry: &LockEntry,
-    bundled_version: &str,
-    expected_checksum: &str,
-    force: bool,
-    dest: &Path,
-    kind: ArtifactKind,
+    target: &TargetCopy<'_>,
     fs: &dyn Filesystem,
 ) -> Result<TargetAction> {
     let installed = entry.version.as_deref();
-    let standing = match compare_versions(installed, bundled_version) {
+    let standing = match compare_versions(installed, target.bundled_version) {
         Ordering::Less => Standing::Older,
         Ordering::Greater => Standing::Newer,
-        Ordering::Equal => Standing::Equal(if !fs.exists(dest) {
+        Ordering::Equal => Standing::Equal(if !fs.exists(target.dest) {
             DiskState::Missing
-        } else if checksum::checksum_artifact(dest, kind, fs)? == expected_checksum {
+        } else if checksum::checksum_artifact(target.dest, target.kind, fs)?
+            == target.expected_checksum
+        {
             DiskState::MatchesSource
         } else {
             DiskState::Drifted
         }),
     };
-    Ok(decide(standing, installed, force))
+    Ok(decide(standing, installed, target.force))
 }
 
 #[cfg(test)]
@@ -224,10 +269,43 @@ mod tests {
         for kind in [ArtifactKind::Agent, ArtifactKind::Skill] {
             let entry = make_lock_entry_versioned(kind, "1.0.0", "bundled:sample", "sample");
             let fs = FakeFilesystem::new();
-            let dest = Path::new("/installed/sample");
-            let action =
-                action_for_entry(&entry, "1.0.0", "sha256:abc", false, dest, kind, &fs).unwrap();
+            let target = TargetCopy {
+                kind,
+                dest: Path::new("/installed/sample"),
+                bundled_version: "1.0.0",
+                expected_checksum: "sha256:abc",
+                force: false,
+            };
+            let action = action_for_entry(&entry, &target, &fs).unwrap();
             assert!(matches!(action, TargetAction::Install), "{kind}: {action:?}");
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // action_for_target — which lock files it reads
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn other_lock_files_are_not_read_when_the_installed_file_decides() {
+        let fs = FakeFilesystem::new();
+        fs.add_file("/installed/sample/SKILL.md", "---\nversion: 9.0.0\n---\n");
+        let target = TargetCopy {
+            kind: ArtifactKind::Skill,
+            dest: Path::new("/installed/sample"),
+            bundled_version: "1.0.0",
+            expected_checksum: "sha256:abc",
+            force: false,
+        };
+        let action = action_for_target(
+            &target,
+            None,
+            || unreachable!("the declared version is newer than the bundle"),
+            &fs,
+        )
+        .unwrap();
+        assert!(
+            matches!(&action, TargetAction::RefuseNewer { installed } if installed == "9.0.0"),
+            "{action:?}"
+        );
     }
 }

@@ -3,8 +3,10 @@ import path from "node:path/posix";
 import { FixedClock, makeTempFilesystem } from "../test-support/helpers.ts";
 import { markdownToCodexToml } from "./agent.ts";
 import { ArtifactIdentity, ArtifactInstaller, BundledArtifact } from "./artifact-installer.ts";
-import { saveConfig } from "./config.ts";
+import { loadSources, saveConfig } from "./config.ts";
 import { reconcileDocumentVersion } from "./frontmatter.ts";
+import { loadLockFile } from "./lockfile.ts";
+import { defaultCmxConfig } from "./types.ts";
 
 describe("ArtifactInstaller", () => {
   for (const kind of ["agent", "skill"] as const) {
@@ -147,6 +149,66 @@ describe("ArtifactInstaller", () => {
       }
     }
   });
+
+  for (const kind of ["agent", "skill"] as const) {
+    describe(`registering the source of a bundled ${kind}`, () => {
+      const markdown = "---\nname: helper\ndescription: Helps\n---\nBe helpful.\n";
+      const bundle =
+        kind === "agent" ? BundledArtifact.agent(markdown) : BundledArtifact.skillMd(markdown);
+      const installer = new ArtifactInstaller(new ArtifactIdentity("helper", "1.0.0"));
+
+      test("records the same timestamp everywhere, whatever the precision of the clock", async () => {
+        const fixture = await makeTempFilesystem();
+        try {
+          const clock = { now: () => new Date("2026-07-05T12:00:00.123Z") };
+          const context = { fs: fixture.fs, clock, paths: fixture.paths };
+          await saveConfig(
+            { ...defaultCmxConfig(), platforms: ["claude"] },
+            fixture.fs,
+            fixture.paths,
+          );
+          await installer.apply(
+            bundle,
+            await installer.plan(bundle, "global", false, context),
+            context,
+          );
+
+          const lock = await loadLockFile("global", fixture.fs, fixture.paths);
+          const sources = await loadSources(fixture.fs, fixture.paths);
+          expect(lock.packages.helper?.installed_at).toBe("2026-07-05T12:00:00+00:00");
+          expect(sources.sources["bundled:helper"]?.last_updated).toBe("2026-07-05T12:00:00+00:00");
+        } finally {
+          await fixture.cleanup();
+        }
+      });
+
+      for (const managedAtApply of [true, false]) {
+        test(`follows the config at apply time (managed: ${managedAtApply})`, async () => {
+          const fixture = await makeTempFilesystem();
+          try {
+            const context = { fs: fixture.fs, clock: new FixedClock(), paths: fixture.paths };
+            const saveManaged = (managed: boolean) =>
+              saveConfig(
+                { ...defaultCmxConfig(), platforms: managed ? ["claude"] : [] },
+                fixture.fs,
+                fixture.paths,
+              );
+            await saveManaged(!managedAtApply);
+            const plan = await installer.plan(bundle, "global", false, context);
+            await saveManaged(managedAtApply);
+
+            const { report } = await installer.apply(bundle, plan, context);
+
+            expect(report.source_registered).toBe(managedAtApply);
+            const { sources } = await loadSources(fixture.fs, fixture.paths);
+            expect("bundled:helper" in sources).toBe(managedAtApply);
+          } finally {
+            await fixture.cleanup();
+          }
+        });
+      }
+    });
+  }
 
   test("writes a Codex TOML agent and tracks it", async () => {
     const fixture = await makeTempFilesystem();
